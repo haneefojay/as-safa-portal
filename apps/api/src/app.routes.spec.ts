@@ -1,9 +1,9 @@
-import { RequestMethod } from '@nestjs/common';
-import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
-import { DiscoveryModule, DiscoveryService, MetadataScanner, Reflector } from '@nestjs/core';
+import { Controller, Get, Module, Post } from '@nestjs/common';
+import { DiscoveryModule } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { AppModule } from './app.module';
-import { IS_PUBLIC_KEY, ROLES_KEY } from './common/decorators/auth.decorators';
+import { Public, Roles } from './common/decorators/auth.decorators';
+import { scanRoutes } from './common/testing/route-scan';
 
 /**
  * Security rule: every route declares @Roles(...) or @Public(), on the handler or its controller.
@@ -14,36 +14,43 @@ describe('route scan', () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule, DiscoveryModule],
     }).compile();
-    const discovery = moduleRef.get(DiscoveryService);
-    const scanner = moduleRef.get(MetadataScanner);
-    const reflector = moduleRef.get(Reflector);
+    const { routes, undeclared } = scanRoutes(moduleRef);
 
-    const routes: string[] = [];
-    const undeclared: string[] = [];
+    expect(routes).toEqual(
+      expect.arrayContaining(['GET /health', 'POST /auth/login', 'GET /audit-logs']),
+    );
+    expect(undeclared).toEqual([]);
+    await moduleRef.close();
+  });
 
-    for (const wrapper of discovery.getControllers()) {
-      const { instance, metatype } = wrapper;
-      if (!instance || !metatype) continue;
-      const prototype = Object.getPrototypeOf(instance) as object;
-      for (const methodName of scanner.getAllMethodNames(prototype)) {
-        const handler = (prototype as Record<string, unknown>)[methodName] as () => unknown;
-        const path = Reflect.getMetadata(PATH_METADATA, handler) as string | undefined;
-        if (path === undefined) continue;
-        const method = RequestMethod[Reflect.getMetadata(METHOD_METADATA, handler) as number];
-        const controllerPath = Reflect.getMetadata(PATH_METADATA, metatype) as string;
-        const route = `${method} /${controllerPath}/${path}`
-          .replace(/\/+/g, '/')
-          .replace(/\/$/, '');
-        routes.push(route);
+  it('reports a route that declares neither', async () => {
+    @Controller('probe')
+    class ProbeController {
+      @Public()
+      @Get('open')
+      open(): string {
+        return 'ok';
+      }
 
-        const isPublic = reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [handler, metatype]);
-        const roles = reflector.getAllAndOverride<string[]>(ROLES_KEY, [handler, metatype]);
-        if (!isPublic && !(roles && roles.length > 0)) undeclared.push(route);
+      @Roles('ADMIN')
+      @Get('admin')
+      admin(): string {
+        return 'ok';
+      }
+
+      @Post('forgotten')
+      forgotten(): string {
+        return 'oops';
       }
     }
 
-    expect(routes).toContain('GET /health');
-    expect(undeclared).toEqual([]);
+    @Module({ controllers: [ProbeController] })
+    class ProbeModule {}
+
+    const moduleRef = await Test.createTestingModule({
+      imports: [ProbeModule, DiscoveryModule],
+    }).compile();
+    expect(scanRoutes(moduleRef).undeclared).toEqual(['POST /probe/forgotten']);
     await moduleRef.close();
   });
 });

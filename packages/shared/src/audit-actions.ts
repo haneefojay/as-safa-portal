@@ -1,0 +1,46 @@
+/**
+ * Audit actions (ADR-0009). `admin.updated` was added for `PATCH /admins/:id` with Haneef's
+ * approval (3 Dec 2026). Feature phases use only these strings.
+ */
+export const AuditAction = {
+  AUTH_LOGIN_SUCCESS: 'auth.login.success',
+  AUTH_LOGIN_FAILED: 'auth.login.failed', // pino only, never the table
+  AUTH_LOCKOUT_CLEARED: 'auth.lockout.cleared',
+  USER_CREATED: 'user.created',
+  USER_PASSWORD_RESET: 'user.password.reset',
+  USER_PASSWORD_CHANGED: 'user.password.changed',
+  USER_REVOKED: 'user.revoked',
+  USER_RESTORED: 'user.restored',
+  ADMIN_CREATED: 'admin.created',
+  ADMIN_UPDATED: 'admin.updated',
+  ADMIN_REVOKED: 'admin.revoked',
+  STUDENT_UPDATED: 'student.updated',
+  STUDENT_LOGIN_ID_CHANGED: 'student.loginId.changed',
+  TEACHER_UPDATED: 'teacher.updated',
+  ASSIGNMENT_CREATED: 'assignment.created',
+  ASSIGNMENT_ENDED: 'assignment.ended',
+  CLASS_TEACHER_CHANGED: 'classTeacher.changed',
+  ENROLLMENT_SUBJECTS_CHANGED: 'enrollment.subjects.changed',
+  SCORE_CHANGED: 'score.changed',
+  COMMENT_CHANGED: 'comment.changed',
+  RESULTS_PUBLISHED: 'results.published',
+  RESULTS_UNPUBLISHED: 'results.unpublished',
+  PROMOTION_RECORDED: 'promotion.recorded',
+  ANNOUNCEMENT_SENT: 'announcement.sent',
+  IMPORT_COMMITTED: 'import.committed',
+  EXPORT_DOWNLOADED: 'export.downloaded',
+  SETTINGS_CHANGED: 'settings.changed',
+} as const;
+
+export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
+
+export const AUDIT_ACTIONS: readonly AuditAction[] = Object.values(AuditAction);
+
+/** Entity types used in `AuditLog.entityType`. */
+export const AuditEntity = {
+  USER: 'User',
+  STUDENT: 'Student',
+  TEACHER: 'Teacher',
+} as const;
+
+export type AuditEntity = (typeof AuditEntity)[keyof typeof AuditEntity];
