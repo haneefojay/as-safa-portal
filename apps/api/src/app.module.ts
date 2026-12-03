@@ -8,9 +8,11 @@ import { LoggingModule } from './infra/logging/logging.module';
 import { PrismaModule } from './infra/prisma/prisma.module';
 import { QueueModule } from './infra/queue/queue.module';
 import { RedisModule } from './infra/redis/redis.module';
+import { AdminsModule } from './modules/admins/admins.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { HealthModule } from './modules/health/health.module';
+import { UsersModule } from './modules/users/users.module';
 
 @Module({
   imports: [
@@ -21,7 +23,9 @@ import { HealthModule } from './modules/health/health.module';
     QueueModule,
     AuditModule,
     AuthModule,
+    UsersModule,
     HealthModule,
+    AdminsModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },
