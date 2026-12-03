@@ -1,0 +1,65 @@
+// Target model: docs/architecture/data-model.md. Tables arrive with their phases.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  TEACHER
+  STUDENT
+}
+
+enum UserStatus {
+  ACTIVE
+  REVOKED
+}
+
+/// One role per user (ADR-0006). loginId is normalised by normaliseLoginId().
+model User {
+  id                 String     @id @default(uuid()) @db.Uuid
+  role               Role
+  loginId            String     @unique
+  passwordHash       String
+  mustChangePassword Boolean    @default(true)
+  status             UserStatus @default(ACTIVE)
+  displayName        String?
+  lastLoginAt        DateTime?  @db.Timestamptz(3)
+  passwordChangedAt  DateTime?  @db.Timestamptz(3)
+  createdAt          DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime   @updatedAt @db.Timestamptz(3)
+
+  auditEntries AuditLog[]
+
+  @@index([role, status])
+}
+
+/// Append only (ADR-0009). Written by AuditService.record(tx, ...) in the same transaction.
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  at          DateTime @default(now()) @db.Timestamptz(3)
+  actorUserId String?  @db.Uuid
+  actorRole   Role?
+  action      String
+  entityType  String
+  entityId    String?
+  before      Json?
+  after       Json?
+  ip          String?
+  requestId   String?
+  meta        Json?
+
+  actor User? @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([at])
+  @@index([actorUserId, at])
+  @@index([entityType, entityId])
+  @@index([action, at])
+}

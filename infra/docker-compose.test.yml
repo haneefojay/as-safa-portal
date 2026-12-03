@@ -1,0 +1,36 @@
+# Throwaway services for API e2e tests (tmpfs, nothing persists). Other ports than dev,
+# so both can run at once. Defaults in apps/api/test/setup-env.ts point here.
+#   docker compose -f infra/docker-compose.test.yml up -d
+#   pnpm --filter @asafa/api db:deploy   (with DATABASE_URL set to the test database)
+name: asafa-test
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: asafa
+      POSTGRES_PASSWORD: asafa_test_password
+      POSTGRES_DB: asafa_test
+    ports:
+      - '127.0.0.1:55432:5432'
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U asafa -d asafa_test']
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    command:
+      ['redis-server', '--appendonly', 'no', '--save', '', '--requirepass', 'asafa_test_password']
+    ports:
+      - '127.0.0.1:56379:6379'
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ['CMD', 'redis-cli', '-a', 'asafa_test_password', '--no-auth-warning', 'ping']
+      interval: 2s
+      timeout: 3s
+      retries: 20

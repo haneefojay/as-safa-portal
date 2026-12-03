@@ -1,0 +1,9 @@
+{
+  "extends": "@asafa/tsconfig/library.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "types": ["jest"]
+  },
+  "include": ["src"]
+}
