@@ -15,3 +15,4 @@ export * from './schemas/audit.js';
 export * from './schemas/admin.js';
 export * from './dates.js';
 export * from './schemas/student.js';
+export * from './schemas/teacher.js';
