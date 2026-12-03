@@ -108,15 +108,30 @@ describe('auth (BE-1.1)', () => {
       expect(res.body.error.code).toBe('ACCOUNT_TEMPORARILY_LOCKED');
     });
 
-    it('limits attempts per IP to 30 in 15 minutes (429)', async () => {
+    it('blocks an IP after 30 failed attempts in 15 minutes (429), other IPs unaffected', async () => {
       for (let i = 0; i < 30; i += 1) {
         await loginRequest({ loginId: `nobody-${i}`, password: 'x' }, '10.9.9.9').expect(401);
       }
-      const res = await loginRequest({ loginId: 'nobody-31', password: 'x' }, '10.9.9.9').expect(
-        429,
-      );
+      const user = await createUser(prisma, { role: 'STUDENT' });
+      const res = await loginRequest(
+        { loginId: user.loginId, password: user.password },
+        '10.9.9.9',
+      ).expect(429);
       expect(res.body.error.code).toBe('RATE_LIMITED');
-      await loginRequest({ loginId: 'nobody-32', password: 'x' }, '10.9.9.10').expect(401);
+      await loginRequest({ loginId: user.loginId, password: user.password }, '10.9.9.10').expect(
+        200,
+      );
+    });
+
+    it('does not count successful logins against the IP (a class logging in together)', async () => {
+      const users = await Promise.all(
+        Array.from({ length: 40 }, () => createUser(prisma, { role: 'STUDENT' })),
+      );
+      for (const user of users) {
+        await loginRequest({ loginId: user.loginId, password: user.password }, '10.7.7.7').expect(
+          200,
+        );
+      }
     });
 
     it('rejects a revoked user with the same generic 401', async () => {

@@ -102,9 +102,12 @@ export class TeachersController {
 
   @Post(':id/restore')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Undo revoke' })
-  @ZodResponse({ type: TeacherDto })
-  restore(@CurrentUser() user: AuthContext, @Param('id', uuid) id: string): Promise<TeacherDto> {
+  @ApiOperation({ summary: 'Undo revoke, with a new generated password (shown once)' })
+  @ZodResponse({ type: TeacherWithPasswordDto })
+  restore(
+    @CurrentUser() user: AuthContext,
+    @Param('id', uuid) id: string,
+  ): Promise<TeacherWithPasswordDto> {
     return this.teachers.restore(user, id);
   }
 }

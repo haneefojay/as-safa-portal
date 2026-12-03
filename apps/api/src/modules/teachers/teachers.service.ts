@@ -3,6 +3,7 @@ import {
   AuditAction,
   AuditEntity,
   type CreateTeacherRequest,
+  ErrorCode,
   maskPhone,
   normaliseNigerianPhone,
   type OwnTeacherProfile,
@@ -16,6 +17,7 @@ import {
 } from '@asafa/shared';
 import { type AuthContext } from '../../common/http/auth-context';
 import { Prisma, type Teacher as TeacherRow, type User } from '../../generated/prisma/client';
+import { AppException } from '../../infra/http/app.exception';
 import { PrismaService, type Tx } from '../../infra/prisma/prisma.service';
 import { type AuditActor, AuditService } from '../audit/audit.service';
 import { notFound } from '../auth/policy.service';
@@ -240,20 +242,31 @@ export class TeachersService {
     return toTeacher(row);
   }
 
-  async restore(auth: AuthContext, id: string): Promise<Teacher> {
-    return toTeacher(await this.setActive(auth, id, true));
+  /** Back to ACTIVE with a new generated password in the same step (Haneef, 3 Dec 2026). */
+  async restore(auth: AuthContext, id: string): Promise<TeacherWithPassword> {
+    const { password, passwordHash } = await this.accounts.newTemporaryPassword();
+    const row = await this.setActive(auth, id, true, passwordHash);
+    await this.accounts.endAllSessions(row.userId);
+    return { teacher: toTeacher(row), temporaryPassword: password };
   }
 
+  /** Deactivate, or reactivate with `passwordHash` set (a new generated password). */
   private async setActive(
     auth: AuthContext,
     id: string,
     active: boolean,
+    passwordHash?: string,
   ): Promise<TeacherWithUser> {
     return this.prisma.$transaction(async (tx) => {
       const before = await this.findOrThrow(tx, id);
       const status = active ? 'ACTIVE' : 'LEFT';
       const userStatus = active ? 'ACTIVE' : 'REVOKED';
-      if (before.status === status && before.user.status === userStatus) return before;
+      if (before.status === status && before.user.status === userStatus) {
+        if (active) {
+          throw new AppException(409, ErrorCode.CONFLICT, 'This teacher is already active.');
+        }
+        return before;
+      }
       await tx.user.update({ where: { id: before.userId }, data: { status: userStatus } });
       const updated = await tx.teacher.update({
         where: { id },
@@ -267,6 +280,17 @@ export class TeachersService {
         before: { status: before.status, accountStatus: before.user.status },
         after: { status, accountStatus: userStatus },
       });
+      if (active) {
+        if (!passwordHash) throw new Error('Reactivation needs a new password');
+        await this.accounts.resetPasswordInTx(
+          tx,
+          actorOf(auth),
+          before.userId,
+          passwordHash,
+          ref(id),
+        );
+        return tx.teacher.findUniqueOrThrow({ where: { id }, include: { user: true } });
+      }
       return updated;
     });
   }

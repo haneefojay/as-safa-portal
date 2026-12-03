@@ -313,8 +313,17 @@ describe('students (BE-1.4)', () => {
       const reactivated = await api(app, cookie)
         .post(`/students/${student.studentId}/reactivate`)
         .expect(200);
-      expect(reactivated.body).toMatchObject({ status: 'ACTIVE', account: { status: 'ACTIVE' } });
-      await login(app, student.loginId, temp);
+      expect(reactivated.body.student).toMatchObject({
+        status: 'ACTIVE',
+        account: { status: 'ACTIVE', mustChangePassword: true },
+      });
+      await api(app)
+        .post('/auth/login')
+        .send({ loginId: student.loginId, password: temp })
+        .expect(401);
+      await login(app, student.loginId, reactivated.body.temporaryPassword as string);
+      expect(await prisma.auditLog.count({ where: { action: 'user.restored' } })).toBe(1);
+      await api(app, cookie).post(`/students/${student.studentId}/reactivate`).expect(409);
     });
   });
 

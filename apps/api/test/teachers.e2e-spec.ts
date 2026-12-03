@@ -197,8 +197,16 @@ describe('teachers (BE-1.5)', () => {
     const restored = await api(app, cookie)
       .post(`/teachers/${teacher.teacherId}/restore`)
       .expect(200);
-    expect(restored.body.status).toBe('ACTIVE');
-    await login(app, teacher.loginId, teacher.password);
+    expect(restored.body.teacher).toMatchObject({
+      status: 'ACTIVE',
+      account: { status: 'ACTIVE', mustChangePassword: true },
+    });
+    await api(app)
+      .post('/auth/login')
+      .send({ loginId: teacher.loginId, password: teacher.password })
+      .expect(401);
+    await login(app, teacher.loginId, restored.body.temporaryPassword as string);
+    await api(app, cookie).post(`/teachers/${teacher.teacherId}/restore`).expect(409);
   });
 
   it('resets the password and clears a lockout', async () => {

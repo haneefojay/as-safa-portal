@@ -285,8 +285,12 @@ export class StudentsService {
     return toStudent(row);
   }
 
-  async reactivate(auth: AuthContext, id: string): Promise<Student> {
-    return toStudent(await this.setActive(auth, id, true));
+  /** Back to ACTIVE with a new generated password in the same step (Haneef, 3 Dec 2026). */
+  async reactivate(auth: AuthContext, id: string): Promise<StudentWithPassword> {
+    const { password, passwordHash } = await this.accounts.newTemporaryPassword();
+    const row = await this.setActive(auth, id, true, passwordHash);
+    await this.accounts.endAllSessions(row.userId);
+    return { student: toStudent(row), temporaryPassword: password };
   }
 
   async setPhoto(auth: AuthContext, id: string, file: UploadedPhoto | undefined): Promise<Student> {
@@ -356,16 +360,23 @@ export class StudentsService {
     return data;
   }
 
+  /** Deactivate, or reactivate with `passwordHash` set (a new generated password). */
   private async setActive(
     auth: AuthContext,
     id: string,
     active: boolean,
+    passwordHash?: string,
   ): Promise<StudentWithUser> {
     return this.prisma.$transaction(async (tx) => {
       const before = await this.findOrThrow(tx, id);
       const status = active ? 'ACTIVE' : 'WITHDRAWN';
       const userStatus = active ? 'ACTIVE' : 'REVOKED';
-      if (before.status === status && before.user.status === userStatus) return before;
+      if (before.status === status && before.user.status === userStatus) {
+        if (active) {
+          throw new AppException(409, ErrorCode.CONFLICT, 'This student is already active.');
+        }
+        return before;
+      }
       await tx.user.update({ where: { id: before.userId }, data: { status: userStatus } });
       const updated = await tx.student.update({
         where: { id },
@@ -379,6 +390,17 @@ export class StudentsService {
         before: { status: before.status, accountStatus: before.user.status },
         after: { status, accountStatus: userStatus },
       });
+      if (active) {
+        if (!passwordHash) throw new Error('Reactivation needs a new password');
+        await this.accounts.resetPasswordInTx(
+          tx,
+          actorOf(auth),
+          before.userId,
+          passwordHash,
+          ref(id),
+        );
+        return tx.student.findUniqueOrThrow({ where: { id }, include: { user: true } });
+      }
       return updated;
     });
   }

@@ -58,7 +58,8 @@ export class AuthService {
   ) {}
 
   async login(input: LoginRequest, meta: ClientMeta): Promise<{ sid: string; user: AuthUser }> {
-    if (!(await this.throttle.registerIpAttempt(meta.ip ?? 'unknown'))) {
+    const ip = meta.ip ?? 'unknown';
+    if (await this.throttle.isIpBlocked(ip)) {
       throw new AppException(
         429,
         ErrorCode.RATE_LIMITED,
@@ -83,7 +84,7 @@ export class AuthService {
     );
 
     if (!user || !ok || user.status !== 'ACTIVE') {
-      await this.throttle.registerFailure(loginId);
+      await this.throttle.registerFailure(loginId, ip);
       this.logger.warn(
         {
           action: AuditAction.AUTH_LOGIN_FAILED,

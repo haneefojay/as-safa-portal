@@ -1,6 +1,6 @@
 # ADR-0005: Server-side sessions and authentication
 
-- **Status:** Accepted
+- **Status:** Accepted (per-IP limit amended by [ADR-0019](0019-login-ip-limit-counts-failures.md))
 - **Date:** 2026-12-02
 - **Deciders:** Haneef
 - **Related:** brief §5.1, §7, §8

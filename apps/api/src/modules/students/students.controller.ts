@@ -111,9 +111,12 @@ export class StudentsController {
 
   @Post(':id/reactivate')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Undo deactivate' })
-  @ZodResponse({ type: StudentDto })
-  reactivate(@CurrentUser() user: AuthContext, @Param('id', uuid) id: string): Promise<StudentDto> {
+  @ApiOperation({ summary: 'Undo deactivate, with a new generated password (shown once)' })
+  @ZodResponse({ type: StudentWithPasswordDto })
+  reactivate(
+    @CurrentUser() user: AuthContext,
+    @Param('id', uuid) id: string,
+  ): Promise<StudentWithPasswordDto> {
     return this.students.reactivate(user, id);
   }
 
