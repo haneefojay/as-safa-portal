@@ -103,11 +103,11 @@ Tick when merged to `main`.
 | BE-0.3 Prisma check | [x] | | FE-0.3 Base components | [ ] |
 | BE-0.4 CI | [x] | | FE-0.4 API client and shells | [ ] |
 | BE-0.5 PDF spike | [x] | | | |
-| BE-1.1 Login and sessions | [ ] | | FE-1.1 Login, change password | [ ] |
-| BE-1.2 Audit and policy | [ ] | | FE-1.2 Dashboards | [ ] |
-| BE-1.3 Admins | [ ] | | FE-1.3 Students | [ ] |
-| BE-1.4 Students | [ ] | | FE-1.4 Teachers | [ ] |
-| BE-1.5 Teachers | [ ] | | FE-1.5 Admins | [ ] |
+| BE-1.1 Login and sessions | [x] | | FE-1.1 Login, change password | [ ] |
+| BE-1.2 Audit and policy | [x] | | FE-1.2 Dashboards | [ ] |
+| BE-1.3 Admins | [x] | | FE-1.3 Students | [ ] |
+| BE-1.4 Students | [x] | | FE-1.4 Teachers | [ ] |
+| BE-1.5 Teachers | [x] | | FE-1.5 Admins | [ ] |
 | | | | FE-1.6 Profiles, audit | [ ] |
 | BE-2.1 Sessions, terms | [ ] | | FE-2.1 Sessions, terms | [ ] |
 | BE-2.2 Classes, subjects | [ ] | | FE-2.2 Classes, subjects | [ ] |
