@@ -1,0 +1,99 @@
+# BE-6: SMS, parent results links and announcements
+
+- **Goal:** publishing texts each parent a short link to their ward's published results; Admins send announcements by SMS with a cost preview; every SMS is logged with status; no duplicates.
+- **Target:** 14–17 Dec 2026. Part of **M2 (18 Dec)**. Results links first, announcements second.
+- **Depends on:** BE-4.5 (publish extension point), BE-0 (`JobQueue`).
+- **Read first:** ADR-0013, ADR-0014, ADR-0010.
+- **Open questions:** Q11 (who sends announcements), Q12 (provider), Q19 (second check on parent link).
+- **Pairs with:** FE-6.
+
+---
+
+## BE-6.1 SMS core: outbox, provider adapter, worker
+
+**Data model:** `SmsLog`.
+
+**Shared:** `packages/shared/src/sms.ts`: `toGsmSafe(text)` (replace curly quotes, dashes, ellipsis, non-breaking spaces), `countSegments(text)` → `{ encoding: "GSM7" | "UCS2", characters, segments }`.
+
+**Do**
+- `SmsProvider` interface and `FakeSmsProvider` (records messages in memory and logs a masked line; can be told to fail N times or return permanent failure for tests).
+- `SmsService.createOutboxRows(tx, rows)` (uses `createMany` with `skipDuplicates` on `dedupeKey`) and `SmsService.enqueue(ids)` (via `JobQueue`, `jobId = id`).
+- Processor `sms.send` on queue `sms`: re-read row; skip unless PENDING/QUEUED; call provider; update status, `attempts`, `providerMessageId`, timestamps; classify errors (permanent → UNDELIVERABLE, temporary → throw for BullMQ retry; after final attempt → FAILED).
+- Rate limiter from `SMS_RATE_PER_SECOND`; concurrency 1.
+- Recovery processor `sms.recover` (repeatable every 5 min on `maintenance`).
+- Real provider adapter: **blocked on Q12**. Write it the day the school's account exists: implement `send`, delivery report parsing, `getBalance` if available; contract test against the provider's sandbox if one exists.
+
+| Method | Path | Roles | Purpose |
+|---|---|---|---|
+| GET | `/sms-logs` | ADMIN, SUPER_ADMIN | Filter by `kind`, `sourceId`, `status`, date; phone masked; message masked for RESULTS_LINK (token replaced with `•••`) |
+| GET | `/sms-logs/summary?kind=&sourceId=` | ADMIN, SUPER_ADMIN | Counts by status |
+| POST | `/sms-logs/:id/retry` | ADMIN, SUPER_ADMIN | Re-queue a FAILED row (not UNDELIVERABLE unless phone was corrected) |
+| POST | `/sms-logs/retry-failed` | ADMIN, SUPER_ADMIN | `{ kind, sourceId }` re-queue all FAILED for a publish or announcement |
+| GET | `/sms/balance` | ADMIN, SUPER_ADMIN | Provider balance if supported, else `null` |
+| POST | `/public/sms/delivery/:provider/:secret` | Public (secret) | Delivery reports → DELIVERED / UNDELIVERABLE |
+
+**Tests:** duplicate enqueue of the same id sends once; worker crash simulation (row left QUEUED) → recovery re-sends once; temporary failure retried then SENT; permanent failure → UNDELIVERABLE without retry; segment counting (159/160/161 GSM chars, one emoji → UCS2); token masked in list response; webhook with wrong secret → 404.
+
+## BE-6.2 Parent results links
+
+**Data model:** `ParentLink`.
+
+| Method | Path | Roles | Purpose |
+|---|---|---|---|
+| GET | `/public/results/:token` | Public (rate limited) | Published snapshot subset (ADR-0014) or generic 404 |
+| GET | `/public/results/:token/pdf` | Public (rate limited) | PDF of the same report card |
+| POST | `/public/results/:token/verify` | Public | Only when `parentLink.requireAdmissionNumber` is on: `{ admissionNumber }` → sets a short-lived signed cookie for that token (30 min) |
+| POST | `/enrollments/:enrollmentId/terms/:termId/parent-link/resend` | ADMIN, SUPER_ADMIN | Rotate token and send one SMS to the current parent phone (e.g. after correcting the number) |
+
+**Rules**
+- Token generation and hashing in `ParentLinkService` (16 bytes → base62, 22 chars; store sha256).
+- Lookup by hash; check not revoked, publication PUBLISHED and version matches or newer snapshot exists; return snapshot subset: school name, student full name, class, session, term, subjects with components/total/grade/remark, total, average, position (if enabled), comments, next term date. **No** IDs, phone, address, DOB, Student ID.
+- Update `lastViewedAt` and `viewCount` (fire-and-forget, does not slow the response).
+- Rate limit 30 per minute per IP via Redis; headers `Cache-Control: private, no-store`, `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer`.
+- Verify flow: 3 failed tries per token per 10 min → 429.
+
+**Tests:** valid token → only that student's data (assert absence of other students' names in the response); unknown/revoked/unpublished → identical 404 body; brute-force rate limit; rotated token invalidates the old one; verify flow when enabled.
+
+## BE-6.3 Publish sends results links
+
+**Do:** implement `PublishService.afterPublishInTx` from BE-4.5 when `notifyParents` is true:
+1. For each enrolled student: revoke any active link for (enrollment, term), create a new `ParentLink`.
+2. Render the SMS from `sms.resultsTemplate` (`{firstName}`, `{term}`, `{link}`), make it GSM-safe, count segments.
+3. `createOutboxRows` with `dedupeKey = results:<publicationId>:<version>:<enrollmentId>`.
+4. After commit, enqueue.
+
+Skip students whose parent phone is invalid (should not exist after validation) and report them in the publish response as `smsSkipped`.
+
+**Endpoints:** `GET /classes/:classId/terms/:termId/publication` (BE-4.5) now includes `sms: { pending, sent, delivered, failed, undeliverable, skipped }`.
+
+**Tests:** publishing a 30-student class creates 30 links and 30 SMS rows in the same transaction (force a failure after link creation → nothing persisted); republish with `notifyParents: true` rotates links and sends new SMS; republish with false sends nothing; template longer than 160 chars produces a warning in the publish preview.
+
+## BE-6.4 Announcements
+
+**Data model:** `Announcement`.
+
+| Method | Path | Roles | Purpose |
+|---|---|---|---|
+| POST | `/announcements/preview` | ADMIN, SUPER_ADMIN | `{ message, audience }` → `{ gsmSafeMessage, characters, encoding, segments, recipients, estimatedUnits, replacedCharacters[] }` |
+| POST | `/announcements` | ADMIN, SUPER_ADMIN | `{ message, audience, confirmRecipients }` + `Idempotency-Key` → creates and queues |
+| GET | `/announcements` | ADMIN, SUPER_ADMIN | History with status counts |
+| GET | `/announcements/:id` | ADMIN, SUPER_ADMIN | Detail + SMS summary |
+
+**Rules**
+- `audience`: `{ type: "ALL" }` (all active students' parents, current session). Build ALL only. A class filter (`{ type: "CLASSES", classIds }`) waits for Haneef's decision on Q25; keep the `audience` object so it can be added without breaking the API.
+- Recipients = distinct parent phones of ACTIVE students (deduplicated; a parent with three children gets one SMS).
+- `confirmRecipients` must equal the current recipient count (guards against sending to a different audience than previewed) → 409 if changed.
+- Message 1–640 characters (max 4 segments GSM); empty or only whitespace rejected.
+- Same `Idempotency-Key` → same announcement, no new SMS. Also reject an identical message sent by anyone in the last 10 minutes → 409 `DUPLICATE_ANNOUNCEMENT` unless `allowRepeat: true`.
+- Audit `announcement.sent` with recipient count and segments.
+
+**Tests:** preview numbers (segments, units = segments × recipients); dedupe of shared parent phones; idempotent replay; recent-duplicate guard; teacher → 403 (Q11 default).
+
+---
+
+## Phase exit criteria
+
+- On staging with the Fake provider: publish a class → every parent row appears in the SMS log → opening a link on a phone shows the right child only.
+- With the real provider (once available): send to 3 test numbers (Haneef's own and the school contact's) including one DND number, and record the result in `docs/ops/sms.md`.
+- Announcement preview matches what the provider charges for a test message.
+- **M2 demo-ready** with BE-4, BE-5 and FE-4 to FE-6.

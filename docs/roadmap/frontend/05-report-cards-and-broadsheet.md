@@ -1,0 +1,50 @@
+# FE-5: Report cards, broadsheet and student results
+
+- **Goal:** one report card component used everywhere (Admin preview, student view, parent page), clean printing, a usable broadsheet, and the student's results area.
+- **Target:** 12–15 Dec 2026. Part of **M2**.
+- **Backend:** BE-4.4, BE-4.6, BE-5.
+- **Read first:** design system (report card section), ADR-0011.
+
+---
+
+## FE-5.1 Report card component
+
+**Build:** `ReportCard` (server-component friendly, no client JS needed) in `src/components/report-card/` taking the view model:
+- Header with crest, school name (Fraunces), motto; "First Term Report, 2026/2027".
+- Student block; subject table (Test 1, Test 2, Exam, Total, Grade, Remark; ABS shown as "ABS"; not offered never appears); summary (total, average, position if present); comments; next term date.
+- **Mobile layout:** subject rows become compact cards (subject name, then T1 · T2 · Exam · **Total** · Grade on one line). No horizontal scrolling on 360 px.
+- **Print CSS:** A4, matches the PDF closely, navy lines only.
+- Variants: `draft` ribbon; `compact` for the parent page.
+
+**Tests:** Vitest render tests with fixtures (ABS, many subjects, no position).
+
+## FE-5.2 Student results area
+
+**Routes:** `/student/results` (list of published terms), `/student/results/[termId]`.
+
+**Build:** list grouped by session; report card page with "Download PDF" and "Print"; friendly empty state ("Your First Term results are not published yet"). Session timeout for students is short (30 min); handle the 401 redirect gracefully.
+
+**Tests:** Playwright flow 4 (student downloads own PDF; manually editing the URL to another term that is unpublished shows the empty state).
+
+## FE-5.3 Bulk print (Admin)
+
+**Build:** on the class review page: "Print all report cards" → starts job, shows progress bar (poll `/jobs/:id` every 2 s), then "Download PDF". Handles failure with retry.
+
+## FE-5.4 Broadsheet
+
+**Routes:** `/admin/results/[classId]/broadsheet`.
+
+**Build**
+- DataTable with sticky first column (student name) and sticky header; columns per subject (toggle "Show Test 1/Test 2/Exam" → `detail=components`); total, average, position; footer rows for class average, highest, lowest per subject; empty cells for subjects not offered (SS).
+- Sort by position or name; highlight failing totals (below the pass band) in danger tint, configurable later.
+- Export buttons: Excel and PDF.
+- On phones: show a notice that the broadsheet is best on a larger screen and offer the downloads; still scrollable.
+
+**API:** BE-5.3.
+
+---
+
+## Phase exit criteria
+
+- The same student's numbers match across report card HTML, PDF, broadsheet screen and Excel (manual spot-check of 3 students recorded in the PR).
+- Printing from the browser produces one A4 page for a 12-subject report card.

@@ -1,0 +1,67 @@
+# Data model
+
+Target model for `apps/api/prisma/schema.prisma`. Keep this file in sync with the schema: any migration that adds or changes a table updates this file in the same PR.
+
+Conventions: UUID primary keys (`id`), `createdAt` and `updatedAt` on every table, `timestamptz` for times, `date` for date-only fields, enums in `PascalCase` with `UPPER_SNAKE` values. Soft delete (`deletedAt`) only where stated.
+
+## Identity
+
+| Table | Key columns | Notes |
+|---|---|---|
+| **User** | `role` (SUPER_ADMIN, ADMIN, TEACHER, STUDENT), `loginId` unique, `passwordHash`, `mustChangePassword`, `status` (ACTIVE, REVOKED), `displayName?`, `lastLoginAt?`, `passwordChangedAt?` | One role per user (ADR-0006). Admin profile = `displayName` |
+| **Student** | `userId` unique, `studentNumber` unique (the school's "Student ID"), `admissionNumber` unique, `firstName`, `middleName?`, `lastName`, `dateOfBirth`, `parentPhone` (E.164), `homeAddress`, `stateOfOrigin`, `residency` (DAY, BOARDING), `photoKey?`, `status` (ACTIVE, GRADUATED, WITHDRAWN), `extra jsonb` | `extra` holds future fields until promoted to columns. Search index: trigram on names, btree on numbers |
+| **Teacher** | `userId` unique, `firstName`, `lastName`, `phone` (E.164) unique, `status` (ACTIVE, LEFT) | |
+
+`studentNumber` is used in code to avoid confusion with the `id` primary key. The UI label is "Student ID".
+
+## Academic structure
+
+| Table | Key columns | Notes |
+|---|---|---|
+| **AcademicSession** | `name` unique ("2026/2027"), `startDate`, `endDate`, `status` (UPCOMING, CURRENT, CLOSED) | |
+| **Term** | `sessionId`, `number` (1–3), `name`, `startDate`, `endDate`, `nextTermBegins?`, `isActive` | unique (sessionId, number); partial unique on `isActive` where true |
+| **SchoolClass** | `name` unique, `level` (EARLY_YEARS, PRIMARY, JSS, SSS), `sortOrder`, `isActive` | Arms are separate classes |
+| **Department** | `name` unique | Seed: Science, Arts, Commercial |
+| **Subject** | `name` unique, `code?` unique, `isActive` | Global catalogue |
+| **ClassSubject** | `classId`, `sessionId`, `subjectId`, `sortOrder` | unique (classId, sessionId, subjectId). Order on report card |
+| **SubjectGroup** | `classId`, `sessionId`, `name` | SS only |
+| **SubjectGroupMember** | `groupId`, `subjectId` | unique (groupId, subjectId) |
+| **Enrollment** | `studentId`, `sessionId`, `classId`, `departmentId?`, `status` (ACTIVE, COMPLETED) | unique (studentId, sessionId). Index (sessionId, classId) |
+| **StudentSubject** | `enrollmentId`, `subjectId` | SS only. unique (enrollmentId, subjectId) |
+| **TeachingAssignment** | `teacherId`, `classId`, `subjectId`, `sessionId`, `startedAt`, `endedAt?` | partial unique (classId, subjectId, sessionId) where endedAt is null |
+| **ClassTeacherAssignment** | `teacherId`, `classId`, `sessionId`, `startedAt`, `endedAt?` | partial unique (classId, sessionId) where endedAt is null |
+
+## Results
+
+| Table | Key columns | Notes |
+|---|---|---|
+| **Result** | `enrollmentId`, `subjectId`, `termId`, `test1?`, `test2?`, `exam?`, `test1Absent`, `test2Absent`, `examAbsent`, `enteredById`, `updatedById`, `deletedAt?` | unique (enrollmentId, subjectId, termId). Check constraints for ranges (ADR-0010) |
+| **TermComment** | `enrollmentId`, `termId`, `classTeacherComment?`, `classTeacherId?`, `principalComment?`, `principalCommentById?` | unique (enrollmentId, termId) |
+| **GradeBand** | `level`, `minScore`, `maxScore`, `grade`, `remark`, `sortOrder` | Admin editable, validated for gaps and overlaps |
+| **ResultPublication** | `classId`, `termId`, `status`, `version`, `publishedById?`, `publishedAt?`, `unpublishedById?`, `unpublishedAt?`, `unpublishReason?`, `forced`, `forceReason?`, `editableUntil?` | unique (classId, termId) |
+| **ReportCardSnapshot** | `publicationId`, `version`, `enrollmentId`, `termId`, `payload jsonb` | unique (publicationId, version, enrollmentId) |
+| **ParentLink** | `enrollmentId`, `termId`, `tokenHash` unique, `revokedAt?`, `lastViewedAt?`, `viewCount` | |
+
+## Messaging
+
+| Table | Key columns | Notes |
+|---|---|---|
+| **Announcement** | `message`, `segments`, `recipientCount`, `createdById`, `idempotencyKey` unique, `status` (QUEUED, SENDING, DONE) | |
+| **SmsLog** | `kind` (RESULTS_LINK, ANNOUNCEMENT), `sourceId`, `dedupeKey` unique, `phone`, `message`, `segments`, `status` (PENDING, QUEUED, SENT, DELIVERED, FAILED, UNDELIVERABLE), `attempts`, `providerMessageId?`, `lastError?`, `queuedAt?`, `sentAt?`, `deliveredAt?`, `failedAt?` | Index (status, createdAt). `message` is sensitive for RESULTS_LINK |
+
+## Lifecycle and operations
+
+| Table | Key columns | Notes |
+|---|---|---|
+| **PromotionDecision** | `enrollmentId` unique, `outcome` (PROMOTED, REPEATED, GRADUATED, WITHDRAWN), `nextClassId?`, `decidedById`, `appliedAt?` | |
+| **ImportBatch** | `type` (STUDENTS, TEACHERS), `status` (STAGED, COMMITTED, EXPIRED), `fileName`, `rows jsonb`, `summary jsonb`, `createdById`, `committedAt?`, `expiresAt` | |
+| **AuditLog** | `at`, `actorUserId?`, `actorRole?`, `action`, `entityType`, `entityId?`, `before jsonb?`, `after jsonb?`, `ip?`, `requestId?`, `meta jsonb?` | Append only (ADR-0009) |
+| **IdempotencyKey** | `key` unique, `userId`, `route`, `requestHash`, `responseStatus`, `responseBody jsonb`, `expiresAt` | 24 h |
+| **SchoolSetting** | `key` unique, `value jsonb`, `updatedById` | Typed keys in `packages/shared/src/settings.ts` |
+
+## Website
+
+| Table | Key columns | Notes |
+|---|---|---|
+| **NewsPost** | `title`, `slug` unique, `excerpt`, `body` (Markdown), `coverImageKey?`, `status` (DRAFT, PUBLISHED), `publishedAt?`, `authorId` | |
+| **Enquiry** | `parentName`, `phone`, `email?`, `childName?`, `classOfInterest?`, `message`, `status` (NEW, CONTACTED, CLOSED), `ip` (hashed) | Retain 12 months, then delete (maintenance job) |
