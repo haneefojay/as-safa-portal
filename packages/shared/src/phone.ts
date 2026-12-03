@@ -2,7 +2,7 @@ import { parsePhoneNumberFromString } from 'libphonenumber-js/mobile';
 
 /**
  * Nigerian mobile numbers only (ADR-0004). The `mobile` metadata treats landlines as
- * invalid, which is what we want: SMS and teacher logins need a mobile number.
+ * invalid, which is what we want: SMS needs a mobile number.
  *
  * Accepts `08031234567`, `8031234567`, `2348031234567`, `+234 803 123 4567`,
  * `0803-123-4567` and returns E.164 (`+2348031234567`), or `null` if not a valid
