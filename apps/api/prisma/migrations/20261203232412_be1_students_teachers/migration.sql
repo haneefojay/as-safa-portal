@@ -78,9 +78,10 @@ ALTER TABLE "Student" ADD CONSTRAINT "Student_userId_fkey" FOREIGN KEY ("userId"
 ALTER TABLE "Teacher" ADD CONSTRAINT "Teacher_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- Name search (BE-1.4): case-insensitive partial match on the full name. Not expressible in
--- the Prisma schema; Prisma leaves indexes it does not know about alone.
+-- the Prisma schema; Prisma leaves indexes it does not know about alone. The expression must
+-- match the one in StudentsService.search exactly for the index to be used.
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 CREATE INDEX "Student_fullName_trgm_idx" ON "Student"
-  USING gin ((lower("firstName" || ' ' || coalesce("middleName", '') || ' ' || "lastName")) gin_trgm_ops);
+  USING gin ((lower("firstName" || ' ' || coalesce("middleName" || ' ', '') || "lastName")) gin_trgm_ops);
 CREATE INDEX "Teacher_fullName_trgm_idx" ON "Teacher"
   USING gin ((lower("firstName" || ' ' || "lastName")) gin_trgm_ops);

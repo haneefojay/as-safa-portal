@@ -1,0 +1,430 @@
+import { randomUUID } from 'node:crypto';
+import { Injectable } from '@nestjs/common';
+import {
+  ageOn,
+  AuditAction,
+  AuditEntity,
+  type CreateStudentRequest,
+  ErrorCode,
+  maskPhone,
+  type OwnStudentProfile,
+  type Paginated,
+  Role,
+  type Student,
+  type StudentListItem,
+  type StudentListQuery,
+  type StudentWithPassword,
+  todayInLagos,
+  type UpdateStudentRequest,
+} from '@asafa/shared';
+import { type AuthContext } from '../../common/http/auth-context';
+import { Prisma, type Student as StudentRow, type User } from '../../generated/prisma/client';
+import { AppException } from '../../infra/http/app.exception';
+import { PrismaService, type Tx } from '../../infra/prisma/prisma.service';
+import { FileStorage } from '../../infra/storage/file-storage.service';
+import { type AuditActor, AuditService } from '../audit/audit.service';
+import { notFound, PolicyService } from '../auth/policy.service';
+import { duplicateField, UserAccountsService } from '../users/user-accounts.service';
+import { detectImageType, normalisePhoto, type UploadedPhoto } from './photo';
+
+type StudentWithUser = StudentRow & { user: User };
+
+const toDateString = (date: Date) => date.toISOString().slice(0, 10);
+const actorOf = (auth: AuthContext): AuditActor => ({ userId: auth.userId, role: auth.role });
+const ref = (id: string) => ({ entityType: AuditEntity.STUDENT, entityId: id });
+
+function toStudent(row: StudentWithUser): Student {
+  const dateOfBirth = toDateString(row.dateOfBirth);
+  return {
+    id: row.id,
+    studentNumber: row.studentNumber,
+    admissionNumber: row.admissionNumber,
+    firstName: row.firstName,
+    middleName: row.middleName,
+    lastName: row.lastName,
+    dateOfBirth,
+    age: ageOn(dateOfBirth, todayInLagos()),
+    parentPhone: row.parentPhone,
+    homeAddress: row.homeAddress,
+    stateOfOrigin: row.stateOfOrigin,
+    residency: row.residency,
+    status: row.status,
+    hasPhoto: row.photoKey !== null,
+    currentEnrollment: null,
+    account: {
+      status: row.user.status,
+      mustChangePassword: row.user.mustChangePassword,
+      lastLoginAt: row.user.lastLoginAt?.toISOString() ?? null,
+    },
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+function toListItem(row: StudentRow): StudentListItem {
+  return {
+    id: row.id,
+    studentNumber: row.studentNumber,
+    admissionNumber: row.admissionNumber,
+    firstName: row.firstName,
+    middleName: row.middleName,
+    lastName: row.lastName,
+    parentPhoneMasked: maskPhone(row.parentPhone),
+    status: row.status,
+    className: null,
+  };
+}
+
+/** For audit rows: phone numbers masked (ADR-0009). */
+function auditView(row: Partial<StudentRow>): Record<string, string | null> {
+  const view: Record<string, string | null> = {};
+  for (const [key, value] of Object.entries(row)) {
+    if (value === undefined) continue;
+    if (key === 'parentPhone' && typeof value === 'string') view[key] = maskPhone(value);
+    else if (value instanceof Date) view[key] = toDateString(value);
+    else if (value === null || typeof value === 'string') view[key] = value;
+    else view[key] = JSON.stringify(value);
+  }
+  return view;
+}
+
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
+const fullName = (first: string, last: string) => `${first} ${last}`;
+
+/** Students (BE-1.4). Admin-only, except the student's own profile and photo. */
+@Injectable()
+export class StudentsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly accounts: UserAccountsService,
+    private readonly audit: AuditService,
+    private readonly policy: PolicyService,
+    private readonly storage: FileStorage,
+  ) {}
+
+  /**
+   * `q` matches every word against the full name (any order, partial, case-insensitive, using
+   * the trigram index), or the whole query as a prefix of the Student ID or Admission Number.
+   */
+  async list(query: StudentListQuery): Promise<Paginated<StudentListItem>> {
+    const conditions: Prisma.Sql[] = [];
+    if (query.status) conditions.push(Prisma.sql`s."status" = ${query.status}::"StudentStatus"`);
+    if (query.q) {
+      const words = query.q.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 5);
+      const nameMatch = Prisma.join(
+        words.map(
+          (word) =>
+            Prisma.sql`lower(s."firstName" || ' ' || coalesce(s."middleName" || ' ', '') || s."lastName") LIKE ${`%${escapeLike(word)}%`}`,
+        ),
+        ' AND ',
+      );
+      const idPrefix = `${escapeLike(query.q.toUpperCase())}%`;
+      conditions.push(
+        Prisma.sql`((${nameMatch}) OR s."studentNumber" LIKE ${idPrefix} OR s."admissionNumber" LIKE ${idPrefix})`,
+      );
+    }
+    const where =
+      conditions.length > 0 ? Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}` : Prisma.empty;
+    const offset = (query.page - 1) * query.pageSize;
+
+    const rows = await this.prisma.$queryRaw<(StudentRow & { total: bigint })[]>`
+      SELECT s.*, count(*) OVER () AS total
+      FROM "Student" s
+      ${where}
+      ORDER BY s."lastName", s."firstName", s."admissionNumber"
+      LIMIT ${query.pageSize} OFFSET ${offset}`;
+    const total = rows[0] ? Number(rows[0].total) : await this.countIfPastEnd(where, offset);
+    return { items: rows.map(toListItem), page: query.page, pageSize: query.pageSize, total };
+  }
+
+  async get(id: string): Promise<Student> {
+    return toStudent(await this.findOrThrow(this.prisma, id));
+  }
+
+  async getOwn(auth: AuthContext): Promise<OwnStudentProfile> {
+    const row = await this.prisma.student.findUnique({
+      where: { userId: auth.userId },
+      include: { user: true },
+    });
+    if (!row) throw notFound();
+    const { account: _account, ...own } = toStudent(row);
+    return own;
+  }
+
+  async create(auth: AuthContext, input: CreateStudentRequest): Promise<StudentWithPassword> {
+    const { password, passwordHash } = await this.accounts.newTemporaryPassword();
+    const row = await this.prisma.$transaction(async (tx) => {
+      await this.assertIdentifiersFree(tx, input);
+      const user = await tx.user.create({
+        data: {
+          role: Role.STUDENT,
+          loginId: input.admissionNumber,
+          displayName: fullName(input.firstName, input.lastName),
+          passwordHash,
+          mustChangePassword: true,
+        },
+      });
+      const student = await tx.student.create({
+        data: {
+          userId: user.id,
+          studentNumber: input.studentNumber,
+          admissionNumber: input.admissionNumber,
+          firstName: input.firstName,
+          middleName: input.middleName ?? null,
+          lastName: input.lastName,
+          dateOfBirth: new Date(`${input.dateOfBirth}T00:00:00Z`),
+          parentPhone: input.parentPhone,
+          homeAddress: input.homeAddress,
+          stateOfOrigin: input.stateOfOrigin,
+          residency: input.residency,
+        },
+        include: { user: true },
+      });
+      await this.audit.record(tx, {
+        actor: actorOf(auth),
+        action: AuditAction.USER_CREATED,
+        ...ref(student.id),
+        after: auditView({
+          studentNumber: student.studentNumber,
+          admissionNumber: student.admissionNumber,
+          firstName: student.firstName,
+          lastName: student.lastName,
+        }),
+        meta: { userId: user.id, role: Role.STUDENT },
+      });
+      return student;
+    });
+    return { student: toStudent(row), temporaryPassword: password };
+  }
+
+  /** Admission Number changes move the Login ID in the same transaction (ADR-0006). */
+  async update(auth: AuthContext, id: string, input: UpdateStudentRequest): Promise<Student> {
+    const row = await this.prisma.$transaction(async (tx) => {
+      const before = await this.findOrThrow(tx, id);
+      const data: Prisma.StudentUpdateInput = {};
+      const changedBefore: Partial<StudentRow> = {};
+      const changedAfter: Partial<StudentRow> = {};
+
+      for (const key of [
+        'studentNumber',
+        'admissionNumber',
+        'firstName',
+        'middleName',
+        'lastName',
+        'parentPhone',
+        'homeAddress',
+        'stateOfOrigin',
+        'residency',
+      ] as const) {
+        const value = input[key];
+        if (value === undefined || value === before[key]) continue;
+        Object.assign(data, { [key]: value });
+        Object.assign(changedBefore, { [key]: before[key] });
+        Object.assign(changedAfter, { [key]: value });
+      }
+      if (
+        input.dateOfBirth !== undefined &&
+        input.dateOfBirth !== toDateString(before.dateOfBirth)
+      ) {
+        data.dateOfBirth = new Date(`${input.dateOfBirth}T00:00:00Z`);
+        changedBefore.dateOfBirth = before.dateOfBirth;
+        changedAfter.dateOfBirth = data.dateOfBirth;
+      }
+      if (Object.keys(data).length === 0) return before;
+
+      await this.assertIdentifiersFree(tx, input, before);
+      const firstName = input.firstName ?? before.firstName;
+      const lastName = input.lastName ?? before.lastName;
+      await tx.user.update({
+        where: { id: before.userId },
+        data: {
+          ...(changedAfter.admissionNumber ? { loginId: changedAfter.admissionNumber } : {}),
+          displayName: fullName(firstName, lastName),
+        },
+      });
+      const updated = await tx.student.update({ where: { id }, data, include: { user: true } });
+
+      if (changedAfter.admissionNumber) {
+        await this.audit.record(tx, {
+          actor: actorOf(auth),
+          action: AuditAction.STUDENT_LOGIN_ID_CHANGED,
+          ...ref(id),
+          before: { admissionNumber: before.admissionNumber },
+          after: { admissionNumber: changedAfter.admissionNumber },
+        });
+      }
+      await this.audit.record(tx, {
+        actor: actorOf(auth),
+        action: AuditAction.STUDENT_UPDATED,
+        ...ref(id),
+        before: auditView(changedBefore),
+        after: auditView(changedAfter),
+      });
+      return updated;
+    });
+    return toStudent(row);
+  }
+
+  async resetPassword(auth: AuthContext, id: string): Promise<string> {
+    const row = await this.findOrThrow(this.prisma, id);
+    return this.accounts.resetPassword(actorOf(auth), row.userId, ref(id));
+  }
+
+  async clearLockout(auth: AuthContext, id: string): Promise<void> {
+    const row = await this.findOrThrow(this.prisma, id);
+    await this.accounts.clearLockout(actorOf(auth), row.user, ref(id));
+  }
+
+  /** Status WITHDRAWN and login revoked; every record is kept. */
+  async deactivate(auth: AuthContext, id: string): Promise<Student> {
+    const row = await this.setActive(auth, id, false);
+    await this.accounts.endAllSessions(row.userId);
+    return toStudent(row);
+  }
+
+  async reactivate(auth: AuthContext, id: string): Promise<Student> {
+    return toStudent(await this.setActive(auth, id, true));
+  }
+
+  async setPhoto(auth: AuthContext, id: string, file: UploadedPhoto | undefined): Promise<Student> {
+    if (!file || file.size === 0) {
+      throw new AppException(400, ErrorCode.INVALID_FILE, 'Choose a photo to upload.');
+    }
+    if (!detectImageType(file.buffer)) {
+      throw new AppException(
+        400,
+        ErrorCode.INVALID_FILE,
+        'The photo must be a JPEG, PNG or WebP image.',
+      );
+    }
+    let webp: Buffer;
+    try {
+      webp = await normalisePhoto(file.buffer);
+    } catch {
+      throw new AppException(
+        400,
+        ErrorCode.INVALID_FILE,
+        'This image could not be read. Try another photo.',
+      );
+    }
+    const before = await this.findOrThrow(this.prisma, id);
+    const key = `private/photos/${randomUUID()}.webp`;
+    await this.storage.put(key, webp);
+    const row = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.student.update({
+        where: { id },
+        data: { photoKey: key },
+        include: { user: true },
+      });
+      await this.audit.record(tx, {
+        actor: actorOf(auth),
+        action: AuditAction.STUDENT_UPDATED,
+        ...ref(id),
+        meta: { photo: before.photoKey ? 'replaced' : 'added' },
+      });
+      return updated;
+    });
+    if (before.photoKey) await this.storage.delete(before.photoKey);
+    return toStudent(row);
+  }
+
+  async deletePhoto(auth: AuthContext, id: string): Promise<void> {
+    const before = await this.findOrThrow(this.prisma, id);
+    if (!before.photoKey) return;
+    await this.prisma.$transaction(async (tx) => {
+      await tx.student.update({ where: { id }, data: { photoKey: null } });
+      await this.audit.record(tx, {
+        actor: actorOf(auth),
+        action: AuditAction.STUDENT_UPDATED,
+        ...ref(id),
+        meta: { photo: 'removed' },
+      });
+    });
+    await this.storage.delete(before.photoKey);
+  }
+
+  /** Admins, or the student themself; everyone else gets 404 (ADR-0007). */
+  async getPhoto(auth: AuthContext, id: string): Promise<Buffer> {
+    await this.policy.assertCanViewStudent(auth, id);
+    const row = await this.prisma.student.findUnique({ where: { id }, select: { photoKey: true } });
+    if (!row?.photoKey) throw notFound();
+    const data = await this.storage.get(row.photoKey);
+    if (!data) throw notFound();
+    return data;
+  }
+
+  private async setActive(
+    auth: AuthContext,
+    id: string,
+    active: boolean,
+  ): Promise<StudentWithUser> {
+    return this.prisma.$transaction(async (tx) => {
+      const before = await this.findOrThrow(tx, id);
+      const status = active ? 'ACTIVE' : 'WITHDRAWN';
+      const userStatus = active ? 'ACTIVE' : 'REVOKED';
+      if (before.status === status && before.user.status === userStatus) return before;
+      await tx.user.update({ where: { id: before.userId }, data: { status: userStatus } });
+      const updated = await tx.student.update({
+        where: { id },
+        data: { status },
+        include: { user: true },
+      });
+      await this.audit.record(tx, {
+        actor: actorOf(auth),
+        action: active ? AuditAction.USER_RESTORED : AuditAction.USER_REVOKED,
+        ...ref(id),
+        before: { status: before.status, accountStatus: before.user.status },
+        after: { status, accountStatus: userStatus },
+      });
+      return updated;
+    });
+  }
+
+  private async assertIdentifiersFree(
+    tx: Tx,
+    input: { studentNumber?: string; admissionNumber?: string },
+    current?: StudentRow,
+  ): Promise<void> {
+    if (input.studentNumber !== undefined && input.studentNumber !== current?.studentNumber) {
+      const clash = await tx.student.findUnique({
+        where: { studentNumber: input.studentNumber },
+        select: { id: true },
+      });
+      if (clash)
+        throw duplicateField('studentNumber', 'Another student already has this Student ID.');
+    }
+    if (input.admissionNumber !== undefined && input.admissionNumber !== current?.admissionNumber) {
+      const clash = await tx.student.findUnique({
+        where: { admissionNumber: input.admissionNumber },
+        select: { id: true },
+      });
+      if (clash)
+        throw duplicateField(
+          'admissionNumber',
+          'Another student already has this Admission Number.',
+        );
+      await this.accounts.assertLoginIdFree(
+        tx,
+        input.admissionNumber,
+        'admissionNumber',
+        current?.userId,
+      );
+    }
+  }
+
+  private async findOrThrow(tx: Tx | PrismaService, id: string): Promise<StudentWithUser> {
+    const row = await tx.student.findUnique({ where: { id }, include: { user: true } });
+    if (!row) throw notFound();
+    return row;
+  }
+
+  private async countIfPastEnd(where: Prisma.Sql, offset: number): Promise<number> {
+    if (offset === 0) return 0;
+    const [row] = await this.prisma.$queryRaw<{ total: bigint }[]>`
+      SELECT count(*) AS total FROM "Student" s ${where}`;
+    return Number(row?.total ?? 0);
+  }
+}

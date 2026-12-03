@@ -8,10 +8,13 @@ import { LoggingModule } from './infra/logging/logging.module';
 import { PrismaModule } from './infra/prisma/prisma.module';
 import { QueueModule } from './infra/queue/queue.module';
 import { RedisModule } from './infra/redis/redis.module';
+import { StorageModule } from './infra/storage/file-storage.service';
 import { AdminsModule } from './modules/admins/admins.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { HealthModule } from './modules/health/health.module';
+import { MeModule } from './modules/me/me.module';
+import { StudentsModule } from './modules/students/students.module';
 import { UsersModule } from './modules/users/users.module';
 
 @Module({
@@ -21,11 +24,14 @@ import { UsersModule } from './modules/users/users.module';
     PrismaModule,
     RedisModule,
     QueueModule,
+    StorageModule,
     AuditModule,
     AuthModule,
     UsersModule,
     HealthModule,
     AdminsModule,
+    StudentsModule,
+    MeModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },
