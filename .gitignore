@@ -1,0 +1,15 @@
+node_modules/
+dist/
+coverage/
+.turbo/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+tmp/
+!apps/api/tmp/.gitkeep
+storage/
+apps/api/src/generated/
+apps/api/openapi.json
+*.log
+.DS_Store
