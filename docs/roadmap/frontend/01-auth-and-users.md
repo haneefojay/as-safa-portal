@@ -12,7 +12,7 @@
 **Routes:** `/login` (public), `/change-password` (logged in), `/logout` (action).
 
 **Build**
-- Login: school crest and name (from `GET /public/school`), "Login ID" field (helper text: "Students: Admission Number. Teachers: phone number. Admins: username."), password field with show/hide, "Log in" button. No "forgot password" link (no email flows); instead a short line: "Forgotten your password? Ask the school office to reset it."
+- Login: school crest and name (from `GET /public/school`), "Login ID" field (helper text: "Students: Admission Number. Teachers: Teacher ID. Admins: username."), password field with show/hide, "Log in" button. No "forgot password" link (no email flows); instead a short line: "Forgotten your password? Ask the school office to reset it."
 - Errors: generic "Incorrect login details." Lockout (423): "Too many attempts. Try again in 15 minutes or ask the school office." Rate limit (429) similar.
 - After login: if `mustChangePassword` → `/change-password`; else role home (`/admin`, `/teacher`, `/student`). Respect `next` param only for same-origin portal paths.
 - Change password: current (pre-filled hint "the password the school gave you"), new, confirm; live checklist of rules from `@asafa/shared` password rules; success → toast and role home.
@@ -54,7 +54,7 @@
 
 **Routes:** `/admin/teachers`, `/admin/teachers/new`, `/admin/teachers/[id]`.
 
-**Build:** list and search; create (first name, last name, phone) → OneTimeSecret; profile with assignments and class-teacher role (FE-2 adds the editor), actions: Reset password, Clear lockout, Revoke access (ConfirmDialog explaining that sessions end now and assignments end; offers "Hand over to…" teacher picker in the same dialog), Restore.
+**Build:** list and search; create (Teacher ID, first name, last name, phone) → OneTimeSecret showing the Teacher ID and password; profile with assignments and class-teacher role (FE-2 adds the editor), actions: Reset password, Clear lockout, Revoke access (ConfirmDialog explaining that sessions end now and assignments end; offers "Hand over to…" teacher picker in the same dialog), Restore.
 
 **API:** BE-1.5, plus BE-2.3 handover when available.
 

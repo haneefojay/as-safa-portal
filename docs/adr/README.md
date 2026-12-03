@@ -30,7 +30,7 @@ Statuses: `Proposed` · `Accepted` · `Proposed (working default)` (built on, wa
 | [0003](0003-api-and-worker.md) | NestJS API, worker process and Prisma placement | Accepted |
 | [0004](0004-api-conventions.md) | API conventions: REST, validation, errors, pagination | Accepted |
 | [0005](0005-sessions-and-authentication.md) | Server-side sessions and authentication | Accepted |
-| [0006](0006-login-identifiers.md) | Login identifiers per role | Proposed (working default) |
+| [0006](0006-login-identifiers.md) | Login identifiers per role | Accepted |
 | [0007](0007-authorization-model.md) | Authorization: roles plus assignment scope | Accepted |
 | [0008](0008-academic-data-model.md) | Academic data model and history | Proposed (working default) |
 | [0009](0009-audit-log.md) | Audit log | Accepted |

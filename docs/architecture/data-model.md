@@ -12,7 +12,7 @@ Conventions: UUID primary keys (`id`), `createdAt` and `updatedAt` on every tabl
 |---|---|---|
 | **User** | `role` (SUPER_ADMIN, ADMIN, TEACHER, STUDENT), `loginId` unique, `passwordHash`, `mustChangePassword`, `status` (ACTIVE, REVOKED), `displayName?`, `lastLoginAt?`, `passwordChangedAt?` | One role per user (ADR-0006). Admin profile = `displayName` |
 | **Student** | `userId` unique, `studentNumber` unique (the school's "Student ID"), `admissionNumber` unique, `firstName`, `middleName?`, `lastName`, `dateOfBirth`, `parentPhone` (E.164), `homeAddress`, `stateOfOrigin`, `residency` (DAY, BOARDING), `photoKey?`, `status` (ACTIVE, GRADUATED, WITHDRAWN), `extra jsonb` | `extra` holds future fields until promoted to columns. Search index: trigram on names, btree on numbers |
-| **Teacher** | `userId` unique, `firstName`, `lastName`, `phone` (E.164) unique, `status` (ACTIVE, LEFT) | |
+| **Teacher** | `userId` unique, `firstName`, `lastName`, `phone` (E.164) unique, `status` (ACTIVE, LEFT) | The Teacher ID is the user's `loginId` (ADR-0006); API field `teacherNumber` |
 
 `studentNumber` is used in code to avoid confusion with the `id` primary key. The UI label is "Student ID".
 
