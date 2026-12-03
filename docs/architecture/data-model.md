@@ -4,6 +4,8 @@ Target model for `apps/api/prisma/schema.prisma`. Keep this file in sync with th
 
 Conventions: UUID primary keys (`id`), `createdAt` and `updatedAt` on every table, `timestamptz` for times, `date` for date-only fields, enums in `PascalCase` with `UPPER_SNAKE` values. Soft delete (`deletedAt`) only where stated.
 
+**In the schema so far:** `User`, `AuditLog` (BE-0.3, migration `init_user_audit`). `AuditLog.actorRole` is nullable for system actions with no user. Every other table is still a target.
+
 ## Identity
 
 | Table | Key columns | Notes |
