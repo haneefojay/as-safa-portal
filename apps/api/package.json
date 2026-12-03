@@ -3,23 +3,22 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "prebuild": "prisma generate",
-    "build": "tsc -p tsconfig.build.json && node dist/scripts/write-openapi.js",
+    "build": "prisma generate && tsc -p tsconfig.build.json && node dist/scripts/write-openapi.js",
     "dev": "pnpm run db:generate && tsc -p tsconfig.build.json && pnpm run --parallel \"/^dev:/\"",
     "dev:tsc": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
     "dev:api": "node --watch-path=dist --enable-source-maps dist/main.js",
     "dev:worker": "node --watch-path=dist --enable-source-maps dist/worker.js",
     "start": "node --enable-source-maps dist/main.js",
     "start:worker": "node --enable-source-maps dist/worker.js",
-    "lint": "eslint .",
+    "lint": "prisma generate && eslint .",
     "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit",
-    "test": "jest",
-    "test:e2e": "NODE_OPTIONS=--experimental-vm-modules jest --config test/jest-e2e.config.cjs --runInBand",
+    "test": "prisma generate && jest",
+    "test:e2e": "prisma generate && NODE_OPTIONS=--experimental-vm-modules jest --config test/jest-e2e.config.cjs --runInBand",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev && prisma generate",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "echo \"Seed arrives in BE-2.5\"",
-    "pdf:spike": "tsc -p tsconfig.build.json && node dist/scripts/pdf-spike.js"
+    "pdf:spike": "prisma generate && tsc -p tsconfig.build.json && node dist/scripts/pdf-spike.js"
   },
   "dependencies": {
     "@asafa/shared": "workspace:*",
