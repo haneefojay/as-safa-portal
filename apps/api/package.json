@@ -12,7 +12,7 @@
     "start:worker": "node --enable-source-maps dist/worker.js",
     "lint": "prisma generate && eslint .",
     "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit",
-    "test": "prisma generate && jest",
+    "test": "prisma generate && NODE_OPTIONS=--experimental-vm-modules jest",
     "test:e2e": "prisma generate && NODE_OPTIONS=--experimental-vm-modules jest --config test/jest-e2e.config.cjs --runInBand",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev && prisma generate",
