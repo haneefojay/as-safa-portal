@@ -21,7 +21,7 @@ import { type AuthContext } from '../../common/http/auth-context';
 import { Prisma, type Student as StudentRow, type User } from '../../generated/prisma/client';
 import { AppException } from '../../infra/http/app.exception';
 import { PrismaService, type Tx } from '../../infra/prisma/prisma.service';
-import { FileStorage } from '../../infra/storage/file-storage.service';
+import { FileStorage } from '../../infra/file-storage/file-storage.service';
 import { type AuditActor, AuditService } from '../audit/audit.service';
 import { notFound, PolicyService } from '../auth/policy.service';
 import { duplicateField, UserAccountsService } from '../users/user-accounts.service';

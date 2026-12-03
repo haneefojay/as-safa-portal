@@ -8,7 +8,7 @@ import { LoggingModule } from './infra/logging/logging.module';
 import { PrismaModule } from './infra/prisma/prisma.module';
 import { QueueModule } from './infra/queue/queue.module';
 import { RedisModule } from './infra/redis/redis.module';
-import { StorageModule } from './infra/storage/file-storage.service';
+import { StorageModule } from './infra/file-storage/file-storage.service';
 import { AdminsModule } from './modules/admins/admins.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
