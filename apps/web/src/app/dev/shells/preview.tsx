@@ -8,6 +8,7 @@ import { AuthProvider } from '@/components/providers/auth-provider';
 import { AuthShell } from '@/components/shells/auth-shell';
 import { PortalShell } from '@/components/shells/portal-shell';
 import { SiteShell } from '@/components/shells/site-shell';
+import { WebsitePlaceholder } from '@/components/shells/website-placeholder';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -84,6 +85,7 @@ function Switcher({ shell, role }: { shell: string; role: string }) {
   return (
     <div
       data-print-hide
+      data-dev-chrome
       className={cn(
         'flex flex-wrap gap-1 border-b border-line bg-subtle px-2 py-1',
         // The portal sidebar is fixed on desktop; keep the switcher beside it, not under it.
@@ -100,7 +102,7 @@ function Switcher({ shell, role }: { shell: string; role: string }) {
             aria-current={selected ? 'page' : undefined}
             className={cn(
               'inline-flex min-h-9 items-center rounded-sm px-2 text-micro',
-              selected ? 'bg-paper text-brand-700 ring-1 ring-line' : 'font-normal text-ink-600',
+              selected ? 'bg-paper text-brand-600 ring-1 ring-line' : 'font-normal text-ink-600',
             )}
           >
             {option.label}
@@ -189,12 +191,7 @@ export function ShellsPreview({ shell, role }: { shell: string; role: string }) 
         <Switcher shell={shell} role={safeRole} />
         <SiteShell>
           <div className="mx-auto max-w-[var(--content-max)] px-4 py-12 lg:px-8 lg:py-16">
-            <h1 className="max-w-2xl font-display text-display text-brand-900">
-              A calm, disciplined place to learn, from Nursery to SS3.
-            </h1>
-            <p className="mt-4 max-w-xl text-body text-ink-600">
-              TODO(content): the school&apos;s own words go here (FE-8).
-            </p>
+            <WebsitePlaceholder />
           </div>
         </SiteShell>
       </>

@@ -15,12 +15,12 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         // One primary per screen (design system).
-        primary: 'bg-brand-700 text-white hover:bg-brand-800 active:bg-brand-900',
+        primary: 'bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800',
         secondary:
           'border border-line-strong bg-paper text-ink-900 hover:border-ink-600 hover:bg-subtle',
         ghost: 'text-ink-900 hover:bg-brand-50 hover:text-brand-800',
         destructive: 'bg-danger-600 text-white hover:bg-danger-700',
-        link: 'h-auto px-0 text-brand-700 underline-offset-4 hover:underline',
+        link: 'h-auto px-0 text-brand-600 underline-offset-4 hover:underline',
       },
       size: {
         md: 'h-11 px-4 text-body',

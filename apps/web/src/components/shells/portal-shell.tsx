@@ -57,14 +57,14 @@ function NavList({
                         ? 'min-h-11 text-[0.875rem] pointer-fine:min-h-9'
                         : 'min-h-11 text-body',
                       active
-                        ? 'bg-brand-50 font-semibold text-brand-700 before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-brand-500'
+                        ? 'bg-brand-50 font-semibold text-brand-600 before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-brand-600'
                         : 'text-ink-600 hover:bg-subtle hover:text-ink-900',
                     )}
                   >
                     <Icon
                       className={cn(
                         'size-[18px] shrink-0',
-                        active ? 'text-brand-700' : 'text-ink-400',
+                        active ? 'text-brand-600' : 'text-ink-400',
                       )}
                       aria-hidden="true"
                     />
@@ -104,7 +104,7 @@ function TabBar({ groups, pathname }: { groups: NavGroup[]; pathname: string }) 
                 className={cn(
                   'relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-micro',
                   active
-                    ? 'text-brand-700 before:absolute before:inset-x-6 before:top-0 before:h-[3px] before:rounded-b-full before:bg-brand-500'
+                    ? 'text-brand-600 before:absolute before:inset-x-6 before:top-0 before:h-[3px] before:rounded-b-full before:bg-brand-600'
                     : 'font-normal text-ink-600',
                 )}
               >
@@ -132,7 +132,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
   const home = roleHome(user.role);
 
   return (
-    <div className="min-h-dvh border-t-2 border-brand-500 bg-canvas">
+    <div className="min-h-dvh border-t-2 border-brand-600 bg-canvas">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-paper focus:px-4 focus:py-2 focus:shadow-2"

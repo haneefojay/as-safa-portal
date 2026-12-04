@@ -28,7 +28,7 @@ export function TabsTrigger({
       className={cn(
         'relative -mb-px inline-flex min-h-11 shrink-0 items-center gap-2 border-b-2 border-transparent px-3 text-body font-semibold text-ink-600',
         'transition-colors duration-150 ease-out hover:text-ink-900',
-        'data-[state=active]:border-brand-700 data-[state=active]:text-brand-700',
+        'data-[state=active]:border-brand-600 data-[state=active]:text-brand-600',
         'focus-visible:outline-offset-[-2px] disabled:pointer-events-none disabled:opacity-50',
         className,
       )}

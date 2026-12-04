@@ -19,7 +19,7 @@ export function CommandInput({
   ...props
 }: React.ComponentProps<typeof CommandPrimitive.Input>) {
   return (
-    <div className="flex items-center gap-2 border-b-2 border-line px-3 focus-within:border-brand-700">
+    <div className="flex items-center gap-2 border-b-2 border-line px-3 focus-within:border-brand-600">
       <Search className="size-4 shrink-0 text-ink-600" aria-hidden="true" />
       <CommandPrimitive.Input
         className={cn(

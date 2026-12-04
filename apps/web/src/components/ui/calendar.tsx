@@ -42,7 +42,7 @@ export function Calendar({
         caption_label: 'text-body font-semibold',
         dropdowns: 'flex items-center gap-2',
         dropdown_root:
-          'relative flex min-h-11 items-center rounded-sm border border-line-strong px-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-700',
+          'relative flex min-h-11 items-center rounded-sm border border-line-strong px-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-600',
         dropdown: 'absolute inset-0 opacity-0',
         month_grid: 'w-full border-collapse',
         weekdays: 'flex',
@@ -54,8 +54,8 @@ export function Calendar({
           'hover:bg-brand-50 hover:text-brand-800',
         ),
         selected:
-          '[&>button]:bg-brand-700 [&>button]:font-semibold [&>button]:text-white [&>button]:hover:bg-brand-800 [&>button]:hover:text-white',
-        today: '[&>button]:ring-1 [&>button]:ring-inset [&>button]:ring-brand-700',
+          '[&>button]:bg-brand-600 [&>button]:font-semibold [&>button]:text-white [&>button]:hover:bg-brand-700 [&>button]:hover:text-white',
+        today: '[&>button]:ring-1 [&>button]:ring-inset [&>button]:ring-brand-600',
         outside: 'text-ink-400',
         disabled: 'text-ink-400 opacity-50',
         hidden: 'invisible',

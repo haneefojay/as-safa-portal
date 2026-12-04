@@ -1,22 +1,28 @@
 /*
  * Design tokens (docs/design/design-system.md). The only place raw colour values live.
- * Palette is provisional (open question Q27): sky blue on white until the school confirms.
+ * Palette is provisional (open question Q27): blue on white until the school confirms.
  * Names are by role (`brand`, `ink`, `line`), so a palette change edits this file only.
  *
  * Contrast rules (checked by tokens.test.ts):
- * - brand-500 and brand-600 are for fills, borders, icons and indicators, never text.
- * - Text and primary buttons use brand-700 or darker.
+ * - brand-600 is THE brand colour: primary buttons (white text), links, focus ring, active nav.
+ * - brand-500 is for fills, borders, icons and indicators, never text.
+ * - brand-700/800 are hover and pressed states; brand-900 is the dark brand surface.
  */
 :root {
-  /* Brand: sky blue */
-  --brand-50: #f0f9ff;
-  --brand-100: #e0f2fe;
-  --brand-200: #bae6fd;
-  --brand-500: #0ea5e9;
-  --brand-600: #0284c7;
-  --brand-700: #0369a1;
-  --brand-800: #075985;
-  --brand-900: #0c4a6e;
+  /*
+   * ===== Brand colour: change the school's colour here (docs/design/design-system.md, "Changing
+   * the brand colour"). Then update BRAND_THEME_COLOUR in src/config/brand.ts to --brand-600 and
+   * run `pnpm --filter @asafa/web test`: it fails if any pair falls below WCAG AA. =====
+   */
+  --brand-50: #eff6ff;
+  --brand-100: #dbeafe;
+  --brand-200: #bfdbfe;
+  --brand-500: #3b82f6;
+  --brand-600: #2563eb;
+  --brand-700: #1d4ed8;
+  --brand-800: #1e40af;
+  --brand-900: #1e3a8a;
+  /* ===== End of brand colour ===== */
 
   /* Neutrals (cool, so they sit with the blue) */
   --ink-900: #0f1b2d;
@@ -36,8 +42,8 @@
   --danger-600: #b3261e;
   --danger-700: #8f1e18;
   --danger-50: #fdecea;
-  --info-600: #0369a1;
-  --info-50: #f0f9ff;
+  --info-600: #1d4ed8;
+  --info-50: #eff6ff;
 
   /* Radius */
   --radius-sm: 4px;

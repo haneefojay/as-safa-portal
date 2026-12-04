@@ -76,7 +76,7 @@ function primaryCell<TData>(row: Row<TData>): Cell<TData, unknown> | undefined {
 
 /** Link stretched over its row or card with `after:inset-0`; focus ring drawn on the stretch. */
 const stretchedLinkClasses =
-  'font-semibold text-ink-900 outline-none after:absolute after:inset-0 after:rounded-[inherit] hover:underline focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand-700';
+  'font-semibold text-ink-900 outline-none after:absolute after:inset-0 after:rounded-[inherit] hover:underline focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand-600';
 
 export function DataTable<TData>({
   columns,

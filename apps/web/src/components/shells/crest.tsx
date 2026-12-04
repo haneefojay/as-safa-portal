@@ -15,7 +15,7 @@ export function Crest({ className, title }: { className?: string; title?: string
     >
       <path
         d="M20 1.5 37.5 7v15.6c0 11-7.3 19.4-17.5 23.9C9.8 42 2.5 33.6 2.5 22.6V7L20 1.5Z"
-        className="fill-brand-700"
+        className="fill-brand-600"
       />
       <path
         d="M20 5.6 33.7 9.9v12.7c0 8.9-5.7 15.9-13.7 19.8-8-3.9-13.7-10.9-13.7-19.8V9.9L20 5.6Z"

@@ -32,7 +32,7 @@
 **Build** (in `src/components/ui/`, shadcn/ui source restyled to our tokens; in `src/components/` for composites):
 `Button`, `Input`, `Textarea`, `Select`, `Combobox` (searchable, for class/subject/teacher pickers), `Checkbox`, `RadioGroup`, `Switch`, `DatePicker` (DD/MM/YYYY display), `PhoneInput`, `Label`, `FormField` (label + control + helper + error), `Dialog`, `ConfirmDialog`, `Sheet`, `DropdownMenu`, `Tabs`, `Badge`, `StatusBadge`, `Card`, `Skeleton`, `Toast` (sonner), `Tooltip`, `Pagination`, `EmptyState`, `ErrorState`, `PageHeader`, `DataTable` (TanStack Table; sortable, server pagination, stacked cards below 640 px), `OneTimeSecret`.
 
-Each component: keyboard accessible, visible focus ring (`brand-700`, 2 px offset; palette per Q27), `aria-*` correct, works at 360 px.
+Each component: keyboard accessible, visible focus ring (`brand-600`, 2 px offset; palette per Q27), `aria-*` correct, works at 360 px.
 
 **Tests:** Vitest for `PhoneInput` (formats and returns E.164 via shared helper), `OneTimeSecret` (cannot close before acknowledging, copy works), `DataTable` (stacked mode under breakpoint).
 

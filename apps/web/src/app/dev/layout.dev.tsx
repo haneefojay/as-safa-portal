@@ -21,13 +21,17 @@ const pages = [
 export default function DevLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <div className={display.variable}>
-      <nav aria-label="Design pages" className="border-b border-line">
-        <ul className="mx-auto flex max-w-[var(--content-max)] gap-1 px-4">
+      {/* Not part of the product: these pages and this bar are left out of production builds. */}
+      <nav aria-label="Design pages" data-dev-chrome className="border-b border-line">
+        <ul className="mx-auto flex max-w-[var(--content-max)] flex-wrap items-center gap-1 px-4">
+          <li className="mr-2 rounded-sm bg-warning-50 px-2 py-1 text-micro text-warning-600">
+            Design preview, development only
+          </li>
           {pages.map((page) => (
             <li key={page.href}>
               <Link
                 href={page.href}
-                className="inline-flex min-h-11 items-center px-3 text-small font-semibold text-ink-600 hover:text-brand-700"
+                className="inline-flex min-h-11 items-center px-3 text-small font-semibold text-ink-600 hover:text-brand-600"
               >
                 {page.label}
               </Link>

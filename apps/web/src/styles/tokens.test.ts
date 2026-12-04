@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { BRAND_THEME_COLOUR } from '@/config/brand';
 import { contrastRatio } from '@/lib/contrast';
 
 const css = readFileSync(path.join(import.meta.dirname, 'tokens.css'), 'utf8');
@@ -26,12 +27,14 @@ const textPairs: Array<[foreground: string, background: string]> = [
   ['ink-600', 'subtle'],
   ['ink-600', 'brand-50'],
   ['ink-400', 'paper'], // placeholders
-  ['brand-700', 'paper'], // links
-  ['brand-700', 'brand-50'], // selected nav item
-  ['brand-800', 'brand-100'],
+  ['brand-600', 'paper'], // links
+  ['brand-600', 'brand-50'], // selected nav item
+  ['brand-800', 'brand-50'], // highlighted menu item
+  ['brand-800', 'brand-100'], // avatar initials
   ['brand-900', 'paper'],
-  ['paper', 'brand-700'], // primary button
-  ['paper', 'brand-800'], // primary button hover
+  ['paper', 'brand-600'], // primary button
+  ['paper', 'brand-700'], // primary button hover
+  ['paper', 'brand-800'], // primary button pressed
   ['paper', 'danger-600'], // destructive button
   ['success-600', 'success-50'],
   ['warning-600', 'warning-50'],
@@ -44,8 +47,8 @@ const textPairs: Array<[foreground: string, background: string]> = [
 
 const nonTextPairs: Array<[foreground: string, background: string]> = [
   ['line-strong', 'paper'], // input, checkbox and switch borders
-  ['brand-700', 'paper'], // focus ring
-  ['brand-500', 'brand-900'], // indicator on dark
+  ['brand-600', 'paper'], // focus ring, active indicators
+  ['brand-500', 'paper'], // icons, hover borders
 ];
 
 describe('design tokens', () => {
@@ -57,8 +60,7 @@ describe('design tokens', () => {
     expect(contrastRatio(token(fg), token(bg))).toBeGreaterThanOrEqual(NON_TEXT);
   });
 
-  it('documents that brand-500 and brand-600 are not text colours on white', () => {
-    expect(contrastRatio(token('brand-500'), token('paper'))).toBeLessThan(TEXT);
-    expect(contrastRatio(token('brand-600'), token('paper'))).toBeLessThan(TEXT);
+  it('keeps the browser bar colour in step with --brand-600', () => {
+    expect(BRAND_THEME_COLOUR.toLowerCase()).toBe(token('brand-600').toLowerCase());
   });
 });

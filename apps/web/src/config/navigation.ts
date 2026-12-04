@@ -142,12 +142,3 @@ export function isActive(item: NavItem, pathname: string): boolean {
   if (item.exact) return pathname === item.href;
   return pathname === item.href || pathname.startsWith(`${item.href}/`);
 }
-
-/** Public website links (FE-8 builds the pages). */
-export const SITE_NAV = [
-  { label: 'About', href: '/about' },
-  { label: 'Academics', href: '/academics' },
-  { label: 'Admissions', href: '/admissions' },
-  { label: 'News', href: '/news' },
-  { label: 'Contact', href: '/contact' },
-] as const;

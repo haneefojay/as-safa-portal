@@ -86,7 +86,7 @@ export function SelectItem({
     >
       <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
       <SelectPrimitive.ItemIndicator className="absolute right-3 inline-flex">
-        <Check className="size-4 text-brand-700" aria-hidden="true" />
+        <Check className="size-4 text-brand-600" aria-hidden="true" />
       </SelectPrimitive.ItemIndicator>
     </SelectPrimitive.Item>
   );

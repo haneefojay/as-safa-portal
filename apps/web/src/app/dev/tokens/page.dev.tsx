@@ -6,7 +6,7 @@ type Swatch = { token: string; use: string; text?: 'light' | 'dark' };
 
 const groups: Array<{ title: string; swatches: Swatch[] }> = [
   {
-    title: 'Brand (provisional sky blue, Q27)',
+    title: 'Brand (provisional blue, Q27)',
     swatches: [
       { token: 'brand-50', use: 'Selected rows, active nav fill' },
       { token: 'brand-100', use: 'Hover fills' },

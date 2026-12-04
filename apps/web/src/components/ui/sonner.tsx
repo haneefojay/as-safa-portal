@@ -18,7 +18,7 @@ export function Toaster(props: ToasterProps) {
         success: <CircleCheck className="size-5 text-success-600" aria-hidden="true" />,
         error: <CircleAlert className="size-5 text-danger-600" aria-hidden="true" />,
         warning: <TriangleAlert className="size-5 text-warning-600" aria-hidden="true" />,
-        info: <Info className="size-5 text-brand-700" aria-hidden="true" />,
+        info: <Info className="size-5 text-brand-600" aria-hidden="true" />,
       }}
       toastOptions={{
         unstyled: true,
@@ -28,7 +28,7 @@ export function Toaster(props: ToasterProps) {
           title: 'font-semibold',
           description: 'text-small text-ink-600',
           actionButton:
-            'ml-auto inline-flex min-h-11 shrink-0 items-center rounded-sm px-3 text-small font-semibold text-brand-700 hover:bg-brand-50',
+            'ml-auto inline-flex min-h-11 shrink-0 items-center rounded-sm px-3 text-small font-semibold text-brand-600 hover:bg-brand-50',
           cancelButton:
             'inline-flex min-h-11 shrink-0 items-center rounded-sm px-3 text-small text-ink-600 hover:bg-subtle',
         },

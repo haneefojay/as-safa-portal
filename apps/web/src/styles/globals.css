@@ -52,7 +52,7 @@
   --color-brand-200: var(--brand-200);
   --color-brand-500: var(--brand-500);
   --color-brand-600: var(--brand-600);
-  --color-brand-700: var(--brand-700);
+  --color-brand-600: var(--brand-600);
   --color-brand-800: var(--brand-800);
   --color-brand-900: var(--brand-900);
   --color-ink-900: var(--ink-900);
@@ -116,9 +116,9 @@
     @apply bg-brand-100 text-ink-900;
   }
 
-  /* One focus ring everywhere: brand-700, 2px, offset 2px. */
+  /* One focus ring everywhere: brand-600, 2px, offset 2px. */
   :focus-visible {
-    outline: 2px solid var(--brand-700);
+    outline: 2px solid var(--brand-600);
     outline-offset: 2px;
   }
 

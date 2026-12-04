@@ -98,7 +98,7 @@ export function Combobox({
               >
                 <Check
                   className={cn(
-                    'size-4 shrink-0 text-brand-700',
+                    'size-4 shrink-0 text-brand-600',
                     option.value === value ? 'opacity-100' : 'opacity-0',
                   )}
                   aria-hidden="true"

@@ -20,13 +20,13 @@ export function RadioGroupItem({
       className={cn(
         'peer relative inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-line-strong bg-paper',
         "transition-colors duration-150 ease-out hover:border-ink-600 before:absolute before:-inset-3 before:content-['']",
-        'data-[state=checked]:border-brand-700',
+        'data-[state=checked]:border-brand-600',
         'disabled:cursor-not-allowed disabled:opacity-50',
         className,
       )}
       {...props}
     >
-      <RadioGroupPrimitive.Indicator className="size-2.5 rounded-full bg-brand-700" />
+      <RadioGroupPrimitive.Indicator className="size-2.5 rounded-full bg-brand-600" />
     </RadioGroupPrimitive.Item>
   );
 }

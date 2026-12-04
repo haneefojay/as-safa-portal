@@ -18,7 +18,7 @@ You are building the UI for a Nigerian school's results portal and website. User
 
 - **Tokens only.** Colours, radius, shadow and type come from `src/styles/tokens.css` via Tailwind. No raw hex, no ad-hoc font sizes.
 - **Mobile first at 360 px.** Then 768 and 1280. Tables become stacked cards below 640 px. Touch targets at least 44 px.
-- **One brand colour, no accent (provisional palette, Q27: sky blue on white).** Use `brand-*` tokens, never hue names. `brand-500` (sky blue) is for indicators, icons and fills, never text; text, links and primary buttons use `brand-700` or darker. One primary button per screen. Separate areas with `line` borders and spacing, not tinted backgrounds.
+- **One brand colour, no accent (provisional palette, Q27: blue on white).** Use `brand-*` tokens, never hue names. `brand-600` is the brand colour: primary buttons, links, focus, active nav. `brand-500` is for icons and fills, never text. One primary button per screen. Separate areas with `line` borders and spacing, not tinted backgrounds.
 - **Numbers align.** Scores, totals, averages and positions use `tabular-nums`, right-aligned in tables.
 - **Every data view has four states:** loading (skeleton shaped like the content), empty (one sentence + one action), error (what happened + what to do + retry), success.
 - **Costly or destructive actions** (publish, unpublish, send SMS, revoke, reset password, import commit) use `ConfirmDialog` that states the consequence with real numbers ("Text 42 parents, about 42 units").
