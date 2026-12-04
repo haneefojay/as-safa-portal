@@ -17,6 +17,8 @@ import {
 import { api, login, pluck } from './utils/http';
 import { resetDatabase } from './utils/reset-database';
 
+const MISSING = '00000000-0000-4000-8000-000000000000';
+
 describe('teaching assignments and class teachers (BE-2.3)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
@@ -253,6 +255,33 @@ describe('teaching assignments and class teachers (BE-2.3)', () => {
       .expect(200);
     expect(removed.body.classTeacher).toBeNull();
     expect(await prisma.classTeacherAssignment.count({ where: { endedAt: null } })).toBe(0);
+  });
+
+  it('reads the class teacher of a class, for the current session by default', async () => {
+    const { session, ss1, okafor } = school;
+    const none = await api(app, cookie).get(`/classes/${ss1.id}/class-teacher`).expect(200);
+    expect(none.body).toEqual({ classTeacher: null });
+    await api(app, cookie)
+      .put(`/classes/${ss1.id}/class-teacher`)
+      .send({ teacherId: okafor.teacherId, sessionId: session.id })
+      .expect(200);
+    const current = await api(app, cookie).get(`/classes/${ss1.id}/class-teacher`).expect(200);
+    expect(current.body.classTeacher).toMatchObject({
+      teacherId: okafor.teacherId,
+      classId: ss1.id,
+      sessionId: session.id,
+      endedAt: null,
+    });
+    const named = await api(app, cookie)
+      .get(`/classes/${ss1.id}/class-teacher`)
+      .query({ sessionId: session.id })
+      .expect(200);
+    expect(named.body.classTeacher.teacherId).toBe(okafor.teacherId);
+    await api(app, cookie).get(`/classes/${MISSING}/class-teacher`).expect(404);
+    await api(app, cookie)
+      .get(`/classes/${ss1.id}/class-teacher`)
+      .query({ sessionId: MISSING })
+      .expect(404);
   });
 
   it('handover moves every active assignment and the class-teacher role', async () => {

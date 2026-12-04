@@ -207,6 +207,21 @@ export class AssignmentsService {
     return this.getAssignment(id);
   }
 
+  /** The active class teacher of a class in a session (current session if none named), or null. */
+  async getClassTeacher(
+    classId: string,
+    sessionId: string | undefined,
+  ): Promise<SetClassTeacherResponse> {
+    const schoolClass = await this.prisma.schoolClass.findUnique({ where: { id: classId } });
+    if (!schoolClass) throw notFound();
+    const session = await this.academic.resolveSession(this.prisma, sessionId);
+    const row = await this.prisma.classTeacherAssignment.findFirst({
+      where: { classId, sessionId: session.id, endedAt: null },
+      include: classTeacherInclude,
+    });
+    return { classTeacher: row ? toClassTeacher(row) : null };
+  }
+
   async setClassTeacher(
     auth: AuthContext,
     classId: string,

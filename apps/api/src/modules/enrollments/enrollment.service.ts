@@ -651,15 +651,19 @@ export class EnrollmentService {
       }),
     ]);
     const order = new Map(context.available.map((s, i) => [s.subjectId, i]));
+    const byOrder = (a: string, b: string) => (order.get(a) ?? 0) - (order.get(b) ?? 0);
+    const previous = await this.previousChoices(
+      db,
+      enrollments.map((e) => e.studentId),
+      sessionId,
+    );
     return {
       classId,
       sessionId,
       subjects: context.available,
       groups: context.groups,
       rows: enrollments.map((e) => {
-        const subjectIds = e.subjects
-          .map((s) => s.subjectId)
-          .sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0));
+        const subjectIds = e.subjects.map((s) => s.subjectId).sort(byOrder);
         return {
           enrollmentId: e.id,
           studentId: e.studentId,
@@ -669,10 +673,41 @@ export class EnrollmentService {
           lastName: e.student.lastName,
           departmentName: e.department?.name ?? null,
           subjectIds,
+          previousSubjectIds: (previous.get(e.studentId) ?? [])
+            .filter((id) => order.has(id))
+            .sort(byOrder),
           warnings: warningsFor(subjectIds, context.groups),
         };
       }),
     };
+  }
+
+  /**
+   * Each student's subjects from their latest enrollment before this session, active subjects
+   * only. The matrix offers them as "Copy previous session" (FE-2.3); the caller keeps only the
+   * ones this class still offers, as `copyPrevious` does.
+   */
+  private async previousChoices(
+    db: Db,
+    studentIds: string[],
+    sessionId: string,
+  ): Promise<Map<string, string[]>> {
+    const result = new Map<string, string[]>();
+    if (studentIds.length === 0) return result;
+    const session = await db.academicSession.findUniqueOrThrow({ where: { id: sessionId } });
+    const earlier = await db.enrollment.findMany({
+      where: { studentId: { in: studentIds }, session: { startDate: { lt: session.startDate } } },
+      orderBy: { session: { startDate: 'desc' } },
+      include: { subjects: { include: { subject: true } } },
+    });
+    for (const enrollment of earlier) {
+      if (result.has(enrollment.studentId)) continue;
+      result.set(
+        enrollment.studentId,
+        enrollment.subjects.filter((s) => s.subject.isActive).map((s) => s.subjectId),
+      );
+    }
+    return result;
   }
 
   private async assertClassAndDepartment(

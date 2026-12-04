@@ -17,6 +17,7 @@ import {
   handoverRequestSchema,
   handoverResponseSchema,
   setClassTeacherRequestSchema,
+  sessionScopeQuerySchema,
   setClassTeacherResponseSchema,
   teachingAssignmentItemsSchema,
   teachingAssignmentListQuerySchema,
@@ -32,6 +33,7 @@ class AssignmentDto extends createZodDto(teachingAssignmentSchema) {}
 class CreateDto extends createZodDto(createTeachingAssignmentRequestSchema) {}
 class BulkDto extends createZodDto(bulkTeachingAssignmentRequestSchema) {}
 class ItemsDto extends createZodDto(teachingAssignmentItemsSchema) {}
+class SessionScopeQueryDto extends createZodDto(sessionScopeQuerySchema) {}
 class SetClassTeacherDto extends createZodDto(setClassTeacherRequestSchema) {}
 class SetClassTeacherResponseDto extends createZodDto(setClassTeacherResponseSchema) {}
 class HandoverDto extends createZodDto(handoverRequestSchema) {}
@@ -74,6 +76,16 @@ export class AssignmentsController {
   @ZodResponse({ type: AssignmentDto })
   end(@CurrentUser() user: AuthContext, @Param('id', uuid) id: string): Promise<AssignmentDto> {
     return this.assignments.end(user, id);
+  }
+
+  @Get('classes/:id/class-teacher')
+  @ApiOperation({ summary: 'The active class teacher (current session unless sessionId is given)' })
+  @ZodResponse({ type: SetClassTeacherResponseDto })
+  getClassTeacher(
+    @Param('id', uuid) id: string,
+    @Query() query: SessionScopeQueryDto,
+  ): Promise<SetClassTeacherResponseDto> {
+    return this.assignments.getClassTeacher(id, query.sessionId);
   }
 
   @Put('classes/:id/class-teacher')

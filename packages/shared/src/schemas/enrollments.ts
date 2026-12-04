@@ -126,6 +126,12 @@ export const subjectMatrixSchema = z.object({
       lastName: z.string(),
       departmentName: z.string().nullable(),
       subjectIds: z.array(z.uuid()),
+      /**
+       * The student's subjects from their previous session that this class still offers, for
+       * "Copy previous session" (FE-2.3). Empty when there is no earlier enrollment or nothing
+       * carries over.
+       */
+      previousSubjectIds: z.array(z.uuid()),
       warnings: z.array(groupWarningSchema),
     }),
   ),

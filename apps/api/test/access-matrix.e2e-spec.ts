@@ -320,6 +320,7 @@ const ROWS: Row[] = [
     path: (ids) => `/teaching-assignments/${ids.assignment}/end`,
     expect: ADMINS_ONLY,
   },
+  { method: 'get', path: (ids) => `/classes/${ids.ssClass}/class-teacher`, expect: ADMINS_ONLY },
   {
     method: 'put',
     path: (ids) => `/classes/${ids.ssClass}/class-teacher`,
@@ -642,6 +643,6 @@ describe('access matrix (BE-1 to BE-4)', () => {
 
   it('every BE-1 to BE-4 route is in the matrix', () => {
     // Keep in step with app.routes.spec.ts: a new route must be added above.
-    expect(ROWS).toHaveLength(31 + 39 + 10 + 5 + 2 + 4 + 3 + 5 + 2);
+    expect(ROWS).toHaveLength(31 + 40 + 10 + 5 + 2 + 4 + 3 + 5 + 2);
   });
 });
