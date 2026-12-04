@@ -125,11 +125,7 @@ export function usesTabBar(role: Role): boolean {
   return role === Role.TEACHER || role === Role.STUDENT;
 }
 
-export function roleHome(role: Role): string {
-  if (role === Role.TEACHER) return '/teacher';
-  if (role === Role.STUDENT) return '/student';
-  return '/admin';
-}
+export { roleHome } from '@/lib/auth-redirect';
 
 export const ROLE_LABEL: Record<Role, string> = {
   SUPER_ADMIN: 'Super Admin',

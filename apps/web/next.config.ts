@@ -3,7 +3,14 @@ import { loadEnvConfig } from '@next/env';
 import type { NextConfig } from 'next';
 
 // One .env for the whole repo (the API reads the same file). Real environments set variables.
-loadEnvConfig(path.resolve(__dirname, '../..'));
+// `forceReload`: Next.js has already loaded (the empty) apps/web env by now, and @next/env
+// returns that cached result otherwise, so the server render never saw API_INTERNAL_URL.
+loadEnvConfig(
+  path.resolve(__dirname, '../..'),
+  process.env.NODE_ENV !== 'production',
+  console,
+  true,
+);
 
 const isProduction = process.env.NODE_ENV === 'production';
 

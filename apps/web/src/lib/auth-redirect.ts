@@ -1,4 +1,4 @@
-import { ErrorCode } from '@asafa/shared';
+import { ErrorCode, Role } from '@asafa/shared';
 import { isApiError } from './api-client';
 
 /** Path prefixes of the logged-in portal (route group `(portal)`). */
@@ -47,4 +47,29 @@ export function authRedirectFor(error: unknown, currentPath: string): string | n
     return currentPath === CHANGE_PASSWORD_PATH ? null : CHANGE_PASSWORD_PATH;
   }
   return null;
+}
+
+/** Each role's home page (FE-1.2). */
+export function roleHome(role: Role): string {
+  if (role === Role.TEACHER) return '/teacher';
+  if (role === Role.STUDENT) return '/student';
+  return '/admin';
+}
+
+/**
+ * Where to go after logging in (FE-1.1): the change-password form while a change is pending;
+ * otherwise `next` if it is a safe portal path inside this role's own area (a student sent to
+ * `/admin/...` would only meet a 404); otherwise the role's home.
+ */
+export function destinationAfterLogin(
+  user: { role: Role; mustChangePassword: boolean },
+  next: string | null | undefined,
+): string {
+  if (user.mustChangePassword) return CHANGE_PASSWORD_PATH;
+  const home = roleHome(user.role);
+  const safe = safeNextPath(next);
+  if (safe && (safe === home || safe.startsWith(`${home}/`) || safe.startsWith(`${home}?`))) {
+    return safe;
+  }
+  return home;
 }

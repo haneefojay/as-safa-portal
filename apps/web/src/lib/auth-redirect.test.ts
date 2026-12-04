@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from './api-client';
-import { authRedirectFor, loginUrl, safeNextPath } from './auth-redirect';
+import { authRedirectFor, destinationAfterLogin, loginUrl, safeNextPath } from './auth-redirect';
 
 const error = (status: number, code: string) => new ApiError({ status, code, message: '' });
 
@@ -47,5 +47,31 @@ describe('safeNextPath', () => {
 
   it('drops an unsafe next from the login URL', () => {
     expect(loginUrl('https://evil.example')).toBe('/login');
+  });
+});
+
+describe('destinationAfterLogin', () => {
+  const admin = { role: 'ADMIN', mustChangePassword: false } as const;
+  const student = { role: 'STUDENT', mustChangePassword: false } as const;
+
+  it('sends a pending password change to the form, whatever next says', () => {
+    expect(destinationAfterLogin({ ...admin, mustChangePassword: true }, '/admin/students')).toBe(
+      '/change-password',
+    );
+  });
+
+  it('follows next inside the role’s own area only', () => {
+    expect(destinationAfterLogin(admin, '/admin/students?page=2')).toBe('/admin/students?page=2');
+    expect(destinationAfterLogin(student, '/admin/students')).toBe('/student');
+    expect(destinationAfterLogin(student, '/studentx')).toBe('/student');
+    expect(
+      destinationAfterLogin({ role: 'SUPER_ADMIN', mustChangePassword: false }, '/admin'),
+    ).toBe('/admin');
+  });
+
+  it('ignores unsafe next values', () => {
+    expect(destinationAfterLogin(admin, 'https://evil.example/admin')).toBe('/admin');
+    expect(destinationAfterLogin(admin, '//evil.example')).toBe('/admin');
+    expect(destinationAfterLogin(admin, null)).toBe('/admin');
   });
 });
