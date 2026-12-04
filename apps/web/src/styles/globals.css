@@ -1,0 +1,194 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import './tokens.css';
+
+/* Class-based dark mode is not used; keep the default variant set small. */
+@custom-variant print (@media print);
+
+@theme {
+  /* Only our tokens exist: no Tailwind default palette, so `bg-slate-100` cannot sneak in. */
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-white: #ffffff;
+  --color-black: #000000;
+
+  /* Type scale (design system). Sizes in rem, line heights explicit. */
+  --text-display: clamp(1.875rem, 1.35rem + 2.2vw, 2.5rem);
+  --text-display--line-height: 1.1;
+  --text-display--letter-spacing: -0.01em;
+  --text-h1: 1.625rem;
+  --text-h1--line-height: 2rem;
+  --text-h1--font-weight: 700;
+  --text-h1--letter-spacing: -0.02em;
+  --text-h2: 1.25rem;
+  --text-h2--line-height: 1.75rem;
+  --text-h2--font-weight: 600;
+  --text-h2--letter-spacing: -0.01em;
+  --text-h3: 1rem;
+  --text-h3--line-height: 1.5rem;
+  --text-h3--font-weight: 600;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.375rem;
+  --text-small: 0.8125rem;
+  --text-small--line-height: 1.125rem;
+  --text-micro: 0.75rem;
+  --text-micro--line-height: 1rem;
+  --text-micro--font-weight: 600;
+  /* Form controls: 16px so iPhones do not zoom into a field when it is focused. */
+  --text-control: 1rem;
+  --text-control--line-height: 1.5rem;
+  /* Large numbers in number tiles. */
+  --text-stat: 1.75rem;
+  --text-stat--line-height: 2.25rem;
+  --text-stat--font-weight: 700;
+  --text-stat--letter-spacing: -0.02em;
+
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  --breakpoint-sm: 40rem; /* 640px: tables switch from cards to rows */
+  --breakpoint-lg: 64rem; /* 1024px: sidebar appears */
+}
+
+/* `inline`: next/font sets --font-brand on <html>, so the utilities must reference it directly
+   rather than through a :root variable. One family for everything (design system v0.4). */
+@theme inline {
+  --font-ui:
+    var(--font-brand), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: var(--font-ui);
+  --color-brand-50: var(--brand-50);
+  --color-brand-100: var(--brand-100);
+  --color-brand-200: var(--brand-200);
+  --color-brand-500: var(--brand-500);
+  --color-brand-600: var(--brand-600);
+  --color-brand-700: var(--brand-700);
+  --color-brand-800: var(--brand-800);
+  --color-brand-900: var(--brand-900);
+  --color-ink-900: var(--ink-900);
+  --color-ink-600: var(--ink-600);
+  --color-ink-400: var(--ink-400);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-paper: var(--paper);
+  --color-canvas: var(--canvas);
+  --color-subtle: var(--subtle);
+  --color-success-600: var(--success-600);
+  --color-success-50: var(--success-50);
+  --color-warning-600: var(--warning-600);
+  --color-warning-50: var(--warning-50);
+  --color-danger-600: var(--danger-600);
+  --color-danger-700: var(--danger-700);
+  --color-danger-50: var(--danger-50);
+  --color-info-600: var(--info-600);
+  --color-info-50: var(--info-50);
+
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --shadow-1: var(--shadow-1);
+  --shadow-2: var(--shadow-2);
+  --shadow-press: var(--shadow-press);
+  --shadow-press-light: var(--shadow-press-light);
+  --ease-out: var(--ease-out);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    /* Keep focused fields clear of the portal's sticky top bar (phones and tablets). */
+    scroll-padding-top: 4.5rem;
+  }
+
+  @media (min-width: 64rem) {
+    html {
+      scroll-padding-top: 1rem;
+    }
+  }
+
+  /* ...and of the bottom tab bar for teachers and students. */
+  html:has([data-tab-bar]) {
+    scroll-padding-bottom: 5rem;
+  }
+
+  body {
+    @apply bg-canvas font-ui text-body text-ink-900 antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply text-ink-900;
+    text-wrap: balance;
+  }
+
+  ::selection {
+    @apply bg-brand-100 text-ink-900;
+  }
+
+  /* One focus ring everywhere: brand-600, 2px, offset 2px. */
+  :focus-visible {
+    outline: 2px solid var(--brand-600);
+    outline-offset: 2px;
+  }
+
+  /* Scores, totals and other numbers in tables line up. */
+  table td,
+  table th {
+    font-variant-numeric: tabular-nums;
+  }
+
+  a {
+    text-underline-offset: 0.2em;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+}
+
+@utility tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Respect reduced motion: no transitions or animations beyond an instant change. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Print base: A4, no navigation, ink-saving. Report cards add their own rules (FE-5.1). */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    background: #ffffff;
+    color: #000000;
+  }
+
+  nav,
+  [data-print-hide] {
+    display: none !important;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  tr,
+  td,
+  th {
+    break-inside: avoid;
+  }
+}

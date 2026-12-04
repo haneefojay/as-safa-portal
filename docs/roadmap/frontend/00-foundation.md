@@ -32,7 +32,7 @@
 **Build** (in `src/components/ui/`, shadcn/ui source restyled to our tokens; in `src/components/` for composites):
 `Button`, `Input`, `Textarea`, `Select`, `Combobox` (searchable, for class/subject/teacher pickers), `Checkbox`, `RadioGroup`, `Switch`, `DatePicker` (DD/MM/YYYY display), `PhoneInput`, `Label`, `FormField` (label + control + helper + error), `Dialog`, `ConfirmDialog`, `Sheet`, `DropdownMenu`, `Tabs`, `Badge`, `StatusBadge`, `Card`, `Skeleton`, `Toast` (sonner), `Tooltip`, `Pagination`, `EmptyState`, `ErrorState`, `PageHeader`, `DataTable` (TanStack Table; sortable, server pagination, stacked cards below 640 px), `OneTimeSecret`.
 
-Each component: keyboard accessible, visible focus ring (navy-700, 2 px offset), `aria-*` correct, works at 360 px.
+Each component: keyboard accessible, visible focus ring (`brand-600`, 2 px offset; palette per Q27), `aria-*` correct, works at 360 px.
 
 **Tests:** Vitest for `PhoneInput` (formats and returns E.164 via shared helper), `OneTimeSecret` (cannot close before acknowledging, copy works), `DataTable` (stacked mode under breakpoint).
 
@@ -44,7 +44,7 @@ Each component: keyboard accessible, visible focus ring (navy-700, 2 px offset),
 - `src/lib/api-client.ts`: `fetch` wrapper with `credentials: "include"`, `X-Requested-With: asafa-web`, JSON parsing, typed `ApiError` from the ADR-0004 shape, mapping of error codes to friendly messages (`src/lib/error-messages.ts`).
 - `src/lib/api-server.ts`: server-side fetch forwarding the incoming cookie to `API_INTERNAL_URL`.
 - TanStack Query provider with sensible defaults (`retry: 1` for GET, none for mutations, `staleTime: 30s`), and a global handler: 401 → redirect to `/login?next=…`, 403 `PASSWORD_CHANGE_REQUIRED` → `/change-password`.
-- `middleware.ts`: if no `asafa_sid` cookie and path is in `(portal)` → redirect to `/login`.
+- `middleware.ts` (named `src/proxy.ts` since Next.js 16 renamed the file convention; same behaviour): if no `asafa_sid` cookie and path is in `(portal)` → redirect to `/login`.
 - Layout shells: `PortalShell` (sidebar on desktop, top bar + sheet on mobile, bottom tab bar for TEACHER and STUDENT), `SiteShell` (website header and footer), `AuthShell` (centred card with crest).
 - Navigation config per role in `src/config/navigation.ts`.
 

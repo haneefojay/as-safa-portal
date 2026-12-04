@@ -4,7 +4,7 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", "openapi.json"]
+      "outputs": ["dist/**", "openapi.json", ".next/**", "!.next/cache/**"]
     },
     "dev": {
       "dependsOn": ["^build"],
@@ -25,7 +25,17 @@
       "dependsOn": ["^build"],
       "cache": false,
       "env": ["DATABASE_URL", "REDIS_URL"]
+    },
+    "test:pw": {
+      "dependsOn": ["build"],
+      "cache": false
     }
   },
-  "globalPassThroughEnv": ["NODE_ENV", "LOG_LEVEL"]
+  "globalPassThroughEnv": [
+    "NODE_ENV",
+    "LOG_LEVEL",
+    "NEXT_TELEMETRY_DISABLED",
+    "PW_CHROMIUM_PATH",
+    "CI"
+  ]
 }

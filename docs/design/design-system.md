@@ -1,10 +1,10 @@
 # Design system
 
-Status: **v0.1, provisional.** Built from the brief (navy and gold, shield logo, mobile first). Haneef will share reference screenshots; when he does, update this file (tokens and patterns), not individual screens. Two revision rounds per module are included in the contract (brief §12), so get the foundation right in FE-0.
+Status: **v0.4. Design round approved by Haneef on 4 Dec 2026; the palette and logo stay provisional (Q27, Q16).** Built from the brief (shield logo, mobile first) and, from v0.4, from Haneef's reference screenshots of a school platform (4 Dec 2026, not stored in the repo): light grey canvas with white cards, soft blue, one modern sans-serif (Geist), tall rounded fields, buttons with a darker bottom edge, short brand bar above page titles, segmented tabs, small-capitals card labels, number tiles, banners that link to the fix, and a centred login. Taken as patterns only; their features beyond our scope are not. **Palette:** the brief says navy and gold; Haneef asked for a provisional blue with no accent colour until the school confirms (open question Q27; `#2E73B8` from v0.4). Tokens are named by role (`brand`, `ink`, `line`), so the real palette is a change to `tokens.css` only. Two revision rounds per module are included in the contract (brief §12), so get the foundation right in FE-0.
 
 ## Principles
 
-1. **Calm and trustworthy.** This is a school's official record. Restraint over decoration. Navy carries the brand; gold is an accent, used sparingly.
+1. **Calm and trustworthy.** This is a school's official record. Restraint over decoration. One brand colour (blue) on white; no second accent. Red, green and amber appear only as status.
 2. **Built for phones on slow networks.** Every screen works at 360 px wide first, then scales up. Light pages, few requests, skeletons instead of spinners.
 3. **Data is the interface.** Teachers and Admins spend their time in tables and forms. Make those excellent: aligned numbers, clear states, keyboard-friendly, fast.
 4. **Obvious next step.** Each screen has one primary action. Destructive and costly actions (publish, send SMS, revoke) are clearly different and confirmed.
@@ -28,53 +28,66 @@ Defined as CSS variables in `apps/web/src/styles/tokens.css` and mapped into Tai
 
 ### Colour
 
+Provisional palette (Q27). Values live only in `tokens.css`.
+
 | Token | Value | Use |
 |---|---|---|
-| `--navy-950` | `#06122A` | Darkest surfaces (site footer) |
-| `--navy-900` | `#0B1F3A` | **Primary brand**, sidebar, headings on light |
-| `--navy-800` | `#13305A` | Primary button hover |
-| `--navy-700` | `#1C4078` | Links, focus ring base |
-| `--navy-100` | `#E6ECF5` | Selected rows, subtle fills |
-| `--navy-50` | `#F3F6FA` | App background tint |
-| `--gold-600` | `#A8841C` | Gold text on white (large text only, ≥ 18 px bold) |
-| `--gold-500` | `#C9A227` | **Accent**: active nav indicator, crest details, key highlights |
-| `--gold-300` | `#E3C866` | Accent on navy backgrounds |
-| `--gold-100` | `#F8F0D4` | Highlight background (e.g. "Published" banner) |
-| `--ink-900` | `#1A1A17` | Body text |
-| `--ink-600` | `#57564F` | Secondary text |
-| `--ink-400` | `#8F8D84` | Placeholder, disabled |
-| `--line` | `#E1E6EE` | Borders (cool grey, from the navy family) |
-| `--paper` | `#FFFFFF` | Cards |
-| `--canvas` | `#F5F7FA` | Page background (cool, navy-tinted off-white; deliberately not cream, which reads as a generated-design default) |
+| `--brand-50` | `#EEF5FC` | Selected rows, active nav fill, subtle notices |
+| `--brand-100` | `#DCEAF8` | Hover fills, selection, avatar |
+| `--brand-200` | `#B9D5F0` | Borders of brand notices and badges |
+| `--brand-500` | `#4A90D9` | Icons next to titles, crest detail, hover borders. **Never text** |
+| `--brand-600` | `#2E73B8` | **The brand colour.** Primary buttons (white text 4.9:1), links, focus ring, page-title bar, active nav indicator |
+| `--brand-700` | `#255F99` | Primary button hover; text on `--brand-50` (active nav, active tab) |
+| `--brand-800` | `#1D4E7E` | Primary button pressed; text on `--brand-50`/`--brand-100` (menu highlight, badges, avatar) |
+| `--brand-900` | `#163C61` | Dark brand surfaces |
+| `--ink-900` | `#0F1B2D` | Body text, portal headings |
+| `--ink-600` | `#4A5568` | Secondary text |
+| `--ink-400` | `#6B7280` | Placeholder (4.8:1, passes AA), disabled |
+| `--line` | `#E4E9F0` | Dividers, card and table borders, secondary buttons |
+| `--line-strong` | `#8A94A6` | Borders of inputs, checkboxes, switches (3:1 against white, WCAG 1.4.11) |
+| `--paper` | `#FFFFFF` | Cards, dialogs, sidebar, top bar, login page |
+| `--canvas` | `#F5F7FA` | Portal page background (light grey; white cards sit on it) |
+| `--subtle` | `#F7F9FC` | Input fill, table header row, segmented-tab track |
 | `--success-600` / `--success-50` | `#1F7A4D` / `#E8F5EE` | Saved, published, delivered |
 | `--warning-600` / `--warning-50` | `#9A6200` / `#FFF4DC` | Incomplete, pending |
-| `--danger-600` / `--danger-50` | `#B3261E` / `#FDECEA` | Errors, destructive |
-| `--info-600` / `--info-50` | `#1C4078` / `#E6ECF5` | Neutral notices |
+| `--danger-600` / `--danger-50` | `#B3261E` / `#FDECEA` | Errors, destructive (`--danger-700` `#8F1E18` for hover) |
+| `--info-600` / `--info-50` | `#255F99` / `#EEF5FC` | Neutral notices |
 
-Contrast: body text on `--canvas` and `--paper` passes AA. **Gold (`--gold-500`) never carries small text on white**; use it for fills, borders and icons, with navy text on gold fills.
+Contrast: every text pair above passes AA (4.5:1), checked by `apps/web/src/styles/tokens.test.ts`. `--brand-500` never carries text; text, links and buttons use `--brand-600` or darker. Portal pages sit on the grey `--canvas`; content groups are white cards (`--line` border, `--shadow-1`, `--radius-lg`). Not every block needs a card: page headers, tabs and notices sit directly on the canvas.
+
+### Changing the brand colour
+
+The colour is a placeholder until the school confirms its own (Q27). To change it:
+
+1. Edit the block marked "Brand colour" at the top of `apps/web/src/styles/tokens.css`. Give it a full scale from light to dark, with the school's main colour as `--brand-600`. A ready-made scale (for example from Tailwind's palette or a scale generator) works best.
+2. Set `BRAND_THEME_COLOUR` in `apps/web/src/config/brand.ts` to the new `--brand-600` (the phone's browser bar colour).
+3. Update the table above, then run `pnpm --filter @asafa/web test`. `tokens.test.ts` fails if any text or control falls below WCAG AA, or if the two files disagree.
+
+No component names a colour directly, so nothing else changes.
 
 ### Typography
 
-Provisional pairing (confirm after screenshots):
-- **Display / headings (website, report card title):** *Fraunces* (variable serif, use optical size; weights 600–700). Gives the academic, crest-like feel.
-- **UI and body:** *Plus Jakarta Sans* (400, 500, 600, 700) with `font-variant-numeric: tabular-nums` on all numeric table cells and scores.
-- Loaded via `next/font` (self-hosted, `display: swap`). The same TTFs are embedded in PDFs (ADR-0011).
+- **One family for everything:** *Geist* (400, 500, 600, 700), chosen by Haneef on 4 Dec 2026 over Instrument Sans, Figtree and Plus Jakarta Sans. Fraunces is dropped from the web app (v0.4). `font-variant-numeric: tabular-nums` on all numeric table cells and scores.
+- Loaded via `next/font` (self-hosted, `display: swap`), in `apps/web/src/app/layout.tsx` only.
+- **Follow-up:** the report card PDF still embeds Plus Jakarta Sans and Fraunces (`apps/api/assets/fonts/`). Swap those TTFs for Geist so the PDF matches (ADR-0011); do it in the report card work (BE-5/FE-5).
 
 | Token | Size / line height | Use |
 |---|---|---|
 | `text-display` | 40/44 (mobile 30/34) | Website hero only |
-| `text-h1` | 28/34 | Page titles |
+| `text-h1` | 26/32, 700, −0.02em | Page titles, after a 40 × 4 px `--brand-600` bar |
 | `text-h2` | 20/28 | Section titles |
 | `text-h3` | 16/24, 600 | Card titles |
 | `text-body` | 15/22 | Default |
+| `text-control` | 16/24 | Text in inputs (16 px so iPhones do not zoom in on focus) |
+| `text-stat` | 28/36, 700 | The number in a `StatTile` |
 | `text-small` | 13/18 | Meta, helper text |
-| `text-micro` | 12/16, 600, sentence case | Table headers, badges (no all-caps labels) |
+| `text-micro` | 12/16, 600 | Badges; in capitals only as a `CardLabel` |
 
 ### Space, radius, elevation
 
 - Spacing scale: 4 px base (`1`=4, `2`=8, `3`=12, `4`=16, `6`=24, `8`=32, `12`=48).
-- Radius: `--radius-sm` 4 px (inputs, badges), `--radius-md` 8 px (cards, buttons), `--radius-lg` 14 px (dialogs, website cards).
-- Elevation: borders first, shadows rarely. `--shadow-1` `0 1px 2px rgb(11 31 58 / 0.06)`, `--shadow-2` `0 8px 24px rgb(11 31 58 / 0.10)` (dialogs and menus only).
+- Radius: `--radius-sm` 6 px (menu items), `--radius-md` 10 px (buttons, inputs, tabs), `--radius-lg` 16 px (cards, tiles, notices, dialogs). Badges are pills.
+- Elevation: cards have a `--line` border plus `--shadow-1` (very soft); `--shadow-2` for dialogs and menus. Solid buttons get `--shadow-press`, a 2 px darker bottom edge, so they read as pressable; secondary buttons a lighter one.
 - Touch targets ≥ 44 × 44 px.
 
 ### Motion
@@ -84,12 +97,17 @@ Provisional pairing (confirm after screenshots):
 ## Layout
 
 **Portal shell**
-- Desktop (≥ 1024 px): left sidebar 248 px, navy-900 background, white text, gold 3 px indicator on the active item; school crest and name at top; user menu at bottom. Content area max width 1280 px on `--canvas`.
-- Tablet and mobile: top bar with crest, page title and menu button; navigation in a sheet. Teachers and students get a bottom tab bar (max 4 items) because they mostly use phones.
-- Page header: title, short description (optional), primary action on the right (full-width button under the title on mobile).
+- Desktop (≥ 1024 px): left sidebar 248 px, white with a `--line` right border; active item has a `--brand-50` fill, `--brand-600` text and a 3 px `--brand-600` indicator; school crest and name at top; user menu at bottom. Content area max width 1280 px on `--canvas`.
+- Tablet and mobile: slim white top bar with the crest, a role badge ("Admin"), the account avatar and, for Admins, the menu button on the right (navigation opens in a sheet from the right). Teachers and students get a bottom tab bar (max 4 items) because they mostly use phones.
+- Page header: a short `--brand-600` bar, the title with an optional small icon, a one-line description, primary action on the right (full-width buttons under the title on mobile).
+- Content sits on the grey `--canvas`; sidebar and top bar are white.
+
+**Login and change password**
+- One centred column (max 400 px) on white, on phones and desktop: crest, "Welcome back" (32 px bold), one line under it, fields, a full-width large primary button, then the help line "Forgotten your password? Ask the school office to reset it." (no email, so no reset link).
 
 **Website**
-- Navy header with gold hairline, crest left, links right, "Enquire" button in gold with navy text.
+- **Paused until the school supplies content (Haneef, 4 Dec 2026).** For now the site is a frame (crest, "Portal login") and a "coming soon" home page that points to the portal. FE-8 adds the navigation, the phone menu, "Enquire" and the full footer.
+- White header with a 2 px `--brand-600` rule along the top, crest left, links right, "Enquire" as the primary button.
 - Real photographs (school supplies). Until then: neutral placeholders with `TODO(content)`, not stock photos of other schools.
 
 ## Components and patterns
@@ -98,8 +116,8 @@ Build these once in FE-0 / FE-1 and reuse:
 
 | Component | Notes |
 |---|---|
-| `Button` | variants: primary (navy), accent (gold fill, navy text; one per screen max), secondary (outline), ghost, destructive. Loading state keeps width |
-| `Input`, `Select`, `Combobox`, `DatePicker`, `PhoneInput` | Label above, helper below, error in danger-600 with icon. `PhoneInput` shows `+234` prefix and formats as `0803 123 4567` |
+| `Button` | variants: primary (`--brand-600`; one per screen), secondary (white, light border), ghost, destructive; sizes `sm`, `md` (44 px), `lg` (48 px, the single main action of a form). Small "Edit" actions on cards are `secondary sm` with `rounded-full`. No accent variant while the palette has no accent (Q27). Loading state keeps width |
+| `Input`, `Select`, `Combobox`, `DatePicker`, `PhoneInput`, `PasswordInput` | 48 px tall, `--radius-md`, `--subtle` fill turning white on focus, `--line-strong` border (3:1). Label above in `--ink-600` semibold, helper below, error in danger-600 with icon. Required is the default; optional fields say "(optional)". `PasswordInput` has a show/hide button. `PhoneInput` accepts every Nigerian format (`0803…`, `803…`, `234…`, `+234…`) and formats as `0803 123 4567` (no `+234` prefix box: next to a local number it reads as a contradiction) |
 | `DataTable` | TanStack Table; sticky header; sortable; row click; pagination or "load more"; becomes stacked cards below 640 px; skeleton rows while loading |
 | `EmptyState` | Short sentence + one action. No illustrations needed |
 | `StatusBadge` | Draft, Incomplete, Ready, Published, Unpublished, Sent, Delivered, Failed (fixed colour per status) |
@@ -107,7 +125,11 @@ Build these once in FE-0 / FE-1 and reuse:
 | `OneTimeSecret` | Shows a generated password large, monospace, with Copy and "I have noted it" button. Warns it will not be shown again. Cannot be dismissed by clicking outside |
 | `ScoreGrid` | See below |
 | `SmsCostPreview` | Characters, segments, recipients, estimated units; warns about non-GSM characters |
-| `PageHeader`, `Section`, `Card`, `Tabs`, `Breadcrumbs`, `Toast` | |
+| `Card`, `CardLabel` | White, `--radius-lg`, border + `--shadow-1`. `CardLabel` is the small-capitals title of a settings or facts card ("CURRENT TERM") with a one-line `CardDescription` |
+| `Tabs` | Segmented: grey track, selected tab a white pill with `--brand-700` text |
+| `StatTile` | Label, big number, hint; links to where you act on the number. No tiles nobody acts on |
+| `Notice` | Tinted banner (info, warning, danger, success): what needs attention, why, and one link to fix it |
+| `PageHeader`, `Section`, `Breadcrumbs`, `Toast` | |
 
 **Score entry grid (teacher's most-used screen)**
 - One row per student (Admission Number, name), columns Test 1 (/20), Test 2 (/20), Exam (/60), Total, Grade, status.
@@ -118,12 +140,12 @@ Build these once in FE-0 / FE-1 and reuse:
 - Locked (published) state: read-only with a banner explaining who can unpublish.
 
 **Report card (HTML and PDF)**
-- A4 portrait. Header: crest, school name (Fraunces), motto, address; title "Report Card: First Term, 2026/2027".
+- A4 portrait. Header: crest, school name (display weight of the chosen family), motto, address; title "Report Card: First Term, 2026/2027".
 - Student block: name (SURNAME first in caps), Admission Number, class, session, term.
 - Table: Subject | Test 1 (20) | Test 2 (20) | Exam (60) | Total (100) | Grade | Remark. Numbers right-aligned, tabular.
 - Summary: total, average, position (if enabled), grade key.
 - Comments: class teacher; principal (if enabled). Next term begins (if set).
-- Print CSS: no navigation, no colours that waste ink (navy lines only), page breaks avoided inside rows.
+- Print CSS: no navigation, no colours that waste ink (thin brand or black lines only), page breaks avoided inside rows.
 
 ## Content style
 

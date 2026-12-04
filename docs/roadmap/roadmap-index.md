@@ -98,10 +98,10 @@ Tick when merged to `main`.
 
 | Sub-phase | Done | | Sub-phase | Done |
 |---|---|---|---|---|
-| BE-0.1 Monorepo | [x] | | FE-0.1 App scaffold | [ ] |
-| BE-0.2 API + worker | [x] | | FE-0.2 Tokens and fonts | [ ] |
-| BE-0.3 Prisma check | [x] | | FE-0.3 Base components | [ ] |
-| BE-0.4 CI | [x] | | FE-0.4 API client and shells | [ ] |
+| BE-0.1 Monorepo | [x] | | FE-0.1 App scaffold | [x] |
+| BE-0.2 API + worker | [x] | | FE-0.2 Tokens and fonts | [x] |
+| BE-0.3 Prisma check | [x] | | FE-0.3 Base components | [x] |
+| BE-0.4 CI | [x] | | FE-0.4 API client and shells | [x] |
 | BE-0.5 PDF spike | [x] | | | |
 | BE-1.1 Login and sessions | [x] | | FE-1.1 Login, change password | [ ] |
 | BE-1.2 Audit and policy | [x] | | FE-1.2 Dashboards | [ ] |

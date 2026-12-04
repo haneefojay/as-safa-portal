@@ -13,3 +13,7 @@ apps/api/src/generated/
 apps/api/openapi.json
 *.log
 .DS_Store
+.next/
+next-env.d.ts
+playwright-report/
+test-results/
