@@ -8,3 +8,7 @@ docs
 .claude/skills
 .claude
 *.md
+.next
+next-env.d.ts
+playwright-report
+test-results
