@@ -25,3 +25,4 @@ export * from './schemas/enrollments.js';
 export * from './import-parsing.js';
 export * from './schemas/imports.js';
 export * from './schemas/settings.js';
+export * from './schemas/results.js';

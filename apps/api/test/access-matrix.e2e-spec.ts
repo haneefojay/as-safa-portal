@@ -413,6 +413,20 @@ const ROWS: Row[] = [
   },
   { method: 'put', path: () => '/grade-bands', body: {}, expect: ADMINS_ONLY },
 
+  // BE-4.2 score sheets. The matrix teacher has no assignment: 404 (never confirm the sheet).
+  {
+    method: 'get',
+    path: (ids) =>
+      `/score-sheets?classId=${ids.ssClass}&subjectId=${ids.subject}&termId=${ids.term}`,
+    expect: { teacher: 404, admin: 'ok', superAdmin: 'ok', default: 403 },
+  },
+  {
+    method: 'put',
+    path: () => '/score-sheets',
+    body: { classId: MISSING_ID, subjectId: MISSING_ID, termId: MISSING_ID, rows: [] },
+    expect: { teacher: 'ok', default: 403 },
+  },
+
   { method: 'post', path: () => '/auth/logout', expect: LOGGED_IN },
 ];
 
@@ -548,6 +562,6 @@ describe('access matrix (BE-1 to BE-4)', () => {
 
   it('every BE-1 to BE-4 route is in the matrix', () => {
     // Keep in step with app.routes.spec.ts: a new route must be added above.
-    expect(ROWS).toHaveLength(31 + 39 + 10 + 5);
+    expect(ROWS).toHaveLength(31 + 39 + 10 + 5 + 2);
   });
 });

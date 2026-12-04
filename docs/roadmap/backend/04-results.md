@@ -40,14 +40,15 @@
 | Method | Path | Roles | Purpose |
 |---|---|---|---|
 | GET | `/score-sheets?classId=&subjectId=&termId=` | TEACHER (scoped), ADMIN, SUPER_ADMIN (read only) | Students offering the subject (via `subjectsOffered`), each with components, total, grade, complete flag; plus `locked`, `lockedReason`, `canEdit` |
-| PUT | `/score-sheets` | TEACHER (scoped) | `{ classId, subjectId, termId, rows: [{ enrollmentId, test1, test2, exam, test1Absent, test2Absent, examAbsent }] }` upsert of changed rows only |
+| PUT | `/score-sheets` | TEACHER (scoped) | `{ classId, subjectId, termId, rows: [{ enrollmentId, test1, test2, exam, test1Absent, test2Absent, examAbsent, updatedAt }] }` upsert of changed rows only. `updatedAt` is the row's value from the GET (null for a student with no result yet) |
 
 **Rules**
 - `PolicyService.assertCanEditScores` (ADR-0007): active assignment for (teacher, class, subject, term.session), term is active (or within an `editableUntil` window), publication not PUBLISHED. Locked → 423 `RESULTS_LOCKED`. No assignment → 404.
 - Every `enrollmentId` in `rows` must belong to the class and offer the subject; otherwise 400 with the row index (protects against posting another class's students).
 - Validation: whole numbers only (Q18), ranges from `scoring.ts`, a component cannot be both scored and ABS. Partial rows allowed (save as you go).
 - Save in one transaction: upsert results, write one `score.changed` audit row per changed result with before/after (skip unchanged rows; no audit noise).
-- Optimistic concurrency: each row carries `updatedAt` from the GET; if the DB row changed since, return 409 `STALE_ROW` for those rows (the UI reloads them). Prevents two tabs overwriting each other.
+- Optimistic concurrency: each row carries `updatedAt` from the GET; if the DB row changed since, return 409 `STALE_ROW` listing those rows (the UI reloads them). The whole save is rejected, so the UI resends the other rows. Prevents two tabs overwriting each other.
+- Students whose status is WITHDRAWN are left off score sheets and completeness counts (working default, 4 Dec 2026).
 - Response: the saved rows recomputed (total, grade, complete) so the UI can trust the server.
 - Admin read access: Admins can view any score sheet; they cannot PUT (brief §4).
 - `GET /me/assignments` (BE-2.3) now includes `{ entered, total }` completion for the active term.

@@ -3,7 +3,10 @@ import { ADMIN_ROLES, ErrorCode, Role } from '@asafa/shared';
 import { type AuthContext } from '../../common/http/auth-context';
 import { type Prisma } from '../../generated/prisma/client';
 import { AppException } from '../../infra/http/app.exception';
-import { PrismaService } from '../../infra/prisma/prisma.service';
+import { PrismaService, type Tx } from '../../infra/prisma/prisma.service';
+import { loadTerm, lockState, resultsLocked, type TermScope } from '../results/results-scope';
+
+type Db = PrismaService | Tx;
 
 type PolicyUser = Pick<AuthContext, 'userId' | 'role'>;
 
@@ -98,13 +101,58 @@ export class PolicyService {
     throw notFound();
   }
 
-  /** BE-4.2: active assignment for (class, subject, session), active term, not published. */
-  // eslint-disable-next-line @typescript-eslint/require-await -- body arrives in BE-4.2
-  async assertCanEditScores(
-    _user: PolicyUser,
-    _scope: { classId: string; subjectId: string; termId: string },
-  ): Promise<void> {
+  /**
+   * Score sheet read (BE-4.2): Admins any sheet; a teacher only with an active assignment for
+   * (class, subject, the term's session). Returns the term. Anything else → 404.
+   */
+  async assertCanViewScoreSheet(
+    user: PolicyUser,
+    scope: { classId: string; subjectId: string; termId: string },
+    db: Db = this.prisma,
+  ): Promise<TermScope> {
+    const term = await loadTerm(db, scope.termId);
+    if (this.isAdmin(user)) return term;
+    if (user.role === Role.TEACHER && (await this.hasActiveAssignment(user, scope, term, db))) {
+      return term;
+    }
     throw notFound();
+  }
+
+  /**
+   * BE-4.2 (ADR-0007): a TEACHER with an active assignment for (class, subject, the term's
+   * session) → else 404; the results must be unlocked (active term, not published) → else
+   * 423 RESULTS_LOCKED. Admins never pass (they cannot enter scores, brief §4). Call inside
+   * the save transaction, after `lockClassTerm(…, 'shared')`.
+   */
+  async assertCanEditScores(
+    user: PolicyUser,
+    scope: { classId: string; subjectId: string; termId: string },
+    db: Db = this.prisma,
+  ): Promise<TermScope> {
+    if (user.role !== Role.TEACHER) throw notFound();
+    const term = await loadTerm(db, scope.termId);
+    if (!(await this.hasActiveAssignment(user, scope, term, db))) throw notFound();
+    const lock = lockState(term);
+    if (lock.locked && lock.reason) throw resultsLocked(lock.reason);
+    return term;
+  }
+
+  private async hasActiveAssignment(
+    user: PolicyUser,
+    scope: { classId: string; subjectId: string },
+    term: TermScope,
+    db: Db,
+  ): Promise<boolean> {
+    const count = await db.teachingAssignment.count({
+      where: {
+        classId: scope.classId,
+        subjectId: scope.subjectId,
+        sessionId: term.sessionId,
+        endedAt: null,
+        teacher: { userId: user.userId },
+      },
+    });
+    return count > 0;
   }
 
   /** BE-4.3: active class teacher of the class for the term's session; not published. */

@@ -100,7 +100,7 @@ describe('teaching assignments and class teachers (BE-2.3)', () => {
         className: 'SS1',
         subjectName: 'Chemistry',
         studentCount: 1,
-        completion: null,
+        completion: { entered: 0, total: 1 }, // BE-4.2
       }),
       expect.objectContaining({ className: 'SS2', subjectName: 'Chemistry', studentCount: 0 }),
       expect.objectContaining({ className: 'SS3', subjectName: 'Chemistry', studentCount: 0 }),

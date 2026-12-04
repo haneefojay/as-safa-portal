@@ -45,6 +45,8 @@ model User {
   importCredentialsDownloaded ImportBatch[]    @relation("ImportCredentialsDownloadedBy")
   idempotencyKeys             IdempotencyKey[]
   settingsUpdated             SchoolSetting[]  @relation("SchoolSettingUpdatedBy")
+  resultsEntered              Result[]         @relation("ResultEnteredBy")
+  resultsUpdated              Result[]         @relation("ResultUpdatedBy")
 
   @@index([role, status])
 }
@@ -183,6 +185,7 @@ model Term {
   updatedAt      DateTime  @updatedAt @db.Timestamptz(3)
 
   session AcademicSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  results Result[]
 
   @@unique([sessionId, number])
 }
@@ -236,6 +239,7 @@ model Subject {
   groupMemberships    SubjectGroupMember[]
   studentSubjects     StudentSubject[]
   teachingAssignments TeachingAssignment[]
+  results             Result[]
 }
 
 /// Subjects of a class in a session. Non-SS: every student offers all of them. SSS: the
@@ -306,6 +310,7 @@ model Enrollment {
   schoolClass SchoolClass      @relation(fields: [classId], references: [id], onDelete: Restrict)
   department  Department?      @relation(fields: [departmentId], references: [id], onDelete: Restrict)
   subjects    StudentSubject[]
+  results     Result[]
 
   @@unique([studentId, sessionId])
   @@index([sessionId, classId])
@@ -459,4 +464,35 @@ model GradeBand {
 
   @@unique([level, grade])
   @@index([level, sortOrder])
+}
+
+/// One student's scores in one subject for one term (ADR-0010). A component is a whole number,
+/// ABS (flag true, score null) or not entered (null, flag false). Range and "not both scored
+/// and ABS" CHECKs are in the migration. Soft-deleted (`deletedAt`) when a subject is removed
+/// from a student or class with `force: true`; an upsert onto a deleted row revives it.
+model Result {
+  id           String    @id @default(uuid()) @db.Uuid
+  enrollmentId String    @db.Uuid
+  subjectId    String    @db.Uuid
+  termId       String    @db.Uuid
+  test1        Int?      @db.SmallInt
+  test2        Int?      @db.SmallInt
+  exam         Int?      @db.SmallInt
+  test1Absent  Boolean   @default(false)
+  test2Absent  Boolean   @default(false)
+  examAbsent   Boolean   @default(false)
+  enteredById  String    @db.Uuid
+  updatedById  String    @db.Uuid
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
+  deletedAt    DateTime? @db.Timestamptz(3)
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Restrict)
+  subject    Subject    @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  term       Term       @relation(fields: [termId], references: [id], onDelete: Restrict)
+  enteredBy  User       @relation("ResultEnteredBy", fields: [enteredById], references: [id], onDelete: Restrict)
+  updatedBy  User       @relation("ResultUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+
+  @@unique([enrollmentId, subjectId, termId])
+  @@index([termId, subjectId])
 }

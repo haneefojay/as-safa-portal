@@ -4,14 +4,26 @@ import { PolicyService } from './policy.service';
 
 const STUDENT_ID = '1b4e28ba-2fa1-41d2-883f-0016d3cca427';
 const user = (role: Role, userId = 'user-1') => ({ role, userId });
+const activeTerm = {
+  id: 't',
+  name: 'First Term',
+  number: 1,
+  sessionId: 's1',
+  isActive: true,
+  nextTermBegins: null,
+  session: { name: '2026/2027' },
+};
+const scoreScope = { classId: 'c', subjectId: 'sub', termId: 't' };
 
 /** ADR-0007 scope rules. BE-2 and BE-4 extend this as the method bodies land. */
 describe('PolicyService', () => {
   const findFirst = jest.fn();
   const teachingCount = jest.fn();
   const classTeacherCount = jest.fn();
+  const termFindUnique = jest.fn();
   const policy = new PolicyService({
     student: { findFirst },
+    term: { findUnique: termFindUnique },
     teachingAssignment: { count: teachingCount },
     classTeacherAssignment: { count: classTeacherCount },
   } as unknown as PrismaService);
@@ -20,6 +32,7 @@ describe('PolicyService', () => {
     findFirst.mockReset();
     teachingCount.mockReset().mockResolvedValue(0);
     classTeacherCount.mockReset().mockResolvedValue(0);
+    termFindUnique.mockReset().mockResolvedValue(activeTerm);
   });
 
   describe('assertCanViewClassList', () => {
@@ -111,11 +124,91 @@ describe('PolicyService', () => {
     });
   });
 
-  it('fails closed for checks whose bodies arrive in BE-4', async () => {
+  describe('assertCanEditScores (BE-4.2)', () => {
+    it("lets a teacher with an active assignment for the term's session edit the active term", async () => {
+      teachingCount.mockResolvedValue(1);
+      await expect(
+        policy.assertCanEditScores(user(Role.TEACHER, 't1'), scoreScope),
+      ).resolves.toMatchObject({ id: 't', sessionId: 's1', sessionName: '2026/2027' });
+      expect(teachingCount).toHaveBeenCalledWith({
+        where: {
+          classId: 'c',
+          subjectId: 'sub',
+          sessionId: 's1',
+          endedAt: null,
+          teacher: { userId: 't1' },
+        },
+      });
+    });
+
+    it('is 404 without an active assignment (ended, other subject or class), or no term', async () => {
+      await expect(
+        policy.assertCanEditScores(user(Role.TEACHER), scoreScope),
+      ).rejects.toMatchObject({
+        status: 404,
+      });
+      teachingCount.mockResolvedValue(1);
+      termFindUnique.mockResolvedValue(null);
+      await expect(
+        policy.assertCanEditScores(user(Role.TEACHER), scoreScope),
+      ).rejects.toMatchObject({
+        status: 404,
+      });
+    });
+
+    it('is 423 RESULTS_LOCKED for a term that is not active', async () => {
+      teachingCount.mockResolvedValue(1);
+      termFindUnique.mockResolvedValue({ ...activeTerm, isActive: false });
+      await expect(
+        policy.assertCanEditScores(user(Role.TEACHER), scoreScope),
+      ).rejects.toMatchObject({
+        status: 423,
+        code: 'RESULTS_LOCKED',
+      });
+    });
+
+    it('never lets Admins, the Super Admin or students enter scores (404)', async () => {
+      teachingCount.mockResolvedValue(1);
+      for (const role of [Role.ADMIN, Role.SUPER_ADMIN, Role.STUDENT]) {
+        await expect(policy.assertCanEditScores(user(role), scoreScope)).rejects.toMatchObject({
+          status: 404,
+        });
+      }
+      expect(teachingCount).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('assertCanViewScoreSheet (BE-4.2)', () => {
+    it('lets Admins read any sheet, and a teacher only their assignment', async () => {
+      await expect(
+        policy.assertCanViewScoreSheet(user(Role.ADMIN), scoreScope),
+      ).resolves.toMatchObject({
+        id: 't',
+      });
+      await expect(
+        policy.assertCanViewScoreSheet(user(Role.TEACHER), scoreScope),
+      ).rejects.toMatchObject({
+        status: 404,
+      });
+      teachingCount.mockResolvedValue(1);
+      await expect(
+        policy.assertCanViewScoreSheet(user(Role.TEACHER), scoreScope),
+      ).resolves.toBeDefined();
+      // A closed term is still readable (it is only locked for editing).
+      termFindUnique.mockResolvedValue({ ...activeTerm, isActive: false });
+      await expect(
+        policy.assertCanViewScoreSheet(user(Role.TEACHER), scoreScope),
+      ).resolves.toBeDefined();
+      await expect(
+        policy.assertCanViewScoreSheet(user(Role.STUDENT), scoreScope),
+      ).rejects.toMatchObject({
+        status: 404,
+      });
+    });
+  });
+
+  it('fails closed for checks whose bodies arrive later in BE-4', async () => {
     const teacher = user(Role.TEACHER);
-    await expect(
-      policy.assertCanEditScores(teacher, { classId: 'c', subjectId: 's', termId: 't' }),
-    ).rejects.toMatchObject({ status: 404 });
     await expect(
       policy.assertCanEditComments(teacher, { classId: 'c', termId: 't' }),
     ).rejects.toMatchObject({
@@ -130,9 +223,5 @@ describe('PolicyService', () => {
     await expect(
       policy.assertCanViewStudentResults(user(Role.ADMIN), { studentId: STUDENT_ID, termId: 't' }),
     ).resolves.toBeUndefined();
-    // Admins cannot enter scores (brief §4).
-    await expect(
-      policy.assertCanEditScores(user(Role.ADMIN), { classId: 'c', subjectId: 's', termId: 't' }),
-    ).rejects.toMatchObject({ status: 404 });
   });
 });

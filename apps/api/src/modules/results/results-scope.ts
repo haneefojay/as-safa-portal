@@ -1,0 +1,169 @@
+import {
+  ErrorCode,
+  isSubjectSelectionLevel,
+  type ClassLevel,
+  type ResultsLockReason,
+} from '@asafa/shared';
+import { AppException } from '../../infra/http/app.exception';
+import { type PrismaService, type Tx } from '../../infra/prisma/prisma.service';
+
+type Db = PrismaService | Tx;
+
+/** Same as PolicyService's notFound (not imported, to keep the two files independent). */
+const notFound = () => new AppException(404, ErrorCode.NOT_FOUND, 'Not found.');
+
+/**
+ * Shared lookups for every results feature (BE-4): the term, the class roster with the
+ * subjects each student offers, the lock state, and the per-(class, term) advisory lock.
+ */
+
+export interface TermScope {
+  id: string;
+  name: string;
+  number: number;
+  sessionId: string;
+  sessionName: string;
+  isActive: boolean;
+  nextTermBegins: Date | null;
+}
+
+export async function loadTerm(db: Db, termId: string): Promise<TermScope> {
+  const term = await db.term.findUnique({ where: { id: termId }, include: { session: true } });
+  if (!term) throw notFound();
+  return {
+    id: term.id,
+    name: term.name,
+    number: term.number,
+    sessionId: term.sessionId,
+    sessionName: term.session.name,
+    isActive: term.isActive,
+    nextTermBegins: term.nextTermBegins,
+  };
+}
+
+export interface RosterSubject {
+  subjectId: string;
+  name: string;
+  sortOrder: number;
+}
+
+export interface RosterStudent {
+  enrollmentId: string;
+  studentId: string;
+  admissionNumber: string;
+  firstName: string;
+  middleName: string | null;
+  lastName: string;
+  /** Subjects offered, in report card order (ADR-0008: SS chooses, others take all). */
+  subjectIds: string[];
+}
+
+export interface ClassRoster {
+  classId: string;
+  className: string;
+  level: ClassLevel;
+  sessionId: string;
+  /** The class's subjects in report card order. */
+  subjects: RosterSubject[];
+  /** Enrolled students, surname order. Withdrawn students are left out. */
+  students: RosterStudent[];
+}
+
+/** The class in a session with its subjects and students. Unknown class → 404. */
+export async function loadClassRoster(
+  db: Db,
+  classId: string,
+  sessionId: string,
+): Promise<ClassRoster> {
+  const schoolClass = await db.schoolClass.findUnique({ where: { id: classId } });
+  if (!schoolClass) throw notFound();
+  const [classSubjects, enrollments] = await Promise.all([
+    db.classSubject.findMany({
+      where: { classId, sessionId },
+      include: { subject: true },
+      orderBy: [{ sortOrder: 'asc' }, { subject: { name: 'asc' } }],
+    }),
+    db.enrollment.findMany({
+      where: { classId, sessionId, student: { status: { not: 'WITHDRAWN' } } },
+      include: { student: true, subjects: true },
+      orderBy: [{ student: { lastName: 'asc' } }, { student: { firstName: 'asc' } }, { id: 'asc' }],
+    }),
+  ]);
+  const subjects = classSubjects.map((cs) => ({
+    subjectId: cs.subjectId,
+    name: cs.subject.name,
+    sortOrder: cs.sortOrder,
+  }));
+  const choosing = isSubjectSelectionLevel(schoolClass.level);
+  return {
+    classId,
+    className: schoolClass.name,
+    level: schoolClass.level,
+    sessionId,
+    subjects,
+    students: enrollments.map((e) => {
+      const chosen = new Set(e.subjects.map((s) => s.subjectId));
+      return {
+        enrollmentId: e.id,
+        studentId: e.studentId,
+        admissionNumber: e.student.admissionNumber,
+        firstName: e.student.firstName,
+        middleName: e.student.middleName,
+        lastName: e.student.lastName,
+        subjectIds: subjects.map((s) => s.subjectId).filter((id) => !choosing || chosen.has(id)),
+      };
+    }),
+  };
+}
+
+export interface LockState {
+  locked: boolean;
+  reason: ResultsLockReason | null;
+}
+
+/**
+ * Whether results of a class for a term can be edited (ADR-0010): only in the active term,
+ * and never while published. Publication arrives in BE-4.5.
+ */
+export function lockState(term: Pick<TermScope, 'isActive'>): LockState {
+  if (!term.isActive) return { locked: true, reason: 'TERM_NOT_ACTIVE' };
+  return { locked: false, reason: null };
+}
+
+const LOCK_MESSAGES: Record<ResultsLockReason, string> = {
+  PUBLISHED: 'These results are published. Ask an Admin to unpublish them to make changes.',
+  TERM_NOT_ACTIVE: 'This term is closed. Ask an Admin if a correction is needed.',
+};
+
+export function resultsLocked(reason: ResultsLockReason): AppException {
+  return new AppException(423, ErrorCode.RESULTS_LOCKED, LOCK_MESSAGES[reason], [
+    { path: ['lockedReason'], message: reason },
+  ]);
+}
+
+/**
+ * Transaction advisory lock for one class and term. Score and comment saves take it shared;
+ * publish and unpublish take it exclusive, so no save lands between a publish's completeness
+ * check and its snapshot.
+ */
+export async function lockClassTerm(
+  tx: Tx,
+  scope: { classId: string; termId: string },
+  mode: 'shared' | 'exclusive',
+): Promise<void> {
+  const key = `results:${scope.classId}:${scope.termId}`;
+  if (mode === 'shared') {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${key}, 0))`;
+  } else {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
+  }
+}
+
+/** Prisma `where` for a complete result: every component scored or ABS (Q13). */
+export const COMPLETE_RESULT = {
+  AND: [
+    { OR: [{ test1: { not: null } }, { test1Absent: true }] },
+    { OR: [{ test2: { not: null } }, { test2Absent: true }] },
+    { OR: [{ exam: { not: null } }, { examAbsent: true }] },
+  ],
+};
