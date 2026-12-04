@@ -21,6 +21,8 @@ type OneTimeSecretProps = {
   secret: string;
   /** Called only after the user confirms they have noted the secret. */
   onAcknowledge: () => void;
+  /** Extra buttons beside "I have noted it", e.g. "Print slip". */
+  actions?: React.ReactNode;
 };
 
 /**
@@ -33,6 +35,7 @@ export function OneTimeSecret({
   description,
   secret,
   onAcknowledge,
+  actions,
 }: OneTimeSecretProps) {
   const [copied, setCopied] = React.useState(false);
   const labelId = React.useId();
@@ -96,6 +99,7 @@ export function OneTimeSecret({
         </span>
 
         <DialogFooter>
+          {actions}
           <Button
             onClick={() => {
               setCopied(false);

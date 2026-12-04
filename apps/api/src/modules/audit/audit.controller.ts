@@ -5,6 +5,7 @@ import { auditLogListSchema, auditLogQuerySchema, toSkipTake } from '@asafa/shar
 import { Roles } from '../../common/decorators/auth.decorators';
 import { type Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../../infra/prisma/prisma.service';
+import { auditEntityLabels, labelKey } from './audit-labels';
 
 class AuditLogQueryDto extends createZodDto(auditLogQuerySchema) {}
 class AuditLogListDto extends createZodDto(auditLogListSchema) {}
@@ -35,6 +36,7 @@ export class AuditController {
       }),
       this.prisma.auditLog.count({ where }),
     ]);
+    const labels = await auditEntityLabels(this.prisma, rows);
     return {
       items: rows.map((row) => ({
         id: row.id,
@@ -49,6 +51,9 @@ export class AuditController {
         action: row.action,
         entityType: row.entityType,
         entityId: row.entityId,
+        entityLabel: row.entityId
+          ? (labels.get(labelKey(row.entityType, row.entityId)) ?? null)
+          : null,
         before: row.before,
         after: row.after,
         meta: row.meta,

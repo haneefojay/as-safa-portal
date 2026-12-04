@@ -181,6 +181,11 @@
     display: none !important;
   }
 
+  /* A credential slip prints on its own, without the page or dialog behind it. */
+  body:has(> [data-print-slip]) > :not([data-print-slip]) {
+    display: none !important;
+  }
+
   a {
     color: inherit;
     text-decoration: none;

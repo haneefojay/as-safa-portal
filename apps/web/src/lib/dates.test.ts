@@ -3,6 +3,7 @@ import {
   displayDateToIso,
   formatDate,
   formatDateTime,
+  lagosDayRange,
   isoDateToDisplay,
   localToIsoDate,
   isoDateToLocal,
@@ -33,5 +34,16 @@ describe('dates', () => {
     const local = isoDateToLocal('2014-03-09');
     expect(local).not.toBeNull();
     expect(localToIsoDate(local as Date)).toBe('2014-03-09');
+  });
+});
+
+describe('lagosDayRange', () => {
+  it('covers whole Lagos days with an exclusive end, across month and year ends', () => {
+    expect(lagosDayRange('2026-12-02', '2026-12-31')).toEqual({
+      from: '2026-12-02T00:00:00+01:00',
+      to: '2027-01-01T00:00:00+01:00',
+    });
+    expect(lagosDayRange('', '2027-02-28')).toEqual({ to: '2027-03-01T00:00:00+01:00' });
+    expect(lagosDayRange('', '')).toEqual({});
   });
 });

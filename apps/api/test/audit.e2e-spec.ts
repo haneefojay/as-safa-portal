@@ -4,7 +4,7 @@ import { type PrismaService } from '../src/infra/prisma/prisma.service';
 import { type RedisService } from '../src/infra/redis/redis.service';
 import { AuditService } from '../src/modules/audit/audit.service';
 import { createTestApp } from './utils/create-test-app';
-import { createUser } from './utils/fixtures';
+import { createStudentUser, createTeacherUser, createUser } from './utils/fixtures';
 import { api, login } from './utils/http';
 import { resetDatabase } from './utils/reset-database';
 
@@ -87,6 +87,54 @@ describe('audit log (BE-1.2)', () => {
     expect(byAction.body.total).toBe(1);
 
     await api(app, cookie).get('/audit-logs?actorUserId=not-a-uuid').expect(400);
+  });
+
+  it('names what each entry is about, or null when it cannot', async () => {
+    const admin = await createUser(prisma, { role: 'ADMIN', displayName: 'Mrs Bello' });
+    const student = await createStudentUser(prisma, {
+      admissionNumber: 'ASA/2026/007',
+      firstName: 'Aisha',
+      lastName: 'Okafor',
+    });
+    const teacher = await createTeacherUser(prisma, { teacherNumber: 'ASA-T050' });
+    const entries: [string, string | null][] = [
+      [AuditEntity.STUDENT, student.studentId],
+      [AuditEntity.TEACHER, teacher.teacherId],
+      [AuditEntity.USER, admin.id],
+      [AuditEntity.GRADE_BAND, 'JSS'],
+      [AuditEntity.STUDENT, '00000000-0000-4000-8000-000000000000'],
+      [AuditEntity.SCHOOL_SETTING, null],
+    ];
+    const base = Date.UTC(2026, 11, 1, 9);
+    for (const [index, [entityType, entityId]] of entries.entries()) {
+      await prisma.auditLog.create({
+        data: {
+          at: new Date(base - index * 60_000),
+          actorUserId: admin.id,
+          actorRole: 'ADMIN',
+          action: AuditAction.SETTINGS_CHANGED,
+          entityType,
+          entityId,
+        },
+      });
+    }
+    const cookie = await login(app, admin.loginId, admin.password);
+
+    const res = await api(app, cookie)
+      .get(`/audit-logs?action=${AuditAction.SETTINGS_CHANGED}`)
+      .expect(200);
+    const teacherName = (
+      await prisma.teacher.findUniqueOrThrow({ where: { id: teacher.teacherId } })
+    ).lastName;
+    const { items } = res.body as { items: { entityLabel: string | null }[] };
+    expect(items.map((item) => item.entityLabel)).toEqual([
+      'Aisha Okafor (ASA/2026/007)',
+      `Musa ${teacherName} (ASA-T050)`,
+      'Mrs Bello',
+      'Junior Secondary',
+      null,
+      null,
+    ]);
   });
 
   it('is for Admins and the Super Admin only', async () => {

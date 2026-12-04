@@ -86,10 +86,16 @@ export function FormField({
   );
 }
 
-/** Passes the field's id and ARIA wiring to its single child control. */
-export function FormControl(props: React.ComponentProps<typeof Slot.Root>) {
+/**
+ * Passes the field's id and ARIA wiring to its single child control. An `aria-describedby` given
+ * here (e.g. a password checklist) is added to the helper and error ids, not swapped for them.
+ */
+export function FormControl({
+  'aria-describedby': extraDescribedBy,
+  ...props
+}: React.ComponentProps<typeof Slot.Root>) {
   const { controlId, helperId, errorId, hasHelper, hasError } = useFormField();
-  const describedBy = [hasHelper ? helperId : null, hasError ? errorId : null]
+  const describedBy = [hasHelper ? helperId : null, extraDescribedBy, hasError ? errorId : null]
     .filter(Boolean)
     .join(' ');
   return (

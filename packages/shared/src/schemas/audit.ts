@@ -20,6 +20,8 @@ export const auditLogEntrySchema = z.object({
   action: z.string(),
   entityType: z.string(),
   entityId: z.string().nullable(),
+  /** Who or what the entry is about, e.g. "Aisha Bello (ASA/2026/001)"; null if gone or unnamed. */
+  entityLabel: z.string().nullable(),
   before: z.unknown().nullable(),
   after: z.unknown().nullable(),
   meta: z.unknown().nullable(),
