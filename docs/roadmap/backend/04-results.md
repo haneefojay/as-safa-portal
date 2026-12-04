@@ -86,6 +86,8 @@
 
 **Rules:** `ReportCardService.buildViewModel(enrollmentId, termId)` is the **single** place that assembles report card data (student details, subjects in class order with components, totals, grades, average, position, class average per subject, comments, next term date, settings flags). BE-5 renderers and BE-6 parent page use it (or its snapshot).
 
+Built on 4 Dec 2026: the shape is `reportCardSchema` in `packages/shared/src/schemas/report-card.ts` (`schemaVersion: 1`, also the snapshot payload). Student details are surname, other names and Admission Number only (no phone, address, birth date or Student ID). A setting that hides position, class average, grade or the principal comment sets the value to `null` and the matching `show` flag to false, so a hidden value never leaves the server. Overview status: `NOT_STARTED` (nothing entered), `IN_PROGRESS`, `READY` (`readyToPublish`: at least one student, every offered subject complete and every student has a class teacher comment), `PUBLISHED` (BE-4.5). In the review, a student is `complete` only when their scores are all in **and** they have a comment.
+
 **Tests:** view model snapshot test with the seed class; position and averages correct with ties; incomplete students show `position: null`.
 
 ## BE-4.5 Publish and unpublish

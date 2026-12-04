@@ -127,3 +127,59 @@ export function computeClassResults(
     rankedCount: students.filter((s) => s.position !== null).length,
   };
 }
+
+export interface Progress {
+  complete: number;
+  total: number;
+  percent: number;
+}
+
+export const progress = (complete: number, total: number): Progress => ({
+  complete,
+  total,
+  percent: total === 0 ? 0 : Math.floor((complete * 100) / total),
+});
+
+export interface ClassCompleteness {
+  scores: Progress;
+  comments: Progress;
+  /** Something entered (a score component or a comment). */
+  started: boolean;
+  /** At least one student, every offered subject complete and every class teacher comment written. */
+  ready: boolean;
+  students: Map<string, { complete: boolean; missingSubjects: string[]; missingComment: boolean }>;
+}
+
+/** Publish preconditions (ADR-0010) and the review's progress figures. */
+export function classCompleteness(
+  computed: ClassResults,
+  commented: ReadonlySet<string>,
+  anyResultEntered: boolean,
+): ClassCompleteness {
+  let scoresComplete = 0;
+  let scoresTotal = 0;
+  let commentsComplete = 0;
+  const students = new Map<
+    string,
+    { complete: boolean; missingSubjects: string[]; missingComment: boolean }
+  >();
+  for (const s of computed.students.values()) {
+    scoresComplete += s.completeSubjects;
+    scoresTotal += s.offeredSubjects;
+    const hasComment = commented.has(s.enrollmentId);
+    if (hasComment) commentsComplete += 1;
+    students.set(s.enrollmentId, {
+      complete: s.allComplete && hasComment,
+      missingSubjects: s.missingSubjects,
+      missingComment: !hasComment,
+    });
+  }
+  const count = computed.students.size;
+  return {
+    scores: progress(scoresComplete, scoresTotal),
+    comments: progress(commentsComplete, count),
+    started: anyResultEntered || commentsComplete > 0,
+    ready: count > 0 && [...students.values()].every((s) => s.complete),
+    students,
+  };
+}

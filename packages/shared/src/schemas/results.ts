@@ -211,3 +211,85 @@ export type SaveCommentsResponse = z.infer<typeof saveCommentsResponseSchema>;
 
 export const commentBankSchema = z.object({ items: z.array(z.string()) });
 export type CommentBank = z.infer<typeof commentBankSchema>;
+
+// ---------------------------------------------------------------- BE-4.4 Admin review
+
+/** Overview status: nothing entered, some entered, ready to publish, published. */
+export const classResultsStatusSchema = z.enum([
+  'NOT_STARTED',
+  'IN_PROGRESS',
+  'READY',
+  'PUBLISHED',
+]);
+export type ClassResultsStatus = z.infer<typeof classResultsStatusSchema>;
+
+const progressSchema = z.object({
+  complete: z.number().int(),
+  total: z.number().int(),
+  /** Rounded down, so 100 means everything is done. */
+  percent: z.number().int(),
+});
+
+export const resultsOverviewItemSchema = z.object({
+  classId: z.uuid(),
+  className: z.string(),
+  classLevel: classLevelSchema,
+  students: z.number().int(),
+  subjects: z.number().int(),
+  /** Student-subject results complete. */
+  scores: progressSchema,
+  /** Students with a class teacher comment. */
+  comments: progressSchema,
+  status: classResultsStatusSchema,
+  readyToPublish: z.boolean(),
+});
+export type ResultsOverviewItem = z.infer<typeof resultsOverviewItemSchema>;
+
+export const resultsOverviewSchema = z.object({
+  term: resultsTermSchema,
+  items: z.array(resultsOverviewItemSchema),
+});
+export type ResultsOverview = z.infer<typeof resultsOverviewSchema>;
+
+const studentNameSchema = z.object({
+  enrollmentId: z.uuid(),
+  admissionNumber: z.string(),
+  firstName: z.string(),
+  middleName: z.string().nullable(),
+  lastName: z.string(),
+});
+
+export const classReviewSchema = z.object({
+  classId: z.uuid(),
+  className: z.string(),
+  classLevel: classLevelSchema,
+  term: resultsTermSchema,
+  status: classResultsStatusSchema,
+  readyToPublish: z.boolean(),
+  scores: progressSchema,
+  comments: progressSchema,
+  subjects: z.array(
+    z.object({
+      subjectId: z.uuid(),
+      name: z.string(),
+      /** The active teacher (phone in E.164, for the Admin to call), or null if unassigned. */
+      teacher: z.object({ name: z.string(), phone: z.string() }).nullable(),
+      entered: z.number().int(),
+      total: z.number().int(),
+      missing: z.array(studentNameSchema),
+    }),
+  ),
+  students: z.array(
+    studentNameSchema.extend({
+      complete: z.boolean(),
+      missingSubjects: z.array(z.string()),
+      missingComment: z.boolean(),
+      average: z.number().nullable(),
+      position: z.number().int().nullable(),
+    }),
+  ),
+});
+export type ClassReview = z.infer<typeof classReviewSchema>;
+
+export const reportCardParamsSchema = z.object({ enrollmentId: z.uuid(), termId: z.uuid() });
+export const termParamsSchema = z.object({ termId: z.uuid() });

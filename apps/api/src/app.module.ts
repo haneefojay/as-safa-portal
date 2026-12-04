@@ -20,6 +20,7 @@ import { EnrollmentsModule } from './modules/enrollments/enrollments.module';
 import { HealthModule } from './modules/health/health.module';
 import { ImportsModule } from './modules/imports/imports.module';
 import { MeModule } from './modules/me/me.module';
+import { ReportCardsModule } from './modules/report-cards/report-cards.module';
 import { ResultsModule } from './modules/results/results.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { StudentsModule } from './modules/students/students.module';
@@ -50,6 +51,7 @@ import { UsersModule } from './modules/users/users.module';
     MeModule,
     ImportsModule,
     ResultsModule,
+    ReportCardsModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },

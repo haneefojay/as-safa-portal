@@ -209,13 +209,27 @@ export class PolicyService {
     return row?.teacherId ?? null;
   }
 
-  /** BE-4.6: Admin, or the student themself once the class and term are published. */
-  // eslint-disable-next-line @typescript-eslint/require-await -- body arrives in BE-4.6
+  /**
+   * Report card read (ADR-0007): Admins any enrollment, any status. A student only their own
+   * enrollment once the class and term are published (BE-4.5); everything else → 404.
+   */
   async assertCanViewStudentResults(
     user: PolicyUser,
-    _scope: { studentId: string; termId: string },
+    scope: { enrollmentId: string; termId: string },
   ): Promise<void> {
     if (this.isAdmin(user)) return;
+    if (user.role === Role.STUDENT) {
+      const own = await this.prisma.enrollment.count({
+        where: { id: scope.enrollmentId, student: { userId: user.userId } },
+      });
+      // Published check arrives with publishing (BE-4.5): until then nothing is visible.
+      if (own > 0 && (await this.isPublishedFor(scope))) return;
+    }
     throw notFound();
+  }
+
+  // eslint-disable-next-line @typescript-eslint/require-await -- publications arrive in BE-4.5
+  private async isPublishedFor(_scope: { enrollmentId: string; termId: string }): Promise<boolean> {
+    return false;
   }
 }

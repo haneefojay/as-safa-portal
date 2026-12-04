@@ -22,9 +22,11 @@ describe('PolicyService', () => {
   const classTeacherCount = jest.fn();
   const termFindUnique = jest.fn();
   const classTeacherFindFirst = jest.fn();
+  const enrollmentCount = jest.fn();
   const policy = new PolicyService({
     student: { findFirst },
     term: { findUnique: termFindUnique },
+    enrollment: { count: enrollmentCount },
     teachingAssignment: { count: teachingCount },
     classTeacherAssignment: { count: classTeacherCount, findFirst: classTeacherFindFirst },
   } as unknown as PrismaService);
@@ -35,6 +37,7 @@ describe('PolicyService', () => {
     classTeacherCount.mockReset().mockResolvedValue(0);
     termFindUnique.mockReset().mockResolvedValue(activeTerm);
     classTeacherFindFirst.mockReset().mockResolvedValue(null);
+    enrollmentCount.mockReset().mockResolvedValue(0);
   });
 
   describe('assertCanViewClassList', () => {
@@ -259,15 +262,40 @@ describe('PolicyService', () => {
     });
   });
 
-  it('fails closed for checks whose bodies arrive later in BE-4', async () => {
-    await expect(
-      policy.assertCanViewStudentResults(user(Role.STUDENT), {
-        studentId: STUDENT_ID,
-        termId: 't',
-      }),
-    ).rejects.toMatchObject({ status: 404 });
-    await expect(
-      policy.assertCanViewStudentResults(user(Role.ADMIN), { studentId: STUDENT_ID, termId: 't' }),
-    ).resolves.toBeUndefined();
+  describe('assertCanViewStudentResults (BE-4.4)', () => {
+    const scope = { enrollmentId: 'e1', termId: 't' };
+
+    it('lets Admins see any report card without a lookup', async () => {
+      await expect(
+        policy.assertCanViewStudentResults(user(Role.ADMIN), scope),
+      ).resolves.toBeUndefined();
+      await expect(
+        policy.assertCanViewStudentResults(user(Role.SUPER_ADMIN), scope),
+      ).resolves.toBeUndefined();
+      expect(enrollmentCount).not.toHaveBeenCalled();
+    });
+
+    it("is 404 for teachers, for another student's enrollment, and while unpublished", async () => {
+      await expect(
+        policy.assertCanViewStudentResults(user(Role.TEACHER), scope),
+      ).rejects.toMatchObject({
+        status: 404,
+      });
+      enrollmentCount.mockResolvedValue(0);
+      await expect(
+        policy.assertCanViewStudentResults(user(Role.STUDENT, 'me'), scope),
+      ).rejects.toMatchObject({
+        status: 404,
+      });
+      expect(enrollmentCount).toHaveBeenCalledWith({
+        where: { id: 'e1', student: { userId: 'me' } },
+      });
+      enrollmentCount.mockResolvedValue(1);
+      await expect(
+        policy.assertCanViewStudentResults(user(Role.STUDENT, 'me'), scope),
+      ).rejects.toMatchObject({
+        status: 404,
+      });
+    });
   });
 });

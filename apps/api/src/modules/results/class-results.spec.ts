@@ -1,5 +1,5 @@
 import { DEFAULT_GRADE_BANDS } from '@asafa/shared';
-import { computeClassResults, type ResultRecord } from './class-results';
+import { classCompleteness, computeClassResults, type ResultRecord } from './class-results';
 import { type ClassRoster } from './results-scope';
 
 const student = (enrollmentId: string, subjectIds: string[]) => ({
@@ -168,5 +168,44 @@ describe('computeClassResults', () => {
     );
     expect(out.students.get('a')?.subjects).toHaveLength(1);
     expect(out.subjectAverages.get('mth')).toBeNull();
+  });
+});
+
+describe('classCompleteness', () => {
+  const r = roster([student('a', ['eng']), student('b', ['eng'])]);
+
+  it('is ready only when every subject is complete and every student has a comment', () => {
+    const computed = computeClassResults(
+      r,
+      [scored('a', 'eng', 1, 1, 1), scored('b', 'eng', 1, 1, 1)],
+      DEFAULT_GRADE_BANDS,
+    );
+    const partial = classCompleteness(computed, new Set(['a']), true);
+    expect(partial).toMatchObject({
+      ready: false,
+      started: true,
+      scores: { complete: 2, total: 2, percent: 100 },
+      comments: { complete: 1, total: 2, percent: 50 },
+    });
+    expect(partial.students.get('b')).toEqual({
+      complete: false,
+      missingSubjects: [],
+      missingComment: true,
+    });
+    expect(classCompleteness(computed, new Set(['a', 'b']), true).ready).toBe(true);
+  });
+
+  it('lists missing subjects, rounds percent down, and is never ready for an empty class', () => {
+    const three = roster([student('a', ['eng', 'mth', 'chm'])]);
+    const computed = computeClassResults(three, [scored('a', 'eng', 1, 1, 1)], DEFAULT_GRADE_BANDS);
+    const out = classCompleteness(computed, new Set(), true);
+    expect(out.scores).toEqual({ complete: 1, total: 3, percent: 33 });
+    expect(out.students.get('a')?.missingSubjects).toEqual(['Mathematics', 'Chemistry']);
+    const empty = classCompleteness(
+      computeClassResults(roster([]), [], DEFAULT_GRADE_BANDS),
+      new Set(),
+      false,
+    );
+    expect(empty).toMatchObject({ ready: false, started: false, scores: { percent: 0 } });
   });
 });
