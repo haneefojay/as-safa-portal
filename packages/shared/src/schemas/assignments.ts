@@ -131,3 +131,23 @@ export const myClassTeacherSchema = z.object({
   ),
 });
 export type MyClassTeacher = z.infer<typeof myClassTeacherSchema>;
+
+/**
+ * `GET /me/classes/:classId/students`: the teacher's read-only class list (FE-2.5). Names and
+ * Admission Numbers only (ADR-0007: no phone numbers, addresses or dates of birth).
+ */
+export const myClassStudentsSchema = z.object({
+  classId: z.uuid(),
+  className: z.string(),
+  sessionId: z.uuid(),
+  items: z.array(
+    z.object({
+      studentId: z.uuid(),
+      admissionNumber: z.string(),
+      firstName: z.string(),
+      middleName: z.string().nullable(),
+      lastName: z.string(),
+    }),
+  ),
+});
+export type MyClassStudents = z.infer<typeof myClassStudentsSchema>;

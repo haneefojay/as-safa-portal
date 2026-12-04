@@ -332,6 +332,12 @@ const ROWS: Row[] = [
   },
   { method: 'get', path: () => '/me/assignments', expect: { teacher: 'ok', default: 403 } },
   { method: 'get', path: () => '/me/class-teacher', expect: { teacher: 'ok', default: 403 } },
+  {
+    // The matrix teacher has no assignment in this class: out of scope, so 404.
+    method: 'get',
+    path: (ids) => `/me/classes/${ids.ssClass}/students`,
+    expect: { teacher: 404, default: 403 },
+  },
 
   // BE-2.4 enrollments and SS subjects. Teachers cannot read any class's student list.
   { method: 'get', path: (ids) => `/classes/${ids.ssClass}/students`, expect: ADMINS_ONLY },
@@ -491,6 +497,6 @@ describe('access matrix (BE-1, BE-2)', () => {
 
   it('every BE-1 and BE-2 route is in the matrix', () => {
     // Keep in step with app.routes.spec.ts: a new route must be added above.
-    expect(ROWS).toHaveLength(31 + 38);
+    expect(ROWS).toHaveLength(31 + 39);
   });
 });

@@ -74,6 +74,30 @@ export class PolicyService {
     return { id: { in: [] } };
   }
 
+  /**
+   * A teacher may read a class list (names and Admission Numbers) only for a class where they
+   * have an active teaching assignment or are the active class teacher in that session.
+   */
+  async assertCanViewClassList(
+    user: PolicyUser,
+    scope: { classId: string; sessionId: string },
+  ): Promise<void> {
+    if (user.role === Role.TEACHER) {
+      const mine = {
+        classId: scope.classId,
+        sessionId: scope.sessionId,
+        endedAt: null,
+        teacher: { userId: user.userId },
+      };
+      const [teaches, classTeacher] = await Promise.all([
+        this.prisma.teachingAssignment.count({ where: mine }),
+        this.prisma.classTeacherAssignment.count({ where: mine }),
+      ]);
+      if (teaches + classTeacher > 0) return;
+    }
+    throw notFound();
+  }
+
   /** BE-4.2: active assignment for (class, subject, session), active term, not published. */
   // eslint-disable-next-line @typescript-eslint/require-await -- body arrives in BE-4.2
   async assertCanEditScores(

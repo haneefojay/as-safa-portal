@@ -8,9 +8,46 @@ const user = (role: Role, userId = 'user-1') => ({ role, userId });
 /** ADR-0007 scope rules. BE-2 and BE-4 extend this as the method bodies land. */
 describe('PolicyService', () => {
   const findFirst = jest.fn();
-  const policy = new PolicyService({ student: { findFirst } } as unknown as PrismaService);
+  const teachingCount = jest.fn();
+  const classTeacherCount = jest.fn();
+  const policy = new PolicyService({
+    student: { findFirst },
+    teachingAssignment: { count: teachingCount },
+    classTeacherAssignment: { count: classTeacherCount },
+  } as unknown as PrismaService);
 
-  beforeEach(() => findFirst.mockReset());
+  beforeEach(() => {
+    findFirst.mockReset();
+    teachingCount.mockReset().mockResolvedValue(0);
+    classTeacherCount.mockReset().mockResolvedValue(0);
+  });
+
+  describe('assertCanViewClassList', () => {
+    const scope = { classId: 'c1', sessionId: 's1' };
+
+    it('lets a teacher with an active assignment or class-teacher role through', async () => {
+      teachingCount.mockResolvedValue(1);
+      await expect(
+        policy.assertCanViewClassList(user(Role.TEACHER, 't1'), scope),
+      ).resolves.toBeUndefined();
+      expect(teachingCount).toHaveBeenCalledWith({
+        where: { classId: 'c1', sessionId: 's1', endedAt: null, teacher: { userId: 't1' } },
+      });
+      teachingCount.mockResolvedValue(0);
+      classTeacherCount.mockResolvedValue(1);
+      await expect(
+        policy.assertCanViewClassList(user(Role.TEACHER, 't1'), scope),
+      ).resolves.toBeUndefined();
+    });
+
+    it('is 404 for a teacher with neither, and for every other role', async () => {
+      for (const role of [Role.TEACHER, Role.STUDENT, Role.ADMIN, Role.SUPER_ADMIN]) {
+        await expect(policy.assertCanViewClassList(user(role), scope)).rejects.toMatchObject({
+          status: 404,
+        });
+      }
+    });
+  });
 
   it('Admins and the Super Admin are admins; nobody else is', () => {
     expect(policy.isAdmin(user(Role.ADMIN))).toBe(true);

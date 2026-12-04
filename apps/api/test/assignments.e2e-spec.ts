@@ -330,4 +330,58 @@ describe('teaching assignments and class teachers (BE-2.3)', () => {
       .expect(200);
     expect(res.body).toEqual({ session: null, activeTerm: null, items: [] });
   });
+
+  it('a teacher reads the list of a class they teach or lead, and 404 for any other class', async () => {
+    const { session, ss1, ss2, ss3, chemistry, okafor, bello, science } = school;
+    await api(app, cookie)
+      .post('/teaching-assignments')
+      .send({
+        teacherId: okafor.teacherId,
+        classId: ss1.id,
+        subjectId: chemistry.id,
+        sessionId: session.id,
+      })
+      .expect(201);
+    await api(app, cookie)
+      .put(`/classes/${ss2.id}/class-teacher`)
+      .send({ teacherId: okafor.teacherId, sessionId: session.id })
+      .expect(200);
+    const pupil = await createStudentUser(prisma, { firstName: 'Zainab', lastName: 'Aliyu' });
+    await enroll(prisma, {
+      studentId: pupil.studentId,
+      sessionId: session.id,
+      classId: ss1.id,
+      departmentId: science.id,
+    });
+
+    const t = api(app, await loginAs(okafor));
+    const list = await t.get(`/me/classes/${ss1.id}/students`).expect(200);
+    expect(list.body).toEqual({
+      classId: ss1.id,
+      className: 'SS1',
+      sessionId: session.id,
+      items: [
+        {
+          studentId: pupil.studentId,
+          admissionNumber: pupil.loginId,
+          firstName: 'Zainab',
+          middleName: null,
+          lastName: 'Aliyu',
+        },
+      ],
+    });
+    await t.get(`/me/classes/${ss2.id}/students`).expect(200);
+    // Not theirs, unknown, or ended: never confirm the class exists.
+    await t.get(`/me/classes/${ss3.id}/students`).expect(404);
+    await t.get('/me/classes/6f1c1e9e-8f7a-4b5c-9d2e-0a1b2c3d4e5f/students').expect(404);
+    await api(app, await loginAs(bello))
+      .get(`/me/classes/${ss1.id}/students`)
+      .expect(404);
+    const assignment = await prisma.teachingAssignment.findFirstOrThrow({
+      where: { teacherId: okafor.teacherId },
+    });
+    await api(app, cookie).post(`/teaching-assignments/${assignment.id}/end`).expect(200);
+    await t.get(`/me/classes/${ss1.id}/students`).expect(404);
+    await api(app, cookie).get(`/me/classes/${ss1.id}/students`).expect(403);
+  });
 });

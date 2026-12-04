@@ -1,6 +1,7 @@
 import { type PrismaService } from '../../infra/prisma/prisma.service';
 import { type AcademicService } from '../academic/academic.service';
 import { type AuditService } from '../audit/audit.service';
+import { type PolicyService } from '../auth/policy.service';
 import { type ResultsLookup } from '../results/results-lookup';
 import { EnrollmentService } from './enrollment.service';
 
@@ -49,6 +50,7 @@ function service(db: object) {
     {} as AcademicService,
     {} as AuditService,
     {} as ResultsLookup,
+    {} as PolicyService,
   );
 }
 

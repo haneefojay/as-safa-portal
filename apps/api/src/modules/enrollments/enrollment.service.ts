@@ -10,6 +10,7 @@ import {
   ErrorCode,
   type ErrorDetail,
   type GroupWarning,
+  type MyClassStudents,
   type OfferedSubject,
   type SetEnrollmentSubjectsRequest,
   type SubjectGroupRule,
@@ -26,7 +27,7 @@ import { PrismaService, type Tx } from '../../infra/prisma/prisma.service';
 import { AcademicService } from '../academic/academic.service';
 import { actorOf } from '../academic/academic.util';
 import { type AuditActor, AuditService } from '../audit/audit.service';
-import { notFound } from '../auth/policy.service';
+import { notFound, PolicyService } from '../auth/policy.service';
 import { loadClassSubjects } from '../classes/class-subjects.service';
 import { ResultsLookup } from '../results/results-lookup';
 
@@ -92,6 +93,7 @@ export class EnrollmentService {
     private readonly academic: AcademicService,
     private readonly audit: AuditService,
     private readonly results: ResultsLookup,
+    private readonly policy: PolicyService,
   ) {}
 
   // -------------------------------------------------------------------- subjects offered
@@ -168,6 +170,41 @@ export class EnrollmentService {
         departmentId: row.departmentId,
         departmentName: row.department?.name ?? null,
         subjectCount: schoolClass.level === 'SSS' ? row._count.subjects : null,
+      })),
+    };
+  }
+
+  /** The teacher's read-only class list for the current session (FE-2.5). Out of scope → 404. */
+  async teacherClassList(auth: AuthContext, classId: string): Promise<MyClassStudents> {
+    const session = await this.academic.currentSession(this.prisma);
+    if (!session) throw notFound();
+    await this.policy.assertCanViewClassList(auth, { classId, sessionId: session.id });
+    const schoolClass = await this.prisma.schoolClass.findUniqueOrThrow({ where: { id: classId } });
+    const rows = await this.prisma.enrollment.findMany({
+      where: { classId, sessionId: session.id },
+      select: {
+        student: {
+          select: {
+            id: true,
+            admissionNumber: true,
+            firstName: true,
+            middleName: true,
+            lastName: true,
+          },
+        },
+      },
+      orderBy: [{ student: { lastName: 'asc' } }, { student: { firstName: 'asc' } }],
+    });
+    return {
+      classId,
+      className: schoolClass.name,
+      sessionId: session.id,
+      items: rows.map(({ student }) => ({
+        studentId: student.id,
+        admissionNumber: student.admissionNumber,
+        firstName: student.firstName,
+        middleName: student.middleName,
+        lastName: student.lastName,
       })),
     };
   }
