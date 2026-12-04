@@ -216,7 +216,11 @@ export class ClassSubjectsService {
           names.map((s) => ({ path: ['subjects', s.id], message: s.name })),
         );
       }
-      await this.results.softDeleteForSubjects(tx, { classId, sessionId, subjectIds: withResults });
+      await this.results.softDeleteForSubjects(tx, actorOf(auth), {
+        classId,
+        sessionId,
+        subjectIds: withResults,
+      });
     }
     await tx.subjectGroupMember.deleteMany({
       where: { subjectId: { in: subjectIds }, group: { classId, sessionId } },

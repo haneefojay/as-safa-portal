@@ -13,5 +13,7 @@ module.exports = {
   coverageThreshold: {
     './src/scoring.ts': { lines: 90 },
     './src/phone.ts': { lines: 90 },
+    './src/grading.ts': { lines: 90 },
+    './src/ranking.ts': { lines: 90 },
   },
 };

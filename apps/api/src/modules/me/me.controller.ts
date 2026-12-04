@@ -5,12 +5,15 @@ import {
   myAssignmentsSchema,
   myClassStudentsSchema,
   myClassTeacherSchema,
+  myResultsSchema,
   ownStudentProfileSchema,
+  reportCardSchema,
   ownTeacherProfileSchema,
 } from '@asafa/shared';
 import { type AuthContext, CurrentUser, Roles } from '../../common/decorators/auth.decorators';
 import { AssignmentsService } from '../assignments/assignments.service';
 import { EnrollmentService } from '../enrollments/enrollment.service';
+import { StudentResultsService } from '../report-cards/student-results.service';
 import { StudentsService } from '../students/students.service';
 import { TeachersService } from '../teachers/teachers.service';
 
@@ -19,6 +22,8 @@ class OwnTeacherProfileDto extends createZodDto(ownTeacherProfileSchema) {}
 class MyAssignmentsDto extends createZodDto(myAssignmentsSchema) {}
 class MyClassTeacherDto extends createZodDto(myClassTeacherSchema) {}
 class MyClassStudentsDto extends createZodDto(myClassStudentsSchema) {}
+class MyResultsDto extends createZodDto(myResultsSchema) {}
+class MyReportCardDto extends createZodDto(reportCardSchema) {}
 
 /**
  * The logged-in user's own records. The user always comes from the session; the one ID taken
@@ -32,6 +37,7 @@ export class MeController {
     private readonly teachers: TeachersService,
     private readonly assignments: AssignmentsService,
     private readonly enrollments: EnrollmentService,
+    private readonly results: StudentResultsService,
   ) {}
 
   @Roles('STUDENT')
@@ -77,5 +83,24 @@ export class MeController {
     @Param('classId', new ParseUUIDPipe({ version: '4' })) classId: string,
   ): Promise<MyClassStudentsDto> {
     return this.enrollments.teacherClassList(user, classId);
+  }
+
+  @Roles('STUDENT')
+  @Get('results')
+  @ApiOperation({ summary: "Terms with the student's published results, newest first" })
+  @ZodResponse({ type: MyResultsDto })
+  myResults(@CurrentUser() user: AuthContext): Promise<MyResultsDto> {
+    return this.results.list(user);
+  }
+
+  @Roles('STUDENT')
+  @Get('results/:termId')
+  @ApiOperation({ summary: 'The published report card for a term (404 if not published)' })
+  @ZodResponse({ type: MyReportCardDto })
+  myReportCard(
+    @CurrentUser() user: AuthContext,
+    @Param('termId', new ParseUUIDPipe({ version: '4' })) termId: string,
+  ): Promise<MyReportCardDto> {
+    return this.results.get(user, termId);
   }
 }
