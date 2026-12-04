@@ -96,7 +96,7 @@
 
 ## BE-2.5 Seed data
 
-Update `prisma/seed.ts` with the realistic dataset described in `docs/testing/testing-strategy.md` (classes Nursery 1 to SS3, subjects, departments, groups, teachers with assignments incl. the multi-class Chemistry teacher, students with enrollments and SS subject lists).
+Update the seed (`apps/api/src/scripts/seed.ts`, school data in `seed-school.ts`) with the realistic dataset described in `docs/testing/testing-strategy.md` (classes Nursery 1 to SS3, subjects, departments, groups, teachers with assignments incl. the multi-class Chemistry teacher, students with enrollments and SS subject lists).
 
 ---
 

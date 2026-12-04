@@ -4,7 +4,7 @@ Target model for `apps/api/prisma/schema.prisma`. Keep this file in sync with th
 
 Conventions: UUID primary keys (`id`), `createdAt` and `updatedAt` on every table, `timestamptz` for times, `date` for date-only fields, enums in `PascalCase` with `UPPER_SNAKE` values. Soft delete (`deletedAt`) only where stated.
 
-**In the schema so far:** `User`, `AuditLog` (BE-0.3, migration `init_user_audit`); `Student`, `Teacher` (BE-1, migration `be1_students_teachers`, which also enables `pg_trgm` and adds trigram indexes on `lower(first || ' ' || coalesce(middle || ' ', '') || last)` for students and `lower(first || ' ' || last)` for teachers). `AuditLog.actorRole` is nullable for system actions with no user. `User.displayName` is set for every role (students and teachers: first and last name) so login and audit views need no join. `Student.studentNumber` and `admissionNumber` are stored uppercased. Every other table is still a target.
+**In the schema so far:** `User`, `AuditLog` (BE-0.3, migration `init_user_audit`); `Student`, `Teacher` (BE-1, migration `be1_students_teachers`, which also enables `pg_trgm` and adds trigram indexes on `lower(first || ' ' || coalesce(middle || ' ', '') || last)` for students and `lower(first || ' ' || last)` for teachers). `AuditLog.actorRole` is nullable for system actions with no user. `User.displayName` is set for every role (students and teachers: first and last name) so login and audit views need no join. `Student.studentNumber` and `admissionNumber` are stored uppercased. Academic structure (BE-2, migration `be2_academic_structure`): `AcademicSession`, `Term`, `SchoolClass`, `Department`, `Subject`, `ClassSubject`, `SubjectGroup`, `SubjectGroupMember`, `Enrollment`, `StudentSubject`, `TeachingAssignment`, `ClassTeacherAssignment`. Partial unique indexes and checks are in the migration SQL, not the Prisma schema: one active term, one CURRENT session, one active teaching assignment per (class, subject, session), one active class teacher per (class, session), and `Term.number` between 1 and 3. Every other table is still a target.
 
 ## Identity
 
@@ -20,17 +20,17 @@ Conventions: UUID primary keys (`id`), `createdAt` and `updatedAt` on every tabl
 
 | Table | Key columns | Notes |
 |---|---|---|
-| **AcademicSession** | `name` unique ("2026/2027"), `startDate`, `endDate`, `status` (UPCOMING, CURRENT, CLOSED) | |
+| **AcademicSession** | `name` unique ("2026/2027"), `startDate`, `endDate`, `status` (UPCOMING, CURRENT, CLOSED) | partial unique on `status` where CURRENT. Activating a term makes its session CURRENT and any other CURRENT session CLOSED |
 | **Term** | `sessionId`, `number` (1–3), `name`, `startDate`, `endDate`, `nextTermBegins?`, `isActive` | unique (sessionId, number); partial unique on `isActive` where true |
 | **SchoolClass** | `name` unique, `level` (EARLY_YEARS, PRIMARY, JSS, SSS), `sortOrder`, `isActive` | Arms are separate classes |
 | **Department** | `name` unique | Seed: Science, Arts, Commercial |
 | **Subject** | `name` unique, `code?` unique, `isActive` | Global catalogue |
 | **ClassSubject** | `classId`, `sessionId`, `subjectId`, `sortOrder` | unique (classId, sessionId, subjectId). Order on report card |
-| **SubjectGroup** | `classId`, `sessionId`, `name` | SS only |
+| **SubjectGroup** | `classId`, `sessionId`, `name` | SS only. unique (classId, sessionId, name). A subject is in at most one group per class + session (checked in the service) |
 | **SubjectGroupMember** | `groupId`, `subjectId` | unique (groupId, subjectId) |
 | **Enrollment** | `studentId`, `sessionId`, `classId`, `departmentId?`, `status` (ACTIVE, COMPLETED) | unique (studentId, sessionId). Index (sessionId, classId) |
 | **StudentSubject** | `enrollmentId`, `subjectId` | SS only. unique (enrollmentId, subjectId) |
-| **TeachingAssignment** | `teacherId`, `classId`, `subjectId`, `sessionId`, `startedAt`, `endedAt?` | partial unique (classId, subjectId, sessionId) where endedAt is null |
+| **TeachingAssignment** | `teacherId`, `classId`, `subjectId`, `sessionId`, `startedAt`, `endedAt?` | partial unique (classId, subjectId, sessionId) where endedAt is null. Index (teacherId, sessionId) |
 | **ClassTeacherAssignment** | `teacherId`, `classId`, `sessionId`, `startedAt`, `endedAt?` | partial unique (classId, sessionId) where endedAt is null |
 
 ## Results
