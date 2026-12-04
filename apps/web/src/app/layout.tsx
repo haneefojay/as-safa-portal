@@ -1,0 +1,32 @@
+import type { Metadata, Viewport } from 'next';
+import { Plus_Jakarta_Sans } from 'next/font/google';
+import { BRAND_THEME_COLOUR } from '@/config/brand';
+import '@/styles/globals.css';
+
+const ui = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  display: 'swap',
+  variable: '--font-jakarta',
+});
+
+const appName = process.env.NEXT_PUBLIC_APP_NAME ?? 'As-Safa Academy';
+
+export const metadata: Metadata = {
+  title: { default: appName, template: `%s | ${appName}` },
+  description: 'As-Safa Academy, Agbara-Igbesa, Ogun State. Nursery to SS3.',
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  themeColor: BRAND_THEME_COLOUR,
+};
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <html lang="en-NG" className={ui.variable}>
+      <body>{children}</body>
+    </html>
+  );
+}

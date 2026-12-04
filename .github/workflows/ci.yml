@@ -2,6 +2,7 @@ name: CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
   push:
     branches: [main]
 
@@ -42,6 +43,7 @@ jobs:
       DATABASE_URL: postgresql://asafa:asafa_test_password@127.0.0.1:5432/asafa_test
       REDIS_URL: redis://127.0.0.1:6379/0
       TURBO_TELEMETRY_DISABLED: '1'
+      NEXT_TELEMETRY_DISABLED: '1'
 
     steps:
       - uses: actions/checkout@v7
@@ -74,4 +76,38 @@ jobs:
       - name: API e2e tests
         run: pnpm test:e2e
 
-  # Playwright (label `e2e` and main) is added in the FE phases.
+  playwright:
+    name: Playwright (web)
+    # ADR-0017: on PRs labelled `e2e` and on main.
+    if: github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'e2e')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    env:
+      TURBO_TELEMETRY_DISABLED: '1'
+      NEXT_TELEMETRY_DISABLED: '1'
+      API_INTERNAL_URL: http://127.0.0.1:4000
+      NEXT_PUBLIC_APP_NAME: As-Safa Academy
+      REVALIDATE_SECRET: ci-revalidate-secret-000000000000000000
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build web
+        run: pnpm turbo run build --filter=@asafa/web
+
+      - name: Install Chromium
+        run: pnpm --filter @asafa/web exec playwright install --with-deps chromium
+
+      - name: Playwright
+        run: pnpm --filter @asafa/web test:pw
