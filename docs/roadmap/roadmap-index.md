@@ -114,7 +114,7 @@ Tick when merged to `main`.
 | BE-2.3 Assignments | [x] | | FE-2.3 Class detail, SS matrix | [x] |
 | BE-2.4 Enrollments, SS subjects | [x] | | FE-2.4 Assignments | [x] |
 | BE-2.5 Seed | [x] | | FE-2.5 Teacher view | [x] |
-| BE-3.1 Templates | [x] | | FE-3.1 Import wizard | [ ] |
+| BE-3.1 Templates | [x] | | FE-3.1 Import wizard | [x] |
 | BE-3.2 Stage and validate | [x] | | | |
 | BE-3.3 Commit, credentials | [x] | | | |
 | BE-4.1 Scoring, settings | [x] | | FE-4.1 Score entry | [ ] |
