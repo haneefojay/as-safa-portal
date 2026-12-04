@@ -1,6 +1,7 @@
 import { CLASS_LEVEL_LABELS, type MyAssignments, type MyClassTeacher } from '@asafa/shared';
 import { BookOpen } from 'lucide-react';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { EmptyState } from '@/components/empty-state';
 import { PageHeader } from '@/components/page-header';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -38,10 +39,18 @@ export default async function TeacherHomePage() {
             </h2>
             <div className="grid gap-3 sm:grid-cols-2">
               {classTeacher.items.map((item) => (
-                <Card key={item.classId}>
+                <Card key={item.classId} className="relative hover:border-brand-600/40">
                   <CardHeader className="pb-4 sm:pb-5">
                     <div className="grid gap-0.5">
-                      <CardTitle className="text-h2">{item.className}</CardTitle>
+                      <CardTitle className="text-h2">
+                        {/* The whole card is the link (stretched with after:inset-0). */}
+                        <Link
+                          href={`/teacher/classes/${item.classId}`}
+                          className="after:absolute after:inset-0 after:rounded-[inherit]"
+                        >
+                          {item.className}
+                        </Link>
+                      </CardTitle>
                       <CardDescription>
                         Class teacher, {studentCount(item.studentCount)}
                       </CardDescription>
@@ -69,10 +78,17 @@ export default async function TeacherHomePage() {
                 {assignments.items.map((item) => (
                   <li
                     key={item.id}
-                    className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6"
+                    className="relative flex items-center justify-between gap-3 px-4 py-3 hover:bg-subtle sm:px-6"
                   >
                     <div className="min-w-0">
-                      <p className="font-semibold text-ink-900">{item.subjectName}</p>
+                      <p className="font-semibold text-ink-900">
+                        <Link
+                          href={`/teacher/classes/${item.classId}`}
+                          className="after:absolute after:inset-0"
+                        >
+                          {item.subjectName}
+                        </Link>
+                      </p>
                       <p className="text-small text-ink-600">
                         {item.className}, {CLASS_LEVEL_LABELS[item.classLevel]}
                       </p>
