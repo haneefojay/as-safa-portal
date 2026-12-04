@@ -35,7 +35,7 @@ type ComboboxProps = {
   className?: string;
   /** Called when the picker closes (react-hook-form's `onBlur`, for touched state). */
   onBlur?: () => void;
-} & Pick<React.ComponentProps<'button'>, 'id' | 'aria-describedby' | 'aria-invalid'>;
+} & Pick<React.ComponentProps<'button'>, 'id' | 'aria-describedby' | 'aria-invalid' | 'ref'>;
 
 /** Searchable picker for classes, subjects and teachers. */
 export function Combobox({
