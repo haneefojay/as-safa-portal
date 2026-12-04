@@ -57,3 +57,21 @@ export function isoDateToLocal(isoDate: string): Date | null {
 export function localToIsoDate(date: Date): string {
   return format(date, 'yyyy-MM-dd');
 }
+
+/**
+ * A whole-day range in Lagos time (UTC+1 all year, no daylight saving) for APIs that take ISO
+ * timestamps with an exclusive end: `2026-12-02`..`2026-12-03` covers both days in full.
+ */
+export function lagosDayRange(
+  fromIsoDate: string,
+  toIsoDate: string,
+): { from?: string; to?: string } {
+  const range: { from?: string; to?: string } = {};
+  if (fromIsoDate) range.from = `${fromIsoDate}T00:00:00+01:00`;
+  if (toIsoDate) {
+    const next = new Date(`${toIsoDate}T00:00:00Z`);
+    next.setUTCDate(next.getUTCDate() + 1);
+    range.to = `${next.toISOString().slice(0, 10)}T00:00:00+01:00`;
+  }
+  return range;
+}

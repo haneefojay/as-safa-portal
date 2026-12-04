@@ -17,9 +17,17 @@ export function useListParams<TKey extends string>(keys: readonly TKey[]) {
   const pageNumber = Number(searchParams.get('page'));
   const page = Number.isInteger(pageNumber) && pageNumber > 0 ? pageNumber : 1;
 
+  // The query last asked for, until the URL shows it: Next commits `router.replace` after a
+  // render, so two quick changes (clear a chip, then pick a date) would otherwise both start from
+  // the old query and the second would undo the first.
+  const pending = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (searchParams.toString() === pending.current) pending.current = null;
+  }, [searchParams]);
+
   const update = React.useCallback(
     (changes: Partial<Record<TKey | 'page', string | number | null>>) => {
-      const next = new URLSearchParams(searchParams.toString());
+      const next = new URLSearchParams(pending.current ?? searchParams.toString());
       for (const [key, value] of Object.entries(changes) as [string, string | number | null][]) {
         if (value === null || value === '' || value === undefined) next.delete(key);
         else next.set(key, String(value));
@@ -27,6 +35,7 @@ export function useListParams<TKey extends string>(keys: readonly TKey[]) {
       if (!('page' in changes)) next.delete('page');
       if (next.get('page') === '1') next.delete('page');
       const query = next.toString();
+      pending.current = query;
       router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
     },
     [pathname, router, searchParams],
