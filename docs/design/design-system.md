@@ -1,10 +1,10 @@
 # Design system
 
-Status: **v0.1, provisional.** Built from the brief (navy and gold, shield logo, mobile first). Haneef will share reference screenshots; when he does, update this file (tokens and patterns), not individual screens. Two revision rounds per module are included in the contract (brief §12), so get the foundation right in FE-0.
+Status: **v0.2, provisional.** Built from the brief (shield logo, mobile first). **Palette:** the brief says navy and gold; on 4 Dec 2026 Haneef asked for sky blue on white with no accent colour until the school confirms its colours (open question Q27). Tokens are named by role (`brand`, `ink`, `line`), so the real palette is a change to `tokens.css` only. Haneef will share reference screenshots; when he does, update this file (tokens and patterns), not individual screens. Two revision rounds per module are included in the contract (brief §12), so get the foundation right in FE-0.
 
 ## Principles
 
-1. **Calm and trustworthy.** This is a school's official record. Restraint over decoration. Navy carries the brand; gold is an accent, used sparingly.
+1. **Calm and trustworthy.** This is a school's official record. Restraint over decoration. One brand colour (sky blue) on white; no second accent. Red, green and amber appear only as status.
 2. **Built for phones on slow networks.** Every screen works at 360 px wide first, then scales up. Light pages, few requests, skeletons instead of spinners.
 3. **Data is the interface.** Teachers and Admins spend their time in tables and forms. Make those excellent: aligned numbers, clear states, keyboard-friendly, fast.
 4. **Obvious next step.** Each screen has one primary action. Destructive and costly actions (publish, send SMS, revoke) are clearly different and confirmed.
@@ -28,30 +28,32 @@ Defined as CSS variables in `apps/web/src/styles/tokens.css` and mapped into Tai
 
 ### Colour
 
+Provisional palette (Q27). Values live only in `tokens.css`.
+
 | Token | Value | Use |
 |---|---|---|
-| `--navy-950` | `#06122A` | Darkest surfaces (site footer) |
-| `--navy-900` | `#0B1F3A` | **Primary brand**, sidebar, headings on light |
-| `--navy-800` | `#13305A` | Primary button hover |
-| `--navy-700` | `#1C4078` | Links, focus ring base |
-| `--navy-100` | `#E6ECF5` | Selected rows, subtle fills |
-| `--navy-50` | `#F3F6FA` | App background tint |
-| `--gold-600` | `#A8841C` | Gold text on white (large text only, ≥ 18 px bold) |
-| `--gold-500` | `#C9A227` | **Accent**: active nav indicator, crest details, key highlights |
-| `--gold-300` | `#E3C866` | Accent on navy backgrounds |
-| `--gold-100` | `#F8F0D4` | Highlight background (e.g. "Published" banner) |
-| `--ink-900` | `#1A1A17` | Body text |
-| `--ink-600` | `#57564F` | Secondary text |
-| `--ink-400` | `#8F8D84` | Placeholder, disabled |
-| `--line` | `#E1E6EE` | Borders (cool grey, from the navy family) |
-| `--paper` | `#FFFFFF` | Cards |
-| `--canvas` | `#F5F7FA` | Page background (cool, navy-tinted off-white; deliberately not cream, which reads as a generated-design default) |
+| `--brand-50` | `#F0F9FF` | Selected rows, active nav fill, subtle notices |
+| `--brand-100` | `#E0F2FE` | Hover fills, selection |
+| `--brand-200` | `#BAE6FD` | Borders of brand notices |
+| `--brand-500` | `#0EA5E9` | **Sky blue.** Indicators, icons, crest fill, progress. **Never text** (2.8:1 on white) |
+| `--brand-600` | `#0284C7` | Hover of indicators. **Never body text** (4.1:1) |
+| `--brand-700` | `#0369A1` | **Primary buttons** (white text 5.9:1), links, focus ring, active nav text |
+| `--brand-800` | `#075985` | Primary button hover |
+| `--brand-900` | `#0C4A6E` | Website headings, dark brand surfaces (site footer) |
+| `--ink-900` | `#0F1B2D` | Body text, portal headings |
+| `--ink-600` | `#4A5568` | Secondary text |
+| `--ink-400` | `#6B7280` | Placeholder (4.8:1, passes AA), disabled |
+| `--line` | `#E2E8F0` | Dividers, card and table borders |
+| `--line-strong` | `#8A94A6` | Borders of inputs, checkboxes, switches (3:1 against white, WCAG 1.4.11) |
+| `--paper` | `#FFFFFF` | Cards, dialogs |
+| `--canvas` | `#FFFFFF` | Page background (white, as asked) |
+| `--subtle` | `#F8FAFC` | Table header row, zebra fill, code blocks |
 | `--success-600` / `--success-50` | `#1F7A4D` / `#E8F5EE` | Saved, published, delivered |
 | `--warning-600` / `--warning-50` | `#9A6200` / `#FFF4DC` | Incomplete, pending |
-| `--danger-600` / `--danger-50` | `#B3261E` / `#FDECEA` | Errors, destructive |
-| `--info-600` / `--info-50` | `#1C4078` / `#E6ECF5` | Neutral notices |
+| `--danger-600` / `--danger-50` | `#B3261E` / `#FDECEA` | Errors, destructive (`--danger-700` `#8F1E18` for hover) |
+| `--info-600` / `--info-50` | `#0369A1` / `#F0F9FF` | Neutral notices |
 
-Contrast: body text on `--canvas` and `--paper` passes AA. **Gold (`--gold-500`) never carries small text on white**; use it for fills, borders and icons, with navy text on gold fills.
+Contrast: every text pair above passes AA (4.5:1), checked by `apps/web/src/styles/tokens.test.ts`. Sky blue itself (`--brand-500`) never carries text; text and buttons use `--brand-700` or darker. With an all-white canvas, cards and sections are separated by `--line` borders and spacing, not by tinted backgrounds.
 
 ### Typography
 
@@ -84,12 +86,12 @@ Provisional pairing (confirm after screenshots):
 ## Layout
 
 **Portal shell**
-- Desktop (≥ 1024 px): left sidebar 248 px, navy-900 background, white text, gold 3 px indicator on the active item; school crest and name at top; user menu at bottom. Content area max width 1280 px on `--canvas`.
+- Desktop (≥ 1024 px): left sidebar 248 px, white with a `--line` right border; active item has a `--brand-50` fill, `--brand-700` text and a 3 px `--brand-500` indicator; school crest and name at top; user menu at bottom. Content area max width 1280 px on `--canvas`.
 - Tablet and mobile: top bar with crest, page title and menu button; navigation in a sheet. Teachers and students get a bottom tab bar (max 4 items) because they mostly use phones.
 - Page header: title, short description (optional), primary action on the right (full-width button under the title on mobile).
 
 **Website**
-- Navy header with gold hairline, crest left, links right, "Enquire" button in gold with navy text.
+- White header with a 2 px `--brand-500` rule along the top, crest left, links right, "Enquire" as the primary button. Footer on `--brand-900`.
 - Real photographs (school supplies). Until then: neutral placeholders with `TODO(content)`, not stock photos of other schools.
 
 ## Components and patterns
@@ -98,7 +100,7 @@ Build these once in FE-0 / FE-1 and reuse:
 
 | Component | Notes |
 |---|---|
-| `Button` | variants: primary (navy), accent (gold fill, navy text; one per screen max), secondary (outline), ghost, destructive. Loading state keeps width |
+| `Button` | variants: primary (`--brand-700`; one per screen), secondary (outline), ghost, destructive. No accent variant while the palette has no accent (Q27). Loading state keeps width |
 | `Input`, `Select`, `Combobox`, `DatePicker`, `PhoneInput` | Label above, helper below, error in danger-600 with icon. `PhoneInput` shows `+234` prefix and formats as `0803 123 4567` |
 | `DataTable` | TanStack Table; sticky header; sortable; row click; pagination or "load more"; becomes stacked cards below 640 px; skeleton rows while loading |
 | `EmptyState` | Short sentence + one action. No illustrations needed |
@@ -123,7 +125,7 @@ Build these once in FE-0 / FE-1 and reuse:
 - Table: Subject | Test 1 (20) | Test 2 (20) | Exam (60) | Total (100) | Grade | Remark. Numbers right-aligned, tabular.
 - Summary: total, average, position (if enabled), grade key.
 - Comments: class teacher; principal (if enabled). Next term begins (if set).
-- Print CSS: no navigation, no colours that waste ink (navy lines only), page breaks avoided inside rows.
+- Print CSS: no navigation, no colours that waste ink (thin brand or black lines only), page breaks avoided inside rows.
 
 ## Content style
 
