@@ -278,7 +278,7 @@ function MatrixTable({
   const hasGroups = columns.some((column) => column.kind === 'group');
   return (
     <Card className="overflow-hidden">
-      <div className="max-h-[70vh] overflow-auto">
+      <div className="relative max-h-[70vh] overflow-auto">
         <table className="w-max min-w-full border-separate border-spacing-0 text-small">
           <caption className="sr-only">Subjects each student offers</caption>
           <thead className="sticky top-0 z-20 bg-subtle">

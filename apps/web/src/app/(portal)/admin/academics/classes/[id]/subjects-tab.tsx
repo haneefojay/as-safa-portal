@@ -96,6 +96,7 @@ export function SubjectsTab({
       void queryClient.invalidateQueries({ queryKey: [key, schoolClass.id] });
     }
     void queryClient.invalidateQueries({ queryKey: ['teaching-assignments'] });
+    void queryClient.invalidateQueries({ queryKey: ['class-offerings', session.id] });
     setDraft(null);
   }
 
