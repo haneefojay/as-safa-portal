@@ -14,7 +14,7 @@ Results must stay correct after promotion. SS students choose subjects; other cl
 - **Everything academic is keyed by session.** `Enrollment(student, session, class, department?)` is the anchor: one per student per session. Results, comments and promotion decisions reference the **enrollment**, not the student directly, so a student's class at the time of the result is never lost.
 - **Class subjects per session:** `ClassSubject(class, subject, session)`. Non-SS classes: every enrolled student offers every class subject (derived, not stored per student). SS classes (`level = SSS`): `ClassSubject` is the list of *available* subjects, and `StudentSubject(enrollment, subject)` stores what each student offers.
 - **Choose-one groups:** `SubjectGroup(class, session, name)` with `SubjectGroupMember(group, subject)`. Rule: a student may offer at most one subject per group (hard validation). If a student offers none from a group, show a warning, not an error.
-- **Departments:** `Department` table (Science, Arts, Commercial seeded). Stored on `Enrollment.departmentId`, editable, does not drive subjects.
+- **Departments:** `Department` table (Science, Business, Humanities: the Ministry of Education names, loaded by the starter catalogue, `pnpm db:catalogue`). Stored on `Enrollment.departmentId`, editable, does not drive subjects.
 - **Teaching:** `TeachingAssignment(teacher, class, subject, session, startedAt, endedAt?)`. At most one active row per (class, subject, session), enforced by a partial unique index `WHERE endedAt IS NULL`. `ClassTeacherAssignment(teacher, class, session, startedAt, endedAt?)`, one active per (class, session).
 - **Handover:** revoking a teacher ends all their active assignments (`endedAt = now()`). "Hand over to" moves them to a new teacher by ending the old rows and creating new ones. Results keep `enteredById` / `updatedById` and the audit log keeps history.
 - **Changing a student's subjects mid-term:** allowed while unpublished. Removing a subject that has scores is blocked unless the Admin confirms; the scores are soft-deleted (kept in the audit log).
@@ -28,3 +28,7 @@ Results must stay correct after promotion. SS students choose subjects; other cl
 - Good: history is correct by construction; promotion is just creating next session's enrollments.
 - Bad: queries join through `Enrollment`; add indexes on `(sessionId, classId)` and `(studentId, sessionId)`.
 - Follow-up: the full table list is in `docs/architecture/data-model.md`.
+
+## Amendments
+
+- 2026-12-04 (approved by Haneef): department names changed from Science, Arts, Commercial to Science, Business, Humanities.

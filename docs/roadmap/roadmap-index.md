@@ -109,11 +109,11 @@ Tick when merged to `main`.
 | BE-1.4 Students | [x] | | FE-1.4 Teachers | [ ] |
 | BE-1.5 Teachers | [x] | | FE-1.5 Admins | [ ] |
 | | | | FE-1.6 Profiles, audit | [ ] |
-| BE-2.1 Sessions, terms | [ ] | | FE-2.1 Sessions, terms | [ ] |
-| BE-2.2 Classes, subjects | [ ] | | FE-2.2 Classes, subjects | [ ] |
-| BE-2.3 Assignments | [ ] | | FE-2.3 Class detail, SS matrix | [ ] |
-| BE-2.4 Enrollments, SS subjects | [ ] | | FE-2.4 Assignments | [ ] |
-| BE-2.5 Seed | [ ] | | FE-2.5 Teacher view | [ ] |
+| BE-2.1 Sessions, terms | [x] | | FE-2.1 Sessions, terms | [ ] |
+| BE-2.2 Classes, subjects | [x] | | FE-2.2 Classes, subjects | [ ] |
+| BE-2.3 Assignments | [x] | | FE-2.3 Class detail, SS matrix | [ ] |
+| BE-2.4 Enrollments, SS subjects | [x] | | FE-2.4 Assignments | [ ] |
+| BE-2.5 Seed | [x] | | FE-2.5 Teacher view | [ ] |
 | BE-3.1 Templates | [ ] | | FE-3.1 Import wizard | [ ] |
 | BE-3.2 Stage and validate | [ ] | | | |
 | BE-3.3 Commit, credentials | [ ] | | | |
