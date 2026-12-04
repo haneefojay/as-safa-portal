@@ -51,6 +51,6 @@
 
 ## BE-9.5 Production go-live and handover
 
-**Do:** deploy to the school's VPS and domain; create the real Super Admin; remove seed data; run the restore drill once more on production; fill in `docs/handover/` (credentials list delivered privately, not in the repo; runbooks; known limitations; support terms from brief §12).
+**Do:** deploy to the school's VPS and domain; create the real Super Admin; remove seed data; load the starter catalogue with `pnpm db:catalogue` (common subjects plus the Science, Business and Humanities departments, attached to no class); run the restore drill once more on production; fill in `docs/handover/` (credentials list delivered privately, not in the repo; runbooks; known limitations; support terms from brief §12).
 
 **Done when:** UAT checklist signed off by the school (19–28 Dec), training delivered, sign-off on 31 Dec.

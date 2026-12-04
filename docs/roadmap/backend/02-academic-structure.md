@@ -99,6 +99,8 @@
 
 Update the seed (`apps/api/src/scripts/seed.ts`, school data in `seed-school.ts`) with the realistic dataset described in `docs/testing/testing-strategy.md` (classes Nursery 1 to SS3, subjects, departments, groups, teachers with assignments incl. the multi-class Chemistry teacher, students with enrollments and SS subject lists).
 
+The subjects and departments live in `apps/api/src/scripts/starter-catalogue.ts`, which `pnpm db:catalogue` also loads on its own at go-live (BE-9.5): a list to pick from, attached to no class.
+
 ---
 
 ## Phase exit criteria

@@ -23,8 +23,8 @@ Conventions: UUID primary keys (`id`), `createdAt` and `updatedAt` on every tabl
 | **AcademicSession** | `name` unique ("2026/2027"), `startDate`, `endDate`, `status` (UPCOMING, CURRENT, CLOSED) | partial unique on `status` where CURRENT. Activating a term makes its session CURRENT and any other CURRENT session CLOSED |
 | **Term** | `sessionId`, `number` (1–3), `name`, `startDate`, `endDate`, `nextTermBegins?`, `isActive` | unique (sessionId, number); partial unique on `isActive` where true |
 | **SchoolClass** | `name` unique, `level` (EARLY_YEARS, PRIMARY, JSS, SSS), `sortOrder`, `isActive` | Arms are separate classes |
-| **Department** | `name` unique | Seed: Science, Arts, Commercial |
-| **Subject** | `name` unique, `code?` unique, `isActive` | Global catalogue |
+| **Department** | `name` unique | Starter catalogue (`pnpm db:catalogue`): Science, Business, Humanities |
+| **Subject** | `name` unique, `code?` unique, `isActive` | Global catalogue. Starts with the starter subjects (`starter-catalogue.ts`), attached to no class |
 | **ClassSubject** | `classId`, `sessionId`, `subjectId`, `sortOrder` | unique (classId, sessionId, subjectId). Order on report card |
 | **SubjectGroup** | `classId`, `sessionId`, `name` | SS only. unique (classId, sessionId, name). A subject is in at most one group per class + session (checked in the service) |
 | **SubjectGroupMember** | `groupId`, `subjectId` | unique (groupId, subjectId) |

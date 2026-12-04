@@ -18,6 +18,7 @@
     "db:migrate": "prisma migrate dev && prisma generate",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma generate && tsc -p tsconfig.build.json && node dist/scripts/seed.js",
+    "db:catalogue": "prisma generate && tsc -p tsconfig.build.json && node dist/scripts/catalogue.js",
     "pdf:spike": "prisma generate && tsc -p tsconfig.build.json && node dist/scripts/pdf-spike.js"
   },
   "dependencies": {

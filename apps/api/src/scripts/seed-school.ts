@@ -1,9 +1,14 @@
 import { TERM_NAMES, TERM_NUMBERS } from '@asafa/shared';
 import { type PrismaClient } from '../generated/prisma/client';
+import {
+  loadStarterCatalogue,
+  STARTER_DEPARTMENTS,
+  type StarterDepartment,
+} from './starter-catalogue';
 
 /**
  * BE-2.5 development data (docs/testing/testing-strategy.md): 2026/2027 with First Term
- * active, Nursery 1 to SS3, ~30 subjects, three departments, SS choose-one groups, 12 teachers
+ * active, Nursery 1 to SS3, the starter catalogue (starter-catalogue.ts), SS choose-one groups, 12 teachers
  * with assignments (including a Chemistry teacher across SS1 to SS3) and ~120 students with
  * enrollments and SS subject lists. Every person here is made up. Term dates are placeholders
  * (Q15). Scores for two classes arrive with BE-4.
@@ -28,43 +33,6 @@ const CLASSES: [string, Level][] = [
   ['SS1', 'SSS'],
   ['SS2', 'SSS'],
   ['SS3', 'SSS'],
-];
-
-const SUBJECTS: [string, string][] = [
-  ['English Language', 'ENG'],
-  ['Mathematics', 'MTH'],
-  ['Basic Science', 'BSC'],
-  ['Basic Technology', 'BTE'],
-  ['Social Studies', 'SOS'],
-  ['Civic Education', 'CIV'],
-  ['Verbal Reasoning', 'VRB'],
-  ['Quantitative Reasoning', 'QTR'],
-  ['Phonics', 'PHN'],
-  ['Handwriting', 'HWR'],
-  ['Creative Arts', 'CRA'],
-  ['Cultural and Creative Arts', 'CCA'],
-  ['Computer Studies', 'CMP'],
-  ['Physical and Health Education', 'PHE'],
-  ['Agricultural Science', 'AGR'],
-  ['Home Economics', 'HEC'],
-  ['Business Studies', 'BUS'],
-  ['Yoruba', 'YOR'],
-  ['French', 'FRE'],
-  ['History', 'HIS'],
-  ['Physics', 'PHY'],
-  ['Chemistry', 'CHM'],
-  ['Biology', 'BIO'],
-  ['Further Mathematics', 'FMT'],
-  ['Economics', 'ECO'],
-  ['Government', 'GOV'],
-  ['Literature in English', 'LIT'],
-  ['Geography', 'GEO'],
-  ['Commerce', 'COM'],
-  ['Financial Accounting', 'ACC'],
-  ['Fishery', 'FSH'],
-  ['Islamic Religious Studies', 'IRS'],
-  ['Data Processing', 'DPR'],
-  ['Technical Drawing', 'TDR'],
 ];
 
 /** Non-SS classes: every student offers all of these (ADR-0008). SSS: what is available. */
@@ -128,13 +96,11 @@ const CLASS_SUBJECTS: Record<Level, string[]> = {
 /** SS choose-one groups: a student takes at most one of each (Q3). */
 const SS_GROUPS: [string, string[]][] = [['Agric/Fishery', ['AGR', 'FSH']]];
 
-const DEPARTMENTS = ['Science', 'Arts', 'Commercial'] as const;
-
 /** SS subjects by department, on top of English, Mathematics and Civic Education. */
-const DEPARTMENT_SUBJECTS: Record<(typeof DEPARTMENTS)[number], string[]> = {
+const DEPARTMENT_SUBJECTS: Record<StarterDepartment, string[]> = {
   Science: ['PHY', 'CHM', 'BIO', 'FMT'],
-  Arts: ['LIT', 'GOV', 'GEO', 'ECO'],
-  Commercial: ['ECO', 'COM', 'ACC', 'GOV'],
+  Business: ['ECO', 'COM', 'ACC', 'GOV'],
+  Humanities: ['LIT', 'GOV', 'GEO', 'ECO'],
 };
 
 interface SeedTeacher {
@@ -398,20 +364,22 @@ export async function seedSchool(prisma: PrismaClient, passwordHash: string): Pr
         classes.set(name, { id: row.id, level });
       }
 
-      const subjects = new Map<string, string>();
-      for (const [name, code] of SUBJECTS) {
-        subjects.set(code, (await tx.subject.create({ data: { name, code } })).id);
-      }
+      await loadStarterCatalogue(tx);
+      const subjects = new Map(
+        (await tx.subject.findMany({ select: { id: true, code: true } })).map((row) => [
+          row.code ?? '',
+          row.id,
+        ]),
+      );
       const subjectId = (code: string) => {
         const id = subjects.get(code);
         if (!id) throw new Error(`Unknown subject code ${code}`);
         return id;
       };
 
-      const departments = new Map<string, string>();
-      for (const name of DEPARTMENTS) {
-        departments.set(name, (await tx.department.create({ data: { name } })).id);
-      }
+      const departments = new Map(
+        (await tx.department.findMany()).map((row) => [row.name, row.id]),
+      );
 
       for (const [, schoolClass] of classes) {
         await tx.classSubject.createMany({
@@ -514,7 +482,9 @@ export async function seedSchool(prisma: PrismaClient, passwordHash: string): Pr
           });
 
           const department =
-            schoolClass.level === 'SSS' ? DEPARTMENTS[i % DEPARTMENTS.length]! : null;
+            schoolClass.level === 'SSS'
+              ? STARTER_DEPARTMENTS[i % STARTER_DEPARTMENTS.length]!
+              : null;
           const enrollment = await tx.enrollment.create({
             data: {
               studentId: student.id,

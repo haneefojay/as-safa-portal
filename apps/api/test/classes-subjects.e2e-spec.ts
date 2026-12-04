@@ -1,6 +1,11 @@
 import { type NestExpressApplication } from '@nestjs/platform-express';
 import { type PrismaService } from '../src/infra/prisma/prisma.service';
 import { type RedisService } from '../src/infra/redis/redis.service';
+import {
+  loadStarterCatalogue,
+  STARTER_DEPARTMENTS,
+  STARTER_SUBJECTS,
+} from '../src/scripts/starter-catalogue';
 import { createTestApp } from './utils/create-test-app';
 import {
   createClass,
@@ -319,6 +324,29 @@ describe('classes, departments, subjects and groups (BE-2.2)', () => {
 
       await api(app, cookie).delete(`/subject-groups/${group.body.id}`).expect(204);
       await api(app, cookie).delete(`/subject-groups/${group.body.id}`).expect(404);
+    });
+  });
+
+  describe('starter catalogue (db:catalogue)', () => {
+    it('offers subjects and departments to pick from without attaching any to a class', async () => {
+      await createClass(prisma, { name: 'JSS1', level: 'JSS' });
+      await createSubject(prisma, 'Mathematics'); // already there: kept, not duplicated
+
+      const first = await loadStarterCatalogue(prisma);
+      expect(first).toEqual({
+        subjects: STARTER_SUBJECTS.length - 1,
+        departments: STARTER_DEPARTMENTS.length,
+      });
+      expect(await loadStarterCatalogue(prisma)).toEqual({ subjects: 0, departments: 0 });
+
+      expect(await prisma.subject.count()).toBe(STARTER_SUBJECTS.length);
+      expect(await prisma.classSubject.count()).toBe(0);
+      const departments = await api(app, cookie).get('/departments').expect(200);
+      expect(pluck(departments.body.items, 'name').sort()).toEqual([
+        'Business',
+        'Humanities',
+        'Science',
+      ]);
     });
   });
 });

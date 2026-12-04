@@ -27,7 +27,7 @@
 **Routes:** `/admin/academics/classes/[id]` with tabs: **Subjects**, **Students**, **Teachers**, (SS only) **Subject groups**, **Subject selection**.
 
 **Build**
-- Subjects tab: session picker (defaults to current); multi-select from the catalogue with order; "Copy from last session"; removing a subject with results shows the 409 message and a forced-confirm dialog.
+- Subjects tab: session picker (defaults to current); multi-select from the catalogue with order; an "Add a new subject" box for a subject not in the catalogue (creates it with `POST /subjects` and adds it to this class's list); "Copy from last session"; removing a subject with results shows the 409 message and a forced-confirm dialog.
 - Students tab: enrolled students (name, Admission Number, department for SS); add existing student; move student to another class (if allowed).
 - Teachers tab: class teacher picker; table of subject → assigned teacher with a picker per row (409 "already assigned to Mr Okafor; replace?" handled with a confirm).
 - Subject groups (SS): create group, pick member subjects from the class list.
