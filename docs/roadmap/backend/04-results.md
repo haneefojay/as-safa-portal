@@ -99,7 +99,7 @@ Built on 4 Dec 2026: the shape is `reportCardSchema` in `packages/shared/src/sch
 | GET | `/classes/:classId/terms/:termId/publication` | ADMIN, SUPER_ADMIN | Status, version, who/when, SMS summary (BE-6) |
 | POST | `/classes/:classId/terms/:termId/publish` | ADMIN, SUPER_ADMIN | `{ force?: boolean, forceReason?: string, notifyParents: boolean }` + `Idempotency-Key` |
 | POST | `/classes/:classId/terms/:termId/unpublish` | ADMIN, SUPER_ADMIN | `{ reason }` (required, ≥ 10 chars) |
-| POST | `/terms/:termId/publish-ready` | ADMIN, SUPER_ADMIN | Publishes every class with `readyToPublish` (loop of the per-class action; returns per-class results) |
+| POST | `/terms/:termId/publish-ready` | ADMIN, SUPER_ADMIN | `{ notifyParents }` + `Idempotency-Key` (added 4 Dec 2026: it will send SMS in BE-6, ADR-0004). Publishes every class with `readyToPublish` (loop of the per-class action, one transaction per class; returns per-class results, `PUBLISHED` or `FAILED` with the error) |
 | POST | `/classes/:classId/terms/:termId/edit-window` | ADMIN, SUPER_ADMIN | Past-term correction: `{ until }` (max 7 days), only when unpublished |
 
 **Rules**
@@ -107,6 +107,7 @@ Built on 4 Dec 2026: the shape is `reportCardSchema` in `packages/shared/src/sch
 - Already published → 409 `ALREADY_PUBLISHED`.
 - Unpublish: status UNPUBLISHED, audit `results.unpublished` with reason; snapshots kept; parent links stop working (generic page); students see "Results not available".
 - `notifyParents: false` is allowed (e.g. republishing after a typo fix).
+- Working defaults (4 Dec 2026): a class with no students cannot be published, even forced (409 `RESULTS_INCOMPLETE`); `RESULTS_INCOMPLETE` details list one item per student (`path: ["students", enrollmentId]`). Unpublishing results that are not published → 409 `NOT_PUBLISHED`. Edit window: `until` in the future and at most 7 days ahead (else 400); the active term → 409 `CONFLICT` (teachers can already edit); published → 409 `ALREADY_PUBLISHED`; it creates an UNPUBLISHED publication row with version 0 when none exists; publishing clears it. Principal comments lock while published. `GET /report-cards/...` serves the snapshot of the current version while published.
 
 **Tests:** complete class publishes and creates N snapshots; incomplete → 409 listing missing items; force works and is audited; teacher cannot publish (403); double publish → 409; idempotent replay returns the same body; after unpublish, teacher can edit and Admin can republish (version 2).
 

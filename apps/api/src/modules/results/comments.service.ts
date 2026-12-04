@@ -27,7 +27,9 @@ import {
   loadClassResults,
   loadClassRoster,
   lockClassTerm,
+  loadPublication,
   lockState,
+  resultsLocked,
   type TermScope,
 } from './results-scope';
 
@@ -60,11 +62,12 @@ export class CommentsService {
   async get(auth: AuthContext, scope: { classId: string; termId: string }): Promise<ClassComments> {
     const term = await this.policy.assertCanViewComments(auth, scope);
     const roster = await loadClassRoster(this.prisma, scope.classId, term.sessionId);
-    const [rows, showPrincipalComment] = await Promise.all([
+    const [rows, showPrincipalComment, publication] = await Promise.all([
       this.rows(this.prisma, roster, term),
       this.settings.get('reportCard.showPrincipalComment'),
+      loadPublication(this.prisma, scope),
     ]);
-    const lock = lockState(term);
+    const lock = lockState(term, publication);
     return {
       classId: roster.classId,
       className: roster.className,
@@ -77,7 +80,7 @@ export class CommentsService {
       locked: lock.locked,
       lockedReason: lock.reason,
       canEdit: auth.role === Role.TEACHER && !lock.locked,
-      canEditPrincipal: this.policy.isAdmin(auth),
+      canEditPrincipal: this.policy.isAdmin(auth) && publication?.status !== 'PUBLISHED',
       showPrincipalComment,
       completion: {
         comments: rows.filter((r) => r.classTeacherComment !== null).length,
@@ -111,7 +114,7 @@ export class CommentsService {
 
   /**
    * The principal's comments (Admins). Only shown on report cards when the setting is on (Q9);
-   * locked only by publishing (BE-4.5), not by the term closing.
+   * locked only by publishing, not by the term closing.
    */
   async savePrincipal(
     auth: AuthContext,
@@ -122,6 +125,9 @@ export class CommentsService {
       if (!this.policy.isAdmin(auth)) throw notFound();
       await lockClassTerm(tx, scope, 'shared');
       const term = await this.policy.assertCanViewComments(auth, scope, tx);
+      if ((await loadPublication(tx, scope))?.status === 'PUBLISHED') {
+        throw resultsLocked('PUBLISHED');
+      }
       const rows = body.rows.map((row) => ({
         enrollmentId: row.enrollmentId,
         text: clean(row.principalComment),

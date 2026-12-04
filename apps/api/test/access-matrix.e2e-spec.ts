@@ -464,6 +464,37 @@ const ROWS: Row[] = [
     expect: { admin: 'ok', superAdmin: 'ok', student: 404, otherStudent: 404, default: 403 },
   },
 
+  // BE-4.5 publishing. Admins only: teachers cannot publish (brief §4).
+  {
+    method: 'get',
+    path: (ids) => `/classes/${ids.ssClass}/terms/${ids.term}/publication`,
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'post',
+    path: (ids) => `/classes/${ids.ssClass}/terms/${ids.term}/publish`,
+    body: { notifyParents: false },
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'post',
+    path: (ids) => `/classes/${ids.ssClass}/terms/${ids.term}/unpublish`,
+    body: { reason: 'Matrix check, nothing to undo.' },
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'post',
+    path: (ids) => `/classes/${ids.ssClass}/terms/${ids.term}/edit-window`,
+    body: { until: '2026-01-01T00:00:00.000Z' },
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'post',
+    path: (ids) => `/terms/${ids.term}/publish-ready`,
+    body: { notifyParents: false },
+    expect: ADMINS_ONLY,
+  },
+
   { method: 'post', path: () => '/auth/logout', expect: LOGGED_IN },
 ];
 
@@ -599,6 +630,6 @@ describe('access matrix (BE-1 to BE-4)', () => {
 
   it('every BE-1 to BE-4 route is in the matrix', () => {
     // Keep in step with app.routes.spec.ts: a new route must be added above.
-    expect(ROWS).toHaveLength(31 + 39 + 10 + 5 + 2 + 4 + 3);
+    expect(ROWS).toHaveLength(31 + 39 + 10 + 5 + 2 + 4 + 3 + 5);
   });
 });

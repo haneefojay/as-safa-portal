@@ -4,7 +4,14 @@ import { type AuthContext } from '../../common/http/auth-context';
 import { type Prisma } from '../../generated/prisma/client';
 import { AppException } from '../../infra/http/app.exception';
 import { PrismaService, type Tx } from '../../infra/prisma/prisma.service';
-import { loadTerm, lockState, resultsLocked, type TermScope } from '../results/results-scope';
+import {
+  loadCurrentSnapshot,
+  loadPublication,
+  loadTerm,
+  lockState,
+  resultsLocked,
+  type TermScope,
+} from '../results/results-scope';
 
 type Db = PrismaService | Tx;
 
@@ -132,7 +139,7 @@ export class PolicyService {
     if (user.role !== Role.TEACHER) throw notFound();
     const term = await loadTerm(db, scope.termId);
     if (!(await this.hasActiveAssignment(user, scope, term, db))) throw notFound();
-    const lock = lockState(term);
+    const lock = lockState(term, await loadPublication(db, scope));
     if (lock.locked && lock.reason) throw resultsLocked(lock.reason);
     return term;
   }
@@ -186,7 +193,7 @@ export class PolicyService {
     const term = await loadTerm(db, scope.termId);
     const teacherId = await this.activeClassTeacher(user, scope.classId, term, db);
     if (!teacherId) throw notFound();
-    const lock = lockState(term);
+    const lock = lockState(term, await loadPublication(db, scope));
     if (lock.locked && lock.reason) throw resultsLocked(lock.reason);
     return { term, teacherId };
   }
@@ -211,7 +218,7 @@ export class PolicyService {
 
   /**
    * Report card read (ADR-0007): Admins any enrollment, any status. A student only their own
-   * enrollment once the class and term are published (BE-4.5); everything else → 404.
+   * enrollment, and only while the class and term are published; everything else → 404.
    */
   async assertCanViewStudentResults(
     user: PolicyUser,
@@ -222,14 +229,8 @@ export class PolicyService {
       const own = await this.prisma.enrollment.count({
         where: { id: scope.enrollmentId, student: { userId: user.userId } },
       });
-      // Published check arrives with publishing (BE-4.5): until then nothing is visible.
-      if (own > 0 && (await this.isPublishedFor(scope))) return;
+      if (own > 0 && (await loadCurrentSnapshot(this.prisma, scope))) return;
     }
     throw notFound();
-  }
-
-  // eslint-disable-next-line @typescript-eslint/require-await -- publications arrive in BE-4.5
-  private async isPublishedFor(_scope: { enrollmentId: string; termId: string }): Promise<boolean> {
-    return false;
   }
 }

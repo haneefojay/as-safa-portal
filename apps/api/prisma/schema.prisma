@@ -40,14 +40,16 @@ model User {
   student      Student?
   teacher      Teacher?
 
-  importsCreated              ImportBatch[]    @relation("ImportCreatedBy")
-  importsCommitted            ImportBatch[]    @relation("ImportCommittedBy")
-  importCredentialsDownloaded ImportBatch[]    @relation("ImportCredentialsDownloadedBy")
+  importsCreated              ImportBatch[]       @relation("ImportCreatedBy")
+  importsCommitted            ImportBatch[]       @relation("ImportCommittedBy")
+  importCredentialsDownloaded ImportBatch[]       @relation("ImportCredentialsDownloadedBy")
   idempotencyKeys             IdempotencyKey[]
-  settingsUpdated             SchoolSetting[]  @relation("SchoolSettingUpdatedBy")
-  resultsEntered              Result[]         @relation("ResultEnteredBy")
-  resultsUpdated              Result[]         @relation("ResultUpdatedBy")
-  principalComments           TermComment[]    @relation("PrincipalCommentBy")
+  settingsUpdated             SchoolSetting[]     @relation("SchoolSettingUpdatedBy")
+  resultsEntered              Result[]            @relation("ResultEnteredBy")
+  resultsUpdated              Result[]            @relation("ResultUpdatedBy")
+  principalComments           TermComment[]       @relation("PrincipalCommentBy")
+  publicationsPublished       ResultPublication[] @relation("PublicationPublishedBy")
+  publicationsUnpublished     ResultPublication[] @relation("PublicationUnpublishedBy")
 
   @@index([role, status])
 }
@@ -186,9 +188,11 @@ model Term {
   createdAt      DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt      DateTime  @updatedAt @db.Timestamptz(3)
 
-  session  AcademicSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
-  results  Result[]
-  comments TermComment[]
+  session      AcademicSession      @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  results      Result[]
+  comments     TermComment[]
+  publications ResultPublication[]
+  snapshots    ReportCardSnapshot[]
 
   @@unique([sessionId, number])
 }
@@ -215,6 +219,7 @@ model SchoolClass {
   enrollments             Enrollment[]
   teachingAssignments     TeachingAssignment[]
   classTeacherAssignments ClassTeacherAssignment[]
+  publications            ResultPublication[]
 
   @@index([sortOrder])
 }
@@ -308,13 +313,14 @@ model Enrollment {
   createdAt    DateTime         @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime         @updatedAt @db.Timestamptz(3)
 
-  student     Student          @relation(fields: [studentId], references: [id], onDelete: Restrict)
-  session     AcademicSession  @relation(fields: [sessionId], references: [id], onDelete: Restrict)
-  schoolClass SchoolClass      @relation(fields: [classId], references: [id], onDelete: Restrict)
-  department  Department?      @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  student     Student              @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  session     AcademicSession      @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  schoolClass SchoolClass          @relation(fields: [classId], references: [id], onDelete: Restrict)
+  department  Department?          @relation(fields: [departmentId], references: [id], onDelete: Restrict)
   subjects    StudentSubject[]
   results     Result[]
   comments    TermComment[]
+  snapshots   ReportCardSnapshot[]
 
   @@unique([studentId, sessionId])
   @@index([sessionId, classId])
@@ -524,4 +530,58 @@ model TermComment {
 
   @@unique([enrollmentId, termId])
   @@index([termId])
+}
+
+enum PublicationStatus {
+  UNPUBLISHED
+  PUBLISHED
+}
+
+/// Publish state of one class for one term (ADR-0010). No row = never published.
+model ResultPublication {
+  id              String            @id @default(uuid()) @db.Uuid
+  classId         String            @db.Uuid
+  termId          String            @db.Uuid
+  status          PublicationStatus @default(UNPUBLISHED)
+  /// Incremented on each publish; snapshots of the current version are served.
+  version         Int               @default(0)
+  publishedById   String?           @db.Uuid
+  publishedAt     DateTime?         @db.Timestamptz(3)
+  unpublishedById String?           @db.Uuid
+  unpublishedAt   DateTime?         @db.Timestamptz(3)
+  unpublishReason String?
+  /// The last publish went ahead with missing items (Admin's reason recorded).
+  forced          Boolean           @default(false)
+  forceReason     String?
+  /// Past-term correction window granted by an Admin (ADR-0010), at most 7 days.
+  editableUntil   DateTime?         @db.Timestamptz(3)
+  createdAt       DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime          @updatedAt @db.Timestamptz(3)
+
+  schoolClass   SchoolClass          @relation(fields: [classId], references: [id], onDelete: Restrict)
+  term          Term                 @relation(fields: [termId], references: [id], onDelete: Restrict)
+  publishedBy   User?                @relation("PublicationPublishedBy", fields: [publishedById], references: [id], onDelete: Restrict)
+  unpublishedBy User?                @relation("PublicationUnpublishedBy", fields: [unpublishedById], references: [id], onDelete: Restrict)
+  snapshots     ReportCardSnapshot[]
+
+  @@unique([classId, termId])
+  @@index([termId])
+}
+
+/// The report card view model as published (reportCardSchema). Kept after unpublish for history.
+model ReportCardSnapshot {
+  id            String   @id @default(uuid()) @db.Uuid
+  publicationId String   @db.Uuid
+  version       Int
+  enrollmentId  String   @db.Uuid
+  termId        String   @db.Uuid
+  payload       Json
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+
+  publication ResultPublication @relation(fields: [publicationId], references: [id], onDelete: Restrict)
+  enrollment  Enrollment        @relation(fields: [enrollmentId], references: [id], onDelete: Restrict)
+  term        Term              @relation(fields: [termId], references: [id], onDelete: Restrict)
+
+  @@unique([publicationId, version, enrollmentId])
+  @@index([enrollmentId, termId])
 }

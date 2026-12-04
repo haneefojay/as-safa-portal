@@ -121,12 +121,35 @@ export interface LockState {
   reason: ResultsLockReason | null;
 }
 
+/** The parts of `ResultPublication` that decide locking. No row = never published. */
+export interface PublicationLock {
+  status: 'PUBLISHED' | 'UNPUBLISHED';
+  editableUntil: Date | null;
+}
+
+export async function loadPublication(
+  db: Db,
+  scope: { classId: string; termId: string },
+): Promise<PublicationLock | null> {
+  return db.resultPublication.findUnique({
+    // Pick the two keys: callers pass wider scopes (e.g. with subjectId).
+    where: { classId_termId: { classId: scope.classId, termId: scope.termId } },
+    select: { status: true, editableUntil: true },
+  });
+}
+
 /**
- * Whether results of a class for a term can be edited (ADR-0010): only in the active term,
- * and never while published. Publication arrives in BE-4.5.
+ * Whether results of a class for a term can be edited (ADR-0010): never while published;
+ * otherwise in the active term, or in a past term during an Admin's edit window.
  */
-export function lockState(term: Pick<TermScope, 'isActive'>): LockState {
-  if (!term.isActive) return { locked: true, reason: 'TERM_NOT_ACTIVE' };
+export function lockState(
+  term: Pick<TermScope, 'isActive'>,
+  publication: PublicationLock | null,
+  now: Date = new Date(),
+): LockState {
+  if (publication?.status === 'PUBLISHED') return { locked: true, reason: 'PUBLISHED' };
+  const windowOpen = publication?.editableUntil != null && publication.editableUntil > now;
+  if (!term.isActive && !windowOpen) return { locked: true, reason: 'TERM_NOT_ACTIVE' };
   return { locked: false, reason: null };
 }
 
@@ -202,4 +225,34 @@ export async function loadClassResults(
       examAbsent: true,
     },
   });
+}
+
+/**
+ * The report card a student may see for a term (ADR-0010): their snapshot of the current
+ * version of a PUBLISHED publication. Null when unpublished, never published, or when the
+ * student was not in the latest publish (e.g. withdrawn before a republish).
+ */
+export async function loadCurrentSnapshot(
+  db: Db,
+  scope: { enrollmentId: string; termId: string },
+): Promise<{ payload: unknown; version: number; publishedAt: Date } | null> {
+  const row = await db.reportCardSnapshot.findFirst({
+    where: { enrollmentId: scope.enrollmentId, termId: scope.termId },
+    orderBy: { version: 'desc' },
+    select: {
+      payload: true,
+      version: true,
+      publication: { select: { status: true, version: true, publishedAt: true } },
+    },
+  });
+  const publication = row?.publication;
+  if (!row || publication?.status !== 'PUBLISHED' || publication.version !== row.version) {
+    return null;
+  }
+  return {
+    payload: row.payload,
+    version: row.version,
+    // Set on every PUBLISHED row (ResultPublication_published_check).
+    publishedAt: publication.publishedAt ?? new Date(0),
+  };
 }

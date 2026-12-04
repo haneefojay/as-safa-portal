@@ -28,6 +28,7 @@ import {
   type ClassRoster,
   loadClassRoster,
   lockClassTerm,
+  loadPublication,
   lockState,
   type RosterStudent,
 } from './results-scope';
@@ -114,12 +115,13 @@ export class ScoreSheetsService {
     const subject = roster.subjects.find((s) => s.subjectId === query.subjectId);
     if (!subject) throw notFound();
     const students = offering(roster, query.subjectId);
-    const [results, bands] = await Promise.all([
+    const [results, bands, publication] = await Promise.all([
       this.loadResults(this.prisma, query, students),
       this.bands.forLevel(roster.level),
+      loadPublication(this.prisma, query),
     ]);
     const rows = students.map((s) => toSheetRow(s, results.get(s.enrollmentId) ?? null, bands));
-    const lock = lockState(term);
+    const lock = lockState(term, publication);
     return {
       classId: roster.classId,
       className: roster.className,

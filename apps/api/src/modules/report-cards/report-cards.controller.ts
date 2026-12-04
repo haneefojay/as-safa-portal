@@ -27,6 +27,6 @@ export class ReportCardsController {
     @Param('termId', new ParseUUIDPipe({ version: '4' })) termId: string,
   ): Promise<ReportCardDto> {
     await this.policy.assertCanViewStudentResults(user, { enrollmentId, termId });
-    return this.reportCards.buildViewModel(enrollmentId, termId);
+    return this.reportCards.viewModel(enrollmentId, termId);
   }
 }

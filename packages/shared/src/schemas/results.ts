@@ -293,3 +293,75 @@ export type ClassReview = z.infer<typeof classReviewSchema>;
 
 export const reportCardParamsSchema = z.object({ enrollmentId: z.uuid(), termId: z.uuid() });
 export const termParamsSchema = z.object({ termId: z.uuid() });
+
+// ------------------------------------------------------------ BE-4.5 publish and unpublish
+
+export const MAX_EDIT_WINDOW_DAYS = 7;
+
+const reasonSchema = (min: number) =>
+  z.string().trim().min(min, `At least ${min} characters.`).max(500, 'At most 500 characters.');
+
+const actorSchema = z.object({ name: z.string() }).nullable();
+
+export const publicationSchema = z.object({
+  classId: z.uuid(),
+  className: z.string(),
+  term: resultsTermSchema,
+  /** No publication yet reads as UNPUBLISHED with version 0. */
+  status: z.enum(['PUBLISHED', 'UNPUBLISHED']),
+  version: z.number().int(),
+  publishedAt: z.iso.datetime().nullable(),
+  publishedBy: actorSchema,
+  unpublishedAt: z.iso.datetime().nullable(),
+  unpublishedBy: actorSchema,
+  unpublishReason: z.string().nullable(),
+  forced: z.boolean(),
+  forceReason: z.string().nullable(),
+  /** Report cards stored for the current version. */
+  snapshots: z.number().int(),
+  editableUntil: z.iso.datetime().nullable(),
+  /** Parent SMS summary: arrives with BE-6. */
+  sms: z.null(),
+});
+export type Publication = z.infer<typeof publicationSchema>;
+
+export const publishRequestSchema = z
+  .object({
+    /** Publish even with missing scores or comments (needs a reason). */
+    force: z.boolean().default(false),
+    forceReason: reasonSchema(10).optional(),
+    /** Text parents (BE-6). False is allowed, e.g. republishing after a typo fix. */
+    notifyParents: z.boolean(),
+  })
+  .refine((body) => !body.force || body.forceReason !== undefined, {
+    path: ['forceReason'],
+    message: 'Say why you are publishing with missing items.',
+  });
+export type PublishRequest = z.infer<typeof publishRequestSchema>;
+
+export const unpublishRequestSchema = z.object({ reason: reasonSchema(10) });
+export type UnpublishRequest = z.infer<typeof unpublishRequestSchema>;
+
+export const editWindowRequestSchema = z.object({
+  /** When the window closes: in the future, at most 7 days ahead. */
+  until: z.iso.datetime({ offset: true }),
+});
+export type EditWindowRequest = z.infer<typeof editWindowRequestSchema>;
+
+export const publishReadyRequestSchema = z.object({ notifyParents: z.boolean() });
+export type PublishReadyRequest = z.infer<typeof publishReadyRequestSchema>;
+
+export const publishReadyResponseSchema = z.object({
+  /** One item per class that was ready when the request started. */
+  items: z.array(
+    z.object({
+      classId: z.uuid(),
+      className: z.string(),
+      outcome: z.enum(['PUBLISHED', 'FAILED']),
+      version: z.number().int().nullable(),
+      /** Error code and message when FAILED (e.g. a save made the class incomplete). */
+      error: z.object({ code: z.string(), message: z.string() }).nullable(),
+    }),
+  ),
+});
+export type PublishReadyResponse = z.infer<typeof publishReadyResponseSchema>;

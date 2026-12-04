@@ -13,6 +13,7 @@ import { computeClassResults, type ClassResults } from '../results/class-results
 import {
   type ClassRoster,
   loadClassResults,
+  loadCurrentSnapshot,
   loadClassRoster,
   loadTerm,
   type RosterStudent,
@@ -165,6 +166,16 @@ export class ReportCardService {
       ),
       cards: new Map(roster.students.map((s) => [s.enrollmentId, toReportCard(ctx, s)])),
     };
+  }
+
+  /**
+   * The card to show: the published snapshot while the class is published (it never changes
+   * until unpublished), otherwise computed live. Callers check access first.
+   */
+  async viewModel(enrollmentId: string, termId: string): Promise<ReportCard> {
+    const snapshot = await loadCurrentSnapshot(this.prisma, { enrollmentId, termId });
+    if (snapshot) return snapshot.payload as ReportCard; // Written from reportCardSchema at publish.
+    return this.buildViewModel(enrollmentId, termId);
   }
 
   /** One student's card for a term, computed live. Unknown or not in that session → 404. */

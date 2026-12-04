@@ -13,8 +13,9 @@ const termOf = (term: TermScope) => ({
   isActive: term.isActive,
 });
 
-/** Overview status from completeness (BE-4.5 adds PUBLISHED). */
-export function statusOf(completeness: ClassCompleteness): ClassResultsStatus {
+/** Overview status: PUBLISHED wins; otherwise from completeness. */
+export function statusOf(completeness: ClassCompleteness, published: boolean): ClassResultsStatus {
+  if (published) return 'PUBLISHED';
   if (completeness.ready) return 'READY';
   return completeness.started ? 'IN_PROGRESS' : 'NOT_STARTED';
 }
@@ -35,12 +36,13 @@ export class ReviewService {
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
       select: { id: true },
     });
+    const published = await this.publishedClasses(termId);
     const items = [];
     // One class at a time: a few small queries each, gentle on the small VPS.
     for (const { id } of classes) {
       const data = await this.reportCards.buildClassViewModels(id, termId);
       const completeness = classCompleteness(data.computed, data.commented, data.anyResultEntered);
-      const status = statusOf(completeness);
+      const status = statusOf(completeness, published.has(id));
       items.push({
         classId: id,
         className: data.roster.className,
@@ -50,7 +52,7 @@ export class ReviewService {
         scores: completeness.scores,
         comments: completeness.comments,
         status,
-        readyToPublish: completeness.ready,
+        readyToPublish: status === 'READY',
       });
     }
     return { term: termOf(term), items };
@@ -59,13 +61,14 @@ export class ReviewService {
   async classReview(classId: string, termId: string): Promise<ClassReview> {
     const data = await this.reportCards.buildClassViewModels(classId, termId);
     const completeness = classCompleteness(data.computed, data.commented, data.anyResultEntered);
+    const status = statusOf(completeness, (await this.publishedClasses(termId)).has(classId));
     return {
       classId,
       className: data.roster.className,
       classLevel: data.roster.level,
       term: termOf(data.term),
-      status: statusOf(completeness),
-      readyToPublish: completeness.ready,
+      status,
+      readyToPublish: status === 'READY',
       scores: completeness.scores,
       comments: completeness.comments,
       subjects: await this.subjects(data),
@@ -82,6 +85,14 @@ export class ReviewService {
         };
       }),
     };
+  }
+
+  private async publishedClasses(termId: string): Promise<Set<string>> {
+    const rows = await this.prisma.resultPublication.findMany({
+      where: { termId, status: 'PUBLISHED' },
+      select: { classId: true },
+    });
+    return new Set(rows.map((r) => r.classId));
   }
 
   private async subjects(data: ClassReportCards): Promise<ClassReview['subjects']> {

@@ -23,10 +23,14 @@ describe('PolicyService', () => {
   const termFindUnique = jest.fn();
   const classTeacherFindFirst = jest.fn();
   const enrollmentCount = jest.fn();
+  const publicationFindUnique = jest.fn();
+  const snapshotFindFirst = jest.fn();
   const policy = new PolicyService({
     student: { findFirst },
     term: { findUnique: termFindUnique },
     enrollment: { count: enrollmentCount },
+    resultPublication: { findUnique: publicationFindUnique },
+    reportCardSnapshot: { findFirst: snapshotFindFirst },
     teachingAssignment: { count: teachingCount },
     classTeacherAssignment: { count: classTeacherCount, findFirst: classTeacherFindFirst },
   } as unknown as PrismaService);
@@ -38,6 +42,8 @@ describe('PolicyService', () => {
     termFindUnique.mockReset().mockResolvedValue(activeTerm);
     classTeacherFindFirst.mockReset().mockResolvedValue(null);
     enrollmentCount.mockReset().mockResolvedValue(0);
+    publicationFindUnique.mockReset().mockResolvedValue(null);
+    snapshotFindFirst.mockReset().mockResolvedValue(null);
   });
 
   describe('assertCanViewClassList', () => {
@@ -172,6 +178,39 @@ describe('PolicyService', () => {
       });
     });
 
+    it('is 423 PUBLISHED while published, even in the active term', async () => {
+      teachingCount.mockResolvedValue(1);
+      publicationFindUnique.mockResolvedValue({ status: 'PUBLISHED', editableUntil: null });
+      await expect(
+        policy.assertCanEditScores(user(Role.TEACHER), scoreScope),
+      ).rejects.toMatchObject({
+        status: 423,
+        details: [{ message: 'PUBLISHED' }],
+      });
+      expect(publicationFindUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { classId_termId: { classId: 'c', termId: 't' } } }),
+      );
+    });
+
+    it("opens a closed term during an Admin's edit window, and locks it again after", async () => {
+      teachingCount.mockResolvedValue(1);
+      termFindUnique.mockResolvedValue({ ...activeTerm, isActive: false });
+      publicationFindUnique.mockResolvedValue({
+        status: 'UNPUBLISHED',
+        editableUntil: new Date(Date.now() + 60_000),
+      });
+      await expect(
+        policy.assertCanEditScores(user(Role.TEACHER), scoreScope),
+      ).resolves.toBeDefined();
+      publicationFindUnique.mockResolvedValue({
+        status: 'UNPUBLISHED',
+        editableUntil: new Date(Date.now() - 60_000),
+      });
+      await expect(
+        policy.assertCanEditScores(user(Role.TEACHER), scoreScope),
+      ).rejects.toMatchObject({ status: 423 });
+    });
+
     it('never lets Admins, the Super Admin or students enter scores (404)', async () => {
       teachingCount.mockResolvedValue(1);
       for (const role of [Role.ADMIN, Role.SUPER_ADMIN, Role.STUDENT]) {
@@ -239,9 +278,14 @@ describe('PolicyService', () => {
       }
     });
 
-    it('is 423 when the term is not active', async () => {
+    it('is 423 when the term is not active, or when published', async () => {
       classTeacherFindFirst.mockResolvedValue({ teacherId: 'teacher-9' });
       termFindUnique.mockResolvedValue({ ...activeTerm, isActive: false });
+      await expect(policy.assertCanEditComments(user(Role.TEACHER), scope)).rejects.toMatchObject({
+        status: 423,
+      });
+      termFindUnique.mockResolvedValue(activeTerm);
+      publicationFindUnique.mockResolvedValue({ status: 'PUBLISHED', editableUntil: null });
       await expect(policy.assertCanEditComments(user(Role.TEACHER), scope)).rejects.toMatchObject({
         status: 423,
       });
@@ -296,6 +340,39 @@ describe('PolicyService', () => {
       ).rejects.toMatchObject({
         status: 404,
       });
+      // Unpublished after publishing: the old snapshot is not served.
+      snapshotFindFirst.mockResolvedValue({
+        payload: {},
+        version: 1,
+        publication: { status: 'UNPUBLISHED', version: 1, publishedAt: new Date() },
+      });
+      await expect(
+        policy.assertCanViewStudentResults(user(Role.STUDENT, 'me'), scope),
+      ).rejects.toMatchObject({ status: 404 });
+      // Republished without this student (e.g. withdrawn): their v1 snapshot is stale.
+      snapshotFindFirst.mockResolvedValue({
+        payload: {},
+        version: 1,
+        publication: { status: 'PUBLISHED', version: 2, publishedAt: new Date() },
+      });
+      await expect(
+        policy.assertCanViewStudentResults(user(Role.STUDENT, 'me'), scope),
+      ).rejects.toMatchObject({ status: 404 });
+    });
+
+    it('lets a student see their own card while it is published at the current version', async () => {
+      enrollmentCount.mockResolvedValue(1);
+      snapshotFindFirst.mockResolvedValue({
+        payload: {},
+        version: 2,
+        publication: { status: 'PUBLISHED', version: 2, publishedAt: new Date() },
+      });
+      await expect(
+        policy.assertCanViewStudentResults(user(Role.STUDENT, 'me'), scope),
+      ).resolves.toBeUndefined();
+      expect(snapshotFindFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { enrollmentId: 'e1', termId: 't' } }),
+      );
     });
   });
 });
