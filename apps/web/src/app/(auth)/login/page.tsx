@@ -7,7 +7,7 @@ import { LoginForm } from './login-form';
 
 export const metadata: Metadata = { title: 'Log in' };
 
-// TODO(BE-4.1): school name and crest from `GET /public/school` once it exists (FE-4.5).
+// TODO(FE-4.5): school name and crest from `GET /public/school` (served since BE-4.1).
 export default async function LoginPage({
   searchParams,
 }: {

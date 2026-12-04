@@ -73,15 +73,21 @@ export function AuditLog() {
           return (
             <span className="grid">
               <span>{auditActionLabel(row.original.action)}</span>
-              {own ? null : target.href ? (
-                <Link
-                  href={target.href}
-                  className="justify-self-start text-small font-normal text-brand-600 underline-offset-2 hover:underline"
-                >
-                  {target.label} profile
-                </Link>
-              ) : (
-                <span className="text-small font-normal text-ink-600">{target.label}</span>
+              {own ? null : (
+                <span className="text-small font-normal break-words text-ink-600">
+                  {target.label}
+                  {row.original.entityLabel ? ': ' : null}
+                  {row.original.entityLabel && target.href ? (
+                    <Link
+                      href={target.href}
+                      className="text-brand-600 underline-offset-2 hover:underline"
+                    >
+                      {row.original.entityLabel}
+                    </Link>
+                  ) : (
+                    row.original.entityLabel
+                  )}
+                </span>
               )}
             </span>
           );

@@ -33,6 +33,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   [A.COMMENT_CHANGED]: 'Comment changed',
   [A.RESULTS_PUBLISHED]: 'Results published',
   [A.RESULTS_UNPUBLISHED]: 'Results unpublished',
+  [A.RESULTS_EDIT_WINDOW_GRANTED]: 'Past-term corrections allowed',
   [A.PROMOTION_RECORDED]: 'Promotion recorded',
   [A.ANNOUNCEMENT_SENT]: 'Announcement sent',
   [A.IMPORT_COMMITTED]: 'Import completed',
@@ -142,11 +143,16 @@ const ENTITY_LABELS: Record<string, string> = {
   [E.CLASS_TEACHER_ASSIGNMENT]: 'Class teacher',
   [E.ENROLLMENT]: 'Class enrolment',
   [E.IMPORT_BATCH]: 'Import',
+  [E.SCHOOL_SETTING]: 'School setting',
+  [E.GRADE_BAND]: 'Grade bands',
+  [E.RESULT]: 'Score',
+  [E.TERM_COMMENT]: 'Report comment',
+  [E.RESULT_PUBLICATION]: 'Class results',
 };
 
 /**
- * What an entry was about, with a link where the record has a page. The API gives only the type
- * and id; names would need a lookup per row, so the link is the way to see who it was.
+ * What kind of record an entry was about, with a link where the record has a page. The API sends
+ * the record's name separately (`entityLabel`).
  */
 export function auditTarget(entry: { entityType: string; entityId: string | null }): {
   label: string;
