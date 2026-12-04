@@ -62,7 +62,6 @@ const SUBJECTS: [string, string][] = [
   ['Commerce', 'COM'],
   ['Financial Accounting', 'ACC'],
   ['Fishery', 'FSH'],
-  ['Christian Religious Studies', 'CRS'],
   ['Islamic Religious Studies', 'IRS'],
   ['Data Processing', 'DPR'],
   ['Technical Drawing', 'TDR'],
@@ -70,8 +69,22 @@ const SUBJECTS: [string, string][] = [
 
 /** Non-SS classes: every student offers all of these (ADR-0008). SSS: what is available. */
 const CLASS_SUBJECTS: Record<Level, string[]> = {
-  EARLY_YEARS: ['ENG', 'MTH', 'PHN', 'HWR', 'CRA', 'BSC'],
-  PRIMARY: ['ENG', 'MTH', 'BSC', 'SOS', 'CIV', 'VRB', 'QTR', 'CMP', 'PHE', 'AGR', 'YOR', 'CRA'],
+  EARLY_YEARS: ['ENG', 'MTH', 'PHN', 'HWR', 'CRA', 'BSC', 'IRS'],
+  PRIMARY: [
+    'ENG',
+    'MTH',
+    'BSC',
+    'SOS',
+    'CIV',
+    'VRB',
+    'QTR',
+    'CMP',
+    'PHE',
+    'AGR',
+    'YOR',
+    'CRA',
+    'IRS',
+  ],
   JSS: [
     'ENG',
     'MTH',
@@ -88,6 +101,7 @@ const CLASS_SUBJECTS: Record<Level, string[]> = {
     'YOR',
     'FRE',
     'HIS',
+    'IRS',
   ],
   SSS: [
     'ENG',
@@ -105,7 +119,6 @@ const CLASS_SUBJECTS: Record<Level, string[]> = {
     'GEO',
     'COM',
     'ACC',
-    'CRS',
     'IRS',
     'DPR',
     'TDR',
@@ -113,10 +126,7 @@ const CLASS_SUBJECTS: Record<Level, string[]> = {
 };
 
 /** SS choose-one groups: a student takes at most one of each (Q3). */
-const SS_GROUPS: [string, string[]][] = [
-  ['Agric/Fishery', ['AGR', 'FSH']],
-  ['Religious Studies', ['CRS', 'IRS']],
-];
+const SS_GROUPS: [string, string[]][] = [['Agric/Fishery', ['AGR', 'FSH']]];
 
 const DEPARTMENTS = ['Science', 'Arts', 'Commercial'] as const;
 
@@ -213,8 +223,7 @@ const TEACHERS: SeedTeacher[] = [
       ['SOS', JSS],
       ['CIV', [...SS, ...JSS]],
       ['HIS', JSS],
-      ['CRS', SS],
-      ['IRS', SS],
+      ['IRS', [...SS, ...JSS]],
     ],
   },
   {
@@ -515,16 +524,11 @@ export async function seedSchool(prisma: PrismaClient, passwordHash: string): Pr
             },
           });
           if (department) {
-            // Core + department subjects + one from each group. The last student in each SS
-            // class has no religious subject, so the "none chosen" warning has an example.
-            const codes = [
-              'ENG',
-              'MTH',
-              'CIV',
-              ...DEPARTMENT_SUBJECTS[department],
-              i % 2 === 0 ? 'AGR' : 'FSH',
-            ];
-            if (i < STUDENTS_PER_CLASS.SSS - 1) codes.push(i % 3 === 0 ? 'IRS' : 'CRS');
+            // Core (IRS: Islamic school, everyone takes it) + department subjects + Agric or
+            // Fishery. The last student in each SS class has neither, so the "none chosen"
+            // warning has an example.
+            const codes = ['ENG', 'MTH', 'CIV', 'IRS', ...DEPARTMENT_SUBJECTS[department]];
+            if (i < STUDENTS_PER_CLASS.SSS - 1) codes.push(i % 2 === 0 ? 'AGR' : 'FSH');
             await tx.studentSubject.createMany({
               data: [...new Set(codes)].map((code) => ({
                 enrollmentId: enrollment.id,
