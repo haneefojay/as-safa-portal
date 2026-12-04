@@ -207,7 +207,7 @@ model SchoolClass {
   @@index([sortOrder])
 }
 
-/// Science, Arts, Commercial. Stored on the enrollment; does not drive subjects.
+/// Science, Business, Humanities (starter catalogue). Stored on the enrollment; does not drive subjects.
 model Department {
   id        String   @id @default(uuid()) @db.Uuid
   name      String   @unique
