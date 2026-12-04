@@ -19,6 +19,7 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma generate && tsc -p tsconfig.build.json && node dist/scripts/seed.js",
     "db:catalogue": "prisma generate && tsc -p tsconfig.build.json && node dist/scripts/catalogue.js",
+    "fixtures:imports": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON test/fixtures/imports/build-fixtures.ts",
     "pdf:spike": "prisma generate && tsc -p tsconfig.build.json && node dist/scripts/pdf-spike.js"
   },
   "dependencies": {
@@ -33,6 +34,8 @@
     "argon2": "0.45.2",
     "bullmq": "6.7.12",
     "cookie-parser": "1.4.7",
+    "exceljs": "4.4.0",
+    "fflate": "0.8.3",
     "helmet": "8.3.0",
     "ioredis": "5.11.1",
     "nestjs-pino": "5.3.2",

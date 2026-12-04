@@ -35,6 +35,16 @@ const MESSAGES: Record<ErrorCode | ClientErrorCode, string> = {
   SUBJECTS_DERIVED_FOR_CLASS: 'Subjects for this class come from its subject list.',
   ASSIGNMENT_CONFLICT: 'Another teacher already teaches this subject in this class.',
   ENROLLMENT_HAS_RESULTS: 'This student already has results in this class.',
+  IMPORT_EXPIRED: 'This import has expired. Upload the file again.',
+  IMPORT_ALREADY_COMMITTED: 'This import has already been saved. Refresh to see the result.',
+  IMPORT_NOTHING_TO_COMMIT: 'There are no valid rows to import. Fix the errors and upload again.',
+  IMPORT_IN_PROGRESS: 'This import is being saved right now. Wait a moment, then refresh.',
+  CREDENTIALS_ALREADY_DOWNLOADED:
+    'The login details were already downloaded and can be downloaded only once. Reset a password from the person’s page.',
+  CREDENTIALS_EXPIRED:
+    'The login details are no longer available. Reset passwords from each person’s page.',
+  IDEMPOTENCY_KEY_REQUIRED: 'Something went wrong on our side. Refresh the page and try again.',
+  IDEMPOTENCY_KEY_REUSED: 'This page is out of date. Refresh it and try again.',
   NETWORK_ERROR: 'Could not reach the server. Check your internet connection and try again.',
   UNEXPECTED_RESPONSE: 'Something went wrong on our side. Try again in a moment.',
 };
@@ -56,6 +66,8 @@ const PREFER_API_MESSAGE = new Set<string>([
   'ASSIGNMENT_CONFLICT',
   'ENROLLMENT_HAS_RESULTS',
   'SUBJECT_HAS_RESULTS',
+  'IMPORT_NOTHING_TO_COMMIT',
+  'CREDENTIALS_ALREADY_DOWNLOADED',
 ]);
 
 const FALLBACK = MESSAGES.INTERNAL_ERROR;
