@@ -91,3 +91,17 @@ export const reportCardSchema = z.object({
   publication: z.object({ version: z.number().int(), publishedAt: z.string() }).nullable(),
 });
 export type ReportCard = z.infer<typeof reportCardSchema>;
+
+/** `GET /me/results` (BE-4.6): terms with published results, newest first. */
+export const myResultsSchema = z.object({
+  items: z.array(
+    z.object({
+      termId: z.uuid(),
+      termName: z.string(),
+      sessionName: z.string(),
+      className: z.string(),
+      publishedAt: z.iso.datetime(),
+    }),
+  ),
+});
+export type MyResults = z.infer<typeof myResultsSchema>;

@@ -118,7 +118,7 @@ Built on 4 Dec 2026: the shape is `reportCardSchema` in `packages/shared/src/sch
 | GET | `/me/results` | STUDENT | List of terms with published results (session, term, class) |
 | GET | `/me/results/:termId` | STUDENT | Published report card view model for that term |
 
-**Rules:** only PUBLISHED; unpublished or never published → 404. Graduated students keep access (Q17).
+**Rules:** only PUBLISHED; unpublished or never published → 404. Graduated students keep access (Q17). Built on 4 Dec 2026: the list gives `termId`, `termName`, `sessionName`, `className`, `publishedAt`, newest session and term first; both routes serve the snapshot of the current published version only (a student left out of a republish, e.g. withdrawn, no longer sees the older version). The enrollment always comes from the session, never from the client.
 
 **Tests:** student cannot fetch another student's report card by any route (try `/report-cards/:otherEnrollment/:term` → 404); unpublished → 404.
 

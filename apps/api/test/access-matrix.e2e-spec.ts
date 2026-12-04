@@ -495,6 +495,18 @@ const ROWS: Row[] = [
     expect: ADMINS_ONLY,
   },
 
+  // BE-4.6 student results. Nothing is published in the matrix: the card is 404.
+  {
+    method: 'get',
+    path: () => '/me/results',
+    expect: { student: 'ok', otherStudent: 'ok', default: 403 },
+  },
+  {
+    method: 'get',
+    path: (ids) => `/me/results/${ids.term}`,
+    expect: { student: 404, otherStudent: 404, default: 403 },
+  },
+
   { method: 'post', path: () => '/auth/logout', expect: LOGGED_IN },
 ];
 
@@ -630,6 +642,6 @@ describe('access matrix (BE-1 to BE-4)', () => {
 
   it('every BE-1 to BE-4 route is in the matrix', () => {
     // Keep in step with app.routes.spec.ts: a new route must be added above.
-    expect(ROWS).toHaveLength(31 + 39 + 10 + 5 + 2 + 4 + 3 + 5);
+    expect(ROWS).toHaveLength(31 + 39 + 10 + 5 + 2 + 4 + 3 + 5 + 2);
   });
 });
