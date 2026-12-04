@@ -1,3 +1,4 @@
+import type { ClassResultsStatus, ResultsOverview } from '@asafa/shared';
 import { FileSpreadsheet, UserPlus } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -6,20 +7,34 @@ import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardLabel } from '@/components/ui/card';
 import { termLabel } from '@/lib/academic';
-import { getAcademicContext, getCurrentUser } from '@/lib/api-server';
+import { apiServer, getAcademicContext, getCurrentUser } from '@/lib/api-server';
 import { formatDate } from '@/lib/dates';
 
 export const metadata: Metadata = { title: 'Admin home' };
 
+const STATUS_LINES: { status: ClassResultsStatus; one: string; many: string }[] = [
+  { status: 'READY', one: 'class is ready to publish', many: 'classes are ready to publish' },
+  { status: 'IN_PROGRESS', one: 'class is in progress', many: 'classes are in progress' },
+  { status: 'NOT_STARTED', one: 'class has not started', many: 'classes have not started' },
+  { status: 'PUBLISHED', one: 'class is published', many: 'classes are published' },
+];
+
 /**
- * FE-1.2. Only what an Admin acts on: the current term, and later (FE-4) the classes whose
- * results need attention. Quick actions appear once their screens exist (Import: FE-3, added;
+ * FE-1.2, FE-4.3. Only what an Admin acts on: the current term and the classes whose results
+ * need attention. Quick actions appear once their screens exist (Import: FE-3, added;
  * announcements: FE-6, enquiries count: FE-8).
  */
 export default async function AdminHomePage() {
   const [me, context] = await Promise.all([getCurrentUser(), getAcademicContext()]);
   const term = termLabel(context);
   const { activeTerm } = context;
+  const overview = activeTerm
+    ? await apiServer<ResultsOverview>(`/terms/${activeTerm.id}/results-overview`)
+    : null;
+  const counts = new Map<ClassResultsStatus, number>();
+  for (const item of overview?.items ?? []) {
+    counts.set(item.status, (counts.get(item.status) ?? 0) + 1);
+  }
 
   return (
     <>
@@ -82,11 +97,34 @@ export default async function AdminHomePage() {
             <CardLabel>Results this term</CardLabel>
             <CardDescription>Which classes are ready to publish.</CardDescription>
           </CardHeader>
-          <CardContent>
-            {/* Filled from `results-overview` in FE-4. */}
-            <p className="text-body text-ink-600">
-              Each class&rsquo;s score progress appears here once score entry opens.
-            </p>
+          <CardContent className="grid gap-3">
+            {overview && overview.items.length > 0 ? (
+              <ul className="grid gap-1.5 text-body">
+                {STATUS_LINES.filter(({ status }) => counts.get(status)).map(
+                  ({ status, one, many }) => {
+                    const count = counts.get(status) ?? 0;
+                    return (
+                      <li key={status}>
+                        <span className="font-semibold tabular-nums">{count}</span>{' '}
+                        {count === 1 ? one : many}
+                      </li>
+                    );
+                  },
+                )}
+              </ul>
+            ) : (
+              <p className="text-body text-ink-600">
+                Each class&rsquo;s score progress appears here once a term is active.
+              </p>
+            )}
+            {overview ? (
+              <Link
+                href="/admin/results"
+                className="text-small font-semibold text-brand-600 hover:underline"
+              >
+                Review results
+              </Link>
+            ) : null}
           </CardContent>
         </Card>
       </div>

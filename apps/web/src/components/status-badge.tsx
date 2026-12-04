@@ -11,6 +11,8 @@ import {
 import { Badge, type BadgeProps } from '@/components/ui/badge';
 
 export const STATUSES = [
+  'NOT_STARTED',
+  'IN_PROGRESS',
   'DRAFT',
   'INCOMPLETE',
   'READY',
@@ -28,6 +30,8 @@ const statusStyle: Record<
   Status,
   { label: string; tone: NonNullable<BadgeProps['tone']>; Icon: typeof Check }
 > = {
+  NOT_STARTED: { label: 'Not started', tone: 'neutral', Icon: CircleDashed },
+  IN_PROGRESS: { label: 'In progress', tone: 'warning', Icon: CircleDot },
   DRAFT: { label: 'Draft', tone: 'neutral', Icon: CircleDashed },
   INCOMPLETE: { label: 'Incomplete', tone: 'warning', Icon: CircleDot },
   READY: { label: 'Ready', tone: 'brand', Icon: Circle },
