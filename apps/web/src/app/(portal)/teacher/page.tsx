@@ -14,7 +14,16 @@ function studentCount(count: number): string {
   return `${count} ${count === 1 ? 'student' : 'students'}`;
 }
 
-/** FE-1.2: the teacher's classes and subjects this session. Score completion arrives in FE-4. */
+function completionText(completion: { entered: number; total: number } | null): string | null {
+  if (!completion) return null;
+  if (completion.total === 0) return 'No students';
+  return `${completion.entered} of ${completion.total} complete`;
+}
+
+/**
+ * FE-1.2, FE-4.1: the teacher's classes and subjects this session. Each subject opens its score
+ * sheet with this term's completion; each class the teacher leads opens its comments.
+ */
 export default async function TeacherHomePage() {
   const [me, assignments, classTeacher] = await Promise.all([
     getCurrentUser(),
@@ -45,17 +54,26 @@ export default async function TeacherHomePage() {
                       <CardTitle className="text-h2">
                         {/* The whole card is the link (stretched with after:inset-0). */}
                         <Link
-                          href={`/teacher/classes/${item.classId}`}
+                          href={`/teacher/comments/${item.classId}`}
                           className="after:absolute after:inset-0 after:rounded-[inherit]"
                         >
                           {item.className}
                         </Link>
                       </CardTitle>
                       <CardDescription>
-                        Class teacher, {studentCount(item.studentCount)}
+                        Class teacher, {studentCount(item.studentCount)}. Write report card
+                        comments.
                       </CardDescription>
                     </div>
                   </CardHeader>
+                  <div className="relative z-10 px-4 pb-4 sm:px-6">
+                    <Link
+                      href={`/teacher/classes/${item.classId}`}
+                      className="text-small font-semibold text-brand-600 hover:underline"
+                    >
+                      See the class list
+                    </Link>
+                  </div>
                 </Card>
               ))}
             </div>
@@ -83,7 +101,7 @@ export default async function TeacherHomePage() {
                     <div className="min-w-0">
                       <p className="font-semibold text-ink-900">
                         <Link
-                          href={`/teacher/classes/${item.classId}`}
+                          href={`/teacher/scores/${item.classId}/${item.subjectId}`}
                           className="after:absolute after:inset-0"
                         >
                           {item.subjectName}
@@ -93,8 +111,16 @@ export default async function TeacherHomePage() {
                         {item.className}, {CLASS_LEVEL_LABELS[item.classLevel]}
                       </p>
                     </div>
-                    <p className="shrink-0 text-small text-ink-600 tabular-nums">
-                      {studentCount(item.studentCount)}
+                    <p
+                      className={
+                        item.completion &&
+                        item.completion.total > 0 &&
+                        item.completion.entered === item.completion.total
+                          ? 'shrink-0 text-small font-semibold text-success-600 tabular-nums'
+                          : 'shrink-0 text-small text-ink-600 tabular-nums'
+                      }
+                    >
+                      {completionText(item.completion) ?? studentCount(item.studentCount)}
                     </p>
                   </li>
                 ))}
