@@ -30,7 +30,7 @@ import { EnrollmentService, toEnrollment } from '../enrollments/enrollment.servi
 import { duplicateField, UserAccountsService } from '../users/user-accounts.service';
 import { detectImageType, normalisePhoto, type UploadedPhoto } from './photo';
 
-type StudentWithUser = StudentRow & { user: User };
+export type StudentWithUser = StudentRow & { user: User };
 
 const toDateString = (date: Date) => date.toISOString().slice(0, 10);
 const actorOf = (auth: AuthContext): AuditActor => ({ userId: auth.userId, role: auth.role });
@@ -173,122 +173,146 @@ export class StudentsService {
   async create(auth: AuthContext, input: CreateStudentRequest): Promise<StudentWithPassword> {
     const { password, passwordHash } = await this.accounts.newTemporaryPassword();
     const row = await this.prisma.$transaction(async (tx) => {
-      await this.assertIdentifiersFree(tx, input);
       const session = await this.academic.requireCurrentSession(tx);
-      const user = await tx.user.create({
-        data: {
-          role: Role.STUDENT,
-          loginId: input.admissionNumber,
-          displayName: fullName(input.firstName, input.lastName),
-          passwordHash,
-          mustChangePassword: true,
-        },
-      });
-      const student = await tx.student.create({
-        data: {
-          userId: user.id,
-          studentNumber: input.studentNumber,
-          admissionNumber: input.admissionNumber,
-          firstName: input.firstName,
-          middleName: input.middleName ?? null,
-          lastName: input.lastName,
-          dateOfBirth: new Date(`${input.dateOfBirth}T00:00:00Z`),
-          parentPhone: input.parentPhone,
-          homeAddress: input.homeAddress,
-          stateOfOrigin: input.stateOfOrigin,
-          residency: input.residency,
-        },
-        include: { user: true },
-      });
-      await this.audit.record(tx, {
-        actor: actorOf(auth),
-        action: AuditAction.USER_CREATED,
-        ...ref(student.id),
-        after: auditView({
-          studentNumber: student.studentNumber,
-          admissionNumber: student.admissionNumber,
-          firstName: student.firstName,
-          lastName: student.lastName,
-        }),
-        meta: { userId: user.id, role: Role.STUDENT },
-      });
-      await this.enrollments.createInTx(tx, actorOf(auth), {
-        studentId: student.id,
-        sessionId: session.id,
-        classId: input.classId,
-        departmentId: input.departmentId,
-      });
-      return student;
+      return this.createInTx(tx, actorOf(auth), input, passwordHash, session.id);
     });
     return { student: await this.withEnrollment(row), temporaryPassword: password };
   }
 
+  /**
+   * User + Student + Enrollment in `sessionId`, audited, inside the caller's transaction.
+   * Used by `POST /students` and the bulk import (BE-3.3). 409 if an identifier is taken.
+   */
+  async createInTx(
+    tx: Tx,
+    actor: AuditActor,
+    input: CreateStudentRequest,
+    passwordHash: string,
+    sessionId: string,
+  ): Promise<StudentWithUser> {
+    await this.assertIdentifiersFree(tx, input);
+    const user = await tx.user.create({
+      data: {
+        role: Role.STUDENT,
+        loginId: input.admissionNumber,
+        displayName: fullName(input.firstName, input.lastName),
+        passwordHash,
+        mustChangePassword: true,
+      },
+    });
+    const student = await tx.student.create({
+      data: {
+        userId: user.id,
+        studentNumber: input.studentNumber,
+        admissionNumber: input.admissionNumber,
+        firstName: input.firstName,
+        middleName: input.middleName ?? null,
+        lastName: input.lastName,
+        dateOfBirth: new Date(`${input.dateOfBirth}T00:00:00Z`),
+        parentPhone: input.parentPhone,
+        homeAddress: input.homeAddress,
+        stateOfOrigin: input.stateOfOrigin,
+        residency: input.residency,
+      },
+      include: { user: true },
+    });
+    await this.audit.record(tx, {
+      actor,
+      action: AuditAction.USER_CREATED,
+      ...ref(student.id),
+      after: auditView({
+        studentNumber: student.studentNumber,
+        admissionNumber: student.admissionNumber,
+        firstName: student.firstName,
+        lastName: student.lastName,
+      }),
+      meta: { userId: user.id, role: Role.STUDENT },
+    });
+    await this.enrollments.createInTx(tx, actor, {
+      studentId: student.id,
+      sessionId,
+      classId: input.classId,
+      departmentId: input.departmentId,
+    });
+    return student;
+  }
+
   /** Admission Number changes move the Login ID in the same transaction (ADR-0006). */
   async update(auth: AuthContext, id: string, input: UpdateStudentRequest): Promise<Student> {
-    const row = await this.prisma.$transaction(async (tx) => {
-      const before = await this.findOrThrow(tx, id);
-      const data: Prisma.StudentUpdateInput = {};
-      const changedBefore: Partial<StudentRow> = {};
-      const changedAfter: Partial<StudentRow> = {};
-
-      for (const key of [
-        'studentNumber',
-        'admissionNumber',
-        'firstName',
-        'middleName',
-        'lastName',
-        'parentPhone',
-        'homeAddress',
-        'stateOfOrigin',
-        'residency',
-      ] as const) {
-        const value = input[key];
-        if (value === undefined || value === before[key]) continue;
-        Object.assign(data, { [key]: value });
-        Object.assign(changedBefore, { [key]: before[key] });
-        Object.assign(changedAfter, { [key]: value });
-      }
-      if (
-        input.dateOfBirth !== undefined &&
-        input.dateOfBirth !== toDateString(before.dateOfBirth)
-      ) {
-        data.dateOfBirth = new Date(`${input.dateOfBirth}T00:00:00Z`);
-        changedBefore.dateOfBirth = before.dateOfBirth;
-        changedAfter.dateOfBirth = data.dateOfBirth;
-      }
-      if (Object.keys(data).length === 0) return before;
-
-      await this.assertIdentifiersFree(tx, input, before);
-      const firstName = input.firstName ?? before.firstName;
-      const lastName = input.lastName ?? before.lastName;
-      await tx.user.update({
-        where: { id: before.userId },
-        data: {
-          ...(changedAfter.admissionNumber ? { loginId: changedAfter.admissionNumber } : {}),
-          displayName: fullName(firstName, lastName),
-        },
-      });
-      const updated = await tx.student.update({ where: { id }, data, include: { user: true } });
-
-      if (changedAfter.admissionNumber) {
-        await this.audit.record(tx, {
-          actor: actorOf(auth),
-          action: AuditAction.STUDENT_LOGIN_ID_CHANGED,
-          ...ref(id),
-          before: { admissionNumber: before.admissionNumber },
-          after: { admissionNumber: changedAfter.admissionNumber },
-        });
-      }
-      await this.audit.record(tx, {
-        actor: actorOf(auth),
-        action: AuditAction.STUDENT_UPDATED,
-        ...ref(id),
-        before: auditView(changedBefore),
-        after: auditView(changedAfter),
-      });
-      return updated;
-    });
+    const { row } = await this.prisma.$transaction((tx) =>
+      this.updateInTx(tx, actorOf(auth), id, input),
+    );
     return this.withEnrollment(row);
+  }
+
+  /**
+   * Profile update inside the caller's transaction, audited with the changed fields only.
+   * `changed` is false when every given value was already current (nothing is written).
+   */
+  async updateInTx(
+    tx: Tx,
+    actor: AuditActor,
+    id: string,
+    input: UpdateStudentRequest,
+  ): Promise<{ row: StudentWithUser; changed: boolean }> {
+    const before = await this.findOrThrow(tx, id);
+    const data: Prisma.StudentUpdateInput = {};
+    const changedBefore: Partial<StudentRow> = {};
+    const changedAfter: Partial<StudentRow> = {};
+
+    for (const key of [
+      'studentNumber',
+      'admissionNumber',
+      'firstName',
+      'middleName',
+      'lastName',
+      'parentPhone',
+      'homeAddress',
+      'stateOfOrigin',
+      'residency',
+    ] as const) {
+      const value = input[key];
+      if (value === undefined || value === before[key]) continue;
+      Object.assign(data, { [key]: value });
+      Object.assign(changedBefore, { [key]: before[key] });
+      Object.assign(changedAfter, { [key]: value });
+    }
+    if (input.dateOfBirth !== undefined && input.dateOfBirth !== toDateString(before.dateOfBirth)) {
+      data.dateOfBirth = new Date(`${input.dateOfBirth}T00:00:00Z`);
+      changedBefore.dateOfBirth = before.dateOfBirth;
+      changedAfter.dateOfBirth = data.dateOfBirth;
+    }
+    if (Object.keys(data).length === 0) return { row: before, changed: false };
+
+    await this.assertIdentifiersFree(tx, input, before);
+    const firstName = input.firstName ?? before.firstName;
+    const lastName = input.lastName ?? before.lastName;
+    await tx.user.update({
+      where: { id: before.userId },
+      data: {
+        ...(changedAfter.admissionNumber ? { loginId: changedAfter.admissionNumber } : {}),
+        displayName: fullName(firstName, lastName),
+      },
+    });
+    const updated = await tx.student.update({ where: { id }, data, include: { user: true } });
+
+    if (changedAfter.admissionNumber) {
+      await this.audit.record(tx, {
+        actor,
+        action: AuditAction.STUDENT_LOGIN_ID_CHANGED,
+        ...ref(id),
+        before: { admissionNumber: before.admissionNumber },
+        after: { admissionNumber: changedAfter.admissionNumber },
+      });
+    }
+    await this.audit.record(tx, {
+      actor,
+      action: AuditAction.STUDENT_UPDATED,
+      ...ref(id),
+      before: auditView(changedBefore),
+      after: auditView(changedAfter),
+    });
+    return { row: updated, changed: true };
   }
 
   async resetPassword(auth: AuthContext, id: string): Promise<string> {

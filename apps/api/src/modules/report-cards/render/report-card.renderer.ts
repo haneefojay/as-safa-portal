@@ -1,34 +1,18 @@
-import { join } from 'node:path';
-import PDFDocument from 'pdfkit';
 import { type ComponentScore, SCORE_LIMITS } from '@asafa/shared';
+import { PDF_COLOR, PDF_FONTS, renderPdf } from '../../../infra/pdf/pdf.util';
 import { type ReportCardViewModel } from './report-card.view-model';
 
 // ---------------------------------------------------------------------------------------------
 // Layout constants (ADR-0011: keep them here so the layout can follow the school's template, Q7).
 // Units are PDF points (1/72 inch). A4 = 595.28 x 841.89.
 // ---------------------------------------------------------------------------------------------
-const FONT_DIR = join(__dirname, '..', '..', '..', '..', 'assets', 'fonts');
-const FONTS = {
-  display: join(FONT_DIR, 'Fraunces-SemiBold.ttf'),
-  displayBold: join(FONT_DIR, 'Fraunces-Bold.ttf'),
-  body: join(FONT_DIR, 'PlusJakartaSans-Regular.ttf'),
-  medium: join(FONT_DIR, 'PlusJakartaSans-Medium.ttf'),
-  semibold: join(FONT_DIR, 'PlusJakartaSans-SemiBold.ttf'),
-  bold: join(FONT_DIR, 'PlusJakartaSans-Bold.ttf'),
-} as const;
+const FONTS = PDF_FONTS;
 
 const PAGE = { size: 'A4', margin: 42 } as const;
 const PAGE_WIDTH = 595.28;
 const CONTENT_WIDTH = PAGE_WIDTH - PAGE.margin * 2;
 
-// Design tokens (docs/design/design-system.md). Print: navy lines only, no ink-heavy fills.
-const COLOR = {
-  navy: '#0B1F3A',
-  navyLine: '#1C4078',
-  gold: '#C9A227',
-  ink: '#1A1A17',
-  inkMuted: '#57564F',
-} as const;
+const COLOR = PDF_COLOR;
 
 const CREST = { size: 58 };
 const TABLE = {
@@ -291,30 +275,22 @@ function drawFooter(doc: Doc, vm: ReportCardViewModel): void {
 
 /** Renders one A4 portrait report card. Pure: view model in, PDF bytes out. */
 export function renderReportCard(vm: ReportCardViewModel): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({
+  return renderPdf(
+    {
       size: PAGE.size,
       margin: PAGE.margin,
       info: {
         Title: `Report Card: ${vm.student.surname.toUpperCase()} ${vm.student.otherNames}, ${vm.termLabel} ${vm.session}`,
         Author: vm.school.name,
       },
-    });
-    const chunks: Buffer[] = [];
-    doc.on('data', (chunk: Buffer) => chunks.push(chunk));
-    doc.on('end', () => resolve(Buffer.concat(chunks)));
-    doc.on('error', reject);
-
-    try {
+    },
+    (doc) => {
       let y = drawHeader(doc, vm);
       y = drawStudentBlock(doc, vm, y);
       y = drawTable(doc, vm, y);
       y = drawSummary(doc, vm, y);
       drawComments(doc, vm, y);
       drawFooter(doc, vm);
-      doc.end();
-    } catch (error) {
-      reject(error instanceof Error ? error : new Error(String(error)));
-    }
-  });
+    },
+  );
 }
