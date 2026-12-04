@@ -4,7 +4,7 @@ Target model for `apps/api/prisma/schema.prisma`. Keep this file in sync with th
 
 Conventions: UUID primary keys (`id`), `createdAt` and `updatedAt` on every table, `timestamptz` for times, `date` for date-only fields, enums in `PascalCase` with `UPPER_SNAKE` values. Soft delete (`deletedAt`) only where stated.
 
-**In the schema so far:** `User`, `AuditLog` (BE-0.3, migration `init_user_audit`). `AuditLog.actorRole` is nullable for system actions with no user. Every other table is still a target.
+**In the schema so far:** `User`, `AuditLog` (BE-0.3, migration `init_user_audit`); `Student`, `Teacher` (BE-1, migration `be1_students_teachers`, which also enables `pg_trgm` and adds trigram indexes on `lower(first || ' ' || coalesce(middle || ' ', '') || last)` for students and `lower(first || ' ' || last)` for teachers). `AuditLog.actorRole` is nullable for system actions with no user. `User.displayName` is set for every role (students and teachers: first and last name) so login and audit views need no join. `Student.studentNumber` and `admissionNumber` are stored uppercased. Every other table is still a target.
 
 ## Identity
 
@@ -12,7 +12,7 @@ Conventions: UUID primary keys (`id`), `createdAt` and `updatedAt` on every tabl
 |---|---|---|
 | **User** | `role` (SUPER_ADMIN, ADMIN, TEACHER, STUDENT), `loginId` unique, `passwordHash`, `mustChangePassword`, `status` (ACTIVE, REVOKED), `displayName?`, `lastLoginAt?`, `passwordChangedAt?` | One role per user (ADR-0006). Admin profile = `displayName` |
 | **Student** | `userId` unique, `studentNumber` unique (the school's "Student ID"), `admissionNumber` unique, `firstName`, `middleName?`, `lastName`, `dateOfBirth`, `parentPhone` (E.164), `homeAddress`, `stateOfOrigin`, `residency` (DAY, BOARDING), `photoKey?`, `status` (ACTIVE, GRADUATED, WITHDRAWN), `extra jsonb` | `extra` holds future fields until promoted to columns. Search index: trigram on names, btree on numbers |
-| **Teacher** | `userId` unique, `firstName`, `lastName`, `phone` (E.164) unique, `status` (ACTIVE, LEFT) | |
+| **Teacher** | `userId` unique, `firstName`, `lastName`, `phone` (E.164) unique, `status` (ACTIVE, LEFT) | The Teacher ID is the user's `loginId` (ADR-0006); API field `teacherNumber` |
 
 `studentNumber` is used in code to avoid confusion with the `id` primary key. The UI label is "Student ID".
 

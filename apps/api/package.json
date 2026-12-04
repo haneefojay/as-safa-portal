@@ -17,7 +17,7 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev && prisma generate",
     "db:deploy": "prisma migrate deploy",
-    "db:seed": "echo \"Seed arrives in BE-2.5\"",
+    "db:seed": "prisma generate && tsc -p tsconfig.build.json && node dist/scripts/seed.js",
     "pdf:spike": "prisma generate && tsc -p tsconfig.build.json && node dist/scripts/pdf-spike.js"
   },
   "dependencies": {
@@ -29,6 +29,7 @@
     "@nestjs/swagger": "11.4.8",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "argon2": "0.45.2",
     "bullmq": "6.7.12",
     "cookie-parser": "1.4.7",
     "helmet": "8.3.0",
@@ -40,6 +41,7 @@
     "pino-http": "11.0.0",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
+    "sharp": "0.35.6",
     "zod": "4.6.7"
   },
   "devDependencies": {

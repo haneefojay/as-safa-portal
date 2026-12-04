@@ -25,12 +25,12 @@
 **Rules**
 - Session store as ADR-0005 (`SessionService`: `create`, `get`, `touch`, `destroy`, `destroyAllForUser`).
 - Guards registered globally in order: `CsrfGuard`, `AuthGuard`, `PasswordChangeGuard`, `RolesGuard`.
-- Lockout and rate limiting as ADR-0005 (`LoginThrottleService` with Redis counters). Revoked users get the same generic error.
+- Lockout and rate limiting as ADR-0005 (`LoginThrottleService` with Redis counters); the per-IP limit counts failed logins only (ADR-0019). Revoked users get the same generic error.
 - Change password: verify current, apply password rules from `packages/shared/src/password.ts` (min 8, max 72, not equal to loginId, not in common list, not equal to current), set `mustChangePassword=false`, `passwordChangedAt`, destroy all sessions, issue a new one. Audit `user.password.changed`.
 - `lastLoginAt` updated; audit `auth.login.success`.
 
 **Tests**
-- e2e: login success sets an HttpOnly cookie; wrong password → 401 generic; unknown user → 401 with similar timing (assert verify was called on dummy hash); 6th failure → 423; IP limit → 429; revoked → 401.
+- e2e: login success sets an HttpOnly cookie; wrong password → 401 generic; unknown user → 401 with similar timing (assert verify was called on dummy hash); 6th failure → 423; IP limit (30 failures) → 429 and successful logins never count; revoked → 401.
 - e2e: user with `mustChangePassword` gets 403 `PASSWORD_CHANGE_REQUIRED` on any other route; after change, access works and the old session cookie no longer works.
 - e2e: POST without `X-Requested-With` → 403; wrong Origin → 403.
 - Unit: password rules; session TTLs per role.
@@ -59,9 +59,9 @@
 | PATCH | `/admins/:id` | SUPER_ADMIN | Update displayName |
 | POST | `/admins/:id/reset-password` | SUPER_ADMIN | New 6-char password, forces change, destroys sessions |
 | POST | `/admins/:id/revoke` | SUPER_ADMIN | Status REVOKED, destroy sessions |
-| POST | `/admins/:id/restore` | SUPER_ADMIN | Status ACTIVE (requires a password reset) |
+| POST | `/admins/:id/restore` | SUPER_ADMIN | Status ACTIVE and a new password in the same step → `{ admin, temporaryPassword }` |
 
-**Rules:** max active Admins = setting `limits.maxAdmins` (default 3) → 409 `ADMIN_LIMIT_REACHED`. Super Admin cannot revoke themself. Username: 3–30 chars, letters, digits, dot, underscore; stored uppercased as loginId. Audits: `admin.created`, `user.password.reset`, `admin.revoked`.
+**Rules:** max active Admins = setting `limits.maxAdmins` (default 3) → 409 `ADMIN_LIMIT_REACHED`. Super Admin cannot revoke themself. Username: 3–30 chars, letters, digits, dot, underscore; stored uppercased as loginId. Audits: `admin.created`, `admin.updated`, `user.password.reset`, `admin.revoked`, `user.restored`. `limits.maxAdmins` is read from the constant default in `packages/shared/src/settings.ts` until the `SchoolSetting` table lands in BE-4.1.
 
 **Tests:** non-super-admin → 403/404; limit; temporary password returned once and login works with it; revoke kills an active session immediately.
 
@@ -78,7 +78,7 @@
 | POST | `/students/:id/reset-password` | ADMIN, SUPER_ADMIN | New password (shown once), forces change |
 | POST | `/students/:id/clear-lockout` | ADMIN, SUPER_ADMIN | Clears login lockout |
 | POST | `/students/:id/deactivate` | ADMIN, SUPER_ADMIN | Status WITHDRAWN + user REVOKED (data kept) |
-| POST | `/students/:id/reactivate` | ADMIN, SUPER_ADMIN | Reverse |
+| POST | `/students/:id/reactivate` | ADMIN, SUPER_ADMIN | Reverse, with a new generated password in the same step → `{ student, temporaryPassword }` |
 | PUT | `/students/:id/photo` | ADMIN, SUPER_ADMIN | Multipart upload (ADR-0018) |
 | DELETE | `/students/:id/photo` | ADMIN, SUPER_ADMIN | Remove photo |
 | GET | `/students/:id/photo` | ADMIN, SUPER_ADMIN, own STUDENT | Stream photo |
@@ -86,7 +86,8 @@
 
 **Rules**
 - Required fields per brief §5.3: first name, last name, Student ID, Admission Number, date of birth (age computed; reject future dates and ages outside 1–25), parent phone (normalised, must be a Nigerian mobile), class (from BE-2), home address, state of origin (one of the 36 states + FCT, list in shared), residency (DAY default).
-- Unique Student ID and Admission Number → 409 with the field name.
+- Unique Student ID and Admission Number → 409 with the field name. An Admission Number that parses as a Nigerian mobile number is rejected (400), because it would be read as a phone login (ADR-0006).
+- Until BE-2.4: `classId` is accepted in the create schema but not stored; list filters `classId`, `sessionId`, `departmentId` are added with BE-2.4; `currentEnrollment` and the `/auth/me` class are `null`.
 - Search uses `pg_trgm` index on `lower(first||' '||middle||' '||last)`; enable the extension in the migration.
 - Students cannot change their profile (brief: Admin edits). `GET /me/student` hides nothing of their own but returns no internal IDs of other entities beyond what the UI needs.
 
@@ -98,17 +99,17 @@
 
 | Method | Path | Roles | Purpose |
 |---|---|---|---|
-| GET | `/teachers` | ADMIN, SUPER_ADMIN | List and search (name, phone), filter `status` |
-| POST | `/teachers` | ADMIN, SUPER_ADMIN | `{ firstName, lastName, phone }` → `{ teacher, temporaryPassword }` |
+| GET | `/teachers` | ADMIN, SUPER_ADMIN | List and search (name, Teacher ID, phone), filter `status` |
+| POST | `/teachers` | ADMIN, SUPER_ADMIN | `{ teacherNumber, firstName, lastName, phone }` → `{ teacher, temporaryPassword }` |
 | GET | `/teachers/:id` | ADMIN, SUPER_ADMIN | Profile + current assignments and class-teacher role (filled from BE-2) |
-| PATCH | `/teachers/:id` | ADMIN, SUPER_ADMIN | Edit; phone change updates loginId |
+| PATCH | `/teachers/:id` | ADMIN, SUPER_ADMIN | Edit; Teacher ID change updates loginId (audited); phone change does not |
 | POST | `/teachers/:id/reset-password` | ADMIN, SUPER_ADMIN | |
 | POST | `/teachers/:id/clear-lockout` | ADMIN, SUPER_ADMIN | |
 | POST | `/teachers/:id/revoke` | ADMIN, SUPER_ADMIN | Status LEFT, user REVOKED, sessions destroyed, active assignments ended (BE-2 wires the assignment part) |
-| POST | `/teachers/:id/restore` | ADMIN, SUPER_ADMIN | |
+| POST | `/teachers/:id/restore` | ADMIN, SUPER_ADMIN | Status ACTIVE and a new generated password in the same step → `{ teacher, temporaryPassword }` |
 | GET | `/me/teacher` | TEACHER | Own profile |
 
-**Rules:** phone unique among teachers; first and last name only (no middle name, brief §5.4).
+**Rules:** teachers log in with their Teacher ID (ADR-0006, Q1 answered): 2–20 characters, letters, digits, `-`, `/`, stored uppercased in `User.loginId`, must not parse as a Nigerian mobile number, unique across all login IDs (409). Phone unique among teachers; first and last name only (no middle name, brief §5.4).
 
 **Tests:** revoke while teacher logged in → next request 401; history (audit rows authored by the teacher) still readable.
 

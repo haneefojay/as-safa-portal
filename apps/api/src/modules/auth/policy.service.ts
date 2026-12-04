@@ -1,0 +1,80 @@
+import { Injectable } from '@nestjs/common';
+import { ADMIN_ROLES, ErrorCode, Role } from '@asafa/shared';
+import { type AuthContext } from '../../common/http/auth-context';
+import { type Prisma } from '../../generated/prisma/client';
+import { AppException } from '../../infra/http/app.exception';
+import { PrismaService } from '../../infra/prisma/prisma.service';
+
+type PolicyUser = Pick<AuthContext, 'userId' | 'role'>;
+
+/** Out-of-scope specific resources are reported as not found (ADR-0007). */
+export function notFound(): AppException {
+  return new AppException(404, ErrorCode.NOT_FOUND, 'Not found.');
+}
+
+/**
+ * Scope checks (ADR-0007, layer 2). Every scope rule lives here so it can be tested in one
+ * place. Methods that need the academic structure deny everything until BE-2 and BE-4 fill
+ * them in: failing closed is the safe default.
+ */
+@Injectable()
+export class PolicyService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /** Super Admin has every Admin permission (brief §4). */
+  isAdmin(user: PolicyUser): boolean {
+    return ADMIN_ROLES.includes(user.role);
+  }
+
+  isSuperAdmin(user: PolicyUser): boolean {
+    return user.role === Role.SUPER_ADMIN;
+  }
+
+  /** Admins, or the student themself (e.g. the student's own photo). */
+  async assertCanViewStudent(user: PolicyUser, studentId: string): Promise<void> {
+    if (this.isAdmin(user)) return;
+    if (user.role === Role.STUDENT) {
+      const own = await this.prisma.student.findFirst({
+        where: { id: studentId, userId: user.userId },
+        select: { id: true },
+      });
+      if (own) return;
+    }
+    throw notFound();
+  }
+
+  /** Prisma `where` for students this user may list. Teachers get their classes in BE-2. */
+  scopeStudentsForUser(user: PolicyUser): Prisma.StudentWhereInput {
+    if (this.isAdmin(user)) return {};
+    if (user.role === Role.STUDENT) return { userId: user.userId };
+    return { id: { in: [] } };
+  }
+
+  /** BE-4.2: active assignment for (class, subject, session), active term, not published. */
+  // eslint-disable-next-line @typescript-eslint/require-await -- body arrives in BE-4.2
+  async assertCanEditScores(
+    _user: PolicyUser,
+    _scope: { classId: string; subjectId: string; termId: string },
+  ): Promise<void> {
+    throw notFound();
+  }
+
+  /** BE-4.3: active class teacher of the class for the term's session; not published. */
+  // eslint-disable-next-line @typescript-eslint/require-await -- body arrives in BE-4.3
+  async assertCanEditComments(
+    _user: PolicyUser,
+    _scope: { classId: string; termId: string },
+  ): Promise<void> {
+    throw notFound();
+  }
+
+  /** BE-4.6: Admin, or the student themself once the class and term are published. */
+  // eslint-disable-next-line @typescript-eslint/require-await -- body arrives in BE-4.6
+  async assertCanViewStudentResults(
+    user: PolicyUser,
+    _scope: { studentId: string; termId: string },
+  ): Promise<void> {
+    if (this.isAdmin(user)) return;
+    throw notFound();
+  }
+}

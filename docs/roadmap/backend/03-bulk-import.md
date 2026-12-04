@@ -14,7 +14,7 @@
 | Method | Path | Roles | Purpose |
 |---|---|---|---|
 | GET | `/imports/templates/students.xlsx` | ADMIN, SUPER_ADMIN | Template with instructions sheet, header row, dropdowns for Class, Department, Residency, State of origin |
-| GET | `/imports/templates/teachers.xlsx` | ADMIN, SUPER_ADMIN | Template: First name, Last name, Phone |
+| GET | `/imports/templates/teachers.xlsx` | ADMIN, SUPER_ADMIN | Template: Teacher ID, First name, Last name, Phone |
 
 **Student columns:** Student ID*, Admission Number*, First name*, Middle name, Last name*, Date of birth* (DD/MM/YYYY), Parent phone*, Class*, Department (SS only), Home address*, State of origin*, Residency (Day/Boarding, default Day). (* required)
 
@@ -39,7 +39,7 @@
 - Only `.xlsx` (check magic bytes `PK`), ≤ 5 MB, ≤ 3,000 data rows, first worksheet unless a sheet named "Students"/"Teachers" exists.
 - Normalise: trim, collapse spaces, title-case names (keep `Mc`, `O'` as typed if already mixed case), phone → E.164, dates from Excel serial numbers, `DD/MM/YYYY`, `D/M/YYYY`, `YYYY-MM-DD`. Reject ambiguous dates where day ≤ 12 only if the column format says US (log it).
 - Validate each row with the shared Zod schema. Collect all errors per row (not just the first), each with column name.
-- Duplicates: within the file (same Student ID / Admission Number / teacher phone) → all but the first marked duplicate; against DB → `update` candidate if every identifier matches the same record, else `conflict` (invalid).
+- Duplicates: within the file (same Student ID / Admission Number / Teacher ID / teacher phone) → all but the first marked duplicate; against DB → `update` candidate if every identifier matches the same record, else `conflict` (invalid).
 - Summary: `{ total, valid, invalid, duplicates, updates, creates }`.
 
 **Tests:** fixtures in `apps/api/test/fixtures/imports/`: clean file (all valid), file with 5 bad rows (each error type), file with in-file duplicates, file with DB conflicts, file with Excel date serials and mixed phone formats, a `.csv` renamed to `.xlsx` (rejected), an oversized file (rejected).

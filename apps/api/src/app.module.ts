@@ -1,20 +1,49 @@
-import { Module } from '@nestjs/common';
+import { type MiddlewareConsumer, Module, type NestModule } from '@nestjs/common';
 import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { ZodSerializerInterceptor, ZodValidationPipe } from 'nestjs-zod';
+import { RequestContextMiddleware } from './common/http/request-context';
 import { AppConfigModule } from './config/config.module';
 import { AllExceptionsFilter } from './infra/http/all-exceptions.filter';
 import { LoggingModule } from './infra/logging/logging.module';
 import { PrismaModule } from './infra/prisma/prisma.module';
 import { QueueModule } from './infra/queue/queue.module';
 import { RedisModule } from './infra/redis/redis.module';
+import { StorageModule } from './infra/file-storage/file-storage.service';
+import { AdminsModule } from './modules/admins/admins.module';
+import { AuditModule } from './modules/audit/audit.module';
+import { AuthModule } from './modules/auth/auth.module';
 import { HealthModule } from './modules/health/health.module';
+import { MeModule } from './modules/me/me.module';
+import { StudentsModule } from './modules/students/students.module';
+import { TeachersModule } from './modules/teachers/teachers.module';
+import { UsersModule } from './modules/users/users.module';
 
 @Module({
-  imports: [AppConfigModule, LoggingModule, PrismaModule, RedisModule, QueueModule, HealthModule],
+  imports: [
+    AppConfigModule,
+    LoggingModule,
+    PrismaModule,
+    RedisModule,
+    QueueModule,
+    StorageModule,
+    AuditModule,
+    AuthModule,
+    UsersModule,
+    HealthModule,
+    AdminsModule,
+    StudentsModule,
+    TeachersModule,
+    MeModule,
+  ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },
     { provide: APP_INTERCEPTOR, useClass: ZodSerializerInterceptor },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    // After pino-http (LoggingModule), so req.id is set.
+    consumer.apply(RequestContextMiddleware).forRoutes('*path');
+  }
+}

@@ -37,8 +37,74 @@ model User {
   updatedAt          DateTime   @updatedAt @db.Timestamptz(3)
 
   auditEntries AuditLog[]
+  student      Student?
+  teacher      Teacher?
 
   @@index([role, status])
+}
+
+enum Residency {
+  DAY
+  BOARDING
+}
+
+enum StudentStatus {
+  ACTIVE
+  GRADUATED
+  WITHDRAWN
+}
+
+/// Brief §5.3 fields only. admissionNumber is also the user's loginId (ADR-0006).
+/// Name search uses a trigram index created in the migration (pg_trgm).
+model Student {
+  id              String        @id @default(uuid()) @db.Uuid
+  userId          String        @unique @db.Uuid
+  /// The school's "Student ID". Stored uppercased.
+  studentNumber   String        @unique
+  admissionNumber String        @unique
+  firstName       String
+  middleName      String?
+  lastName        String
+  dateOfBirth     DateTime      @db.Date
+  /// E.164
+  parentPhone     String
+  homeAddress     String
+  stateOfOrigin   String
+  residency       Residency     @default(DAY)
+  photoKey        String?
+  status          StudentStatus @default(ACTIVE)
+  /// Future fields until promoted to columns.
+  extra           Json          @default("{}")
+  createdAt       DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([status])
+  @@index([lastName, firstName])
+}
+
+enum TeacherStatus {
+  ACTIVE
+  LEFT
+}
+
+/// Brief §5.4. The Teacher ID is the user's loginId (ADR-0006).
+model Teacher {
+  id        String        @id @default(uuid()) @db.Uuid
+  userId    String        @unique @db.Uuid
+  firstName String
+  lastName  String
+  /// E.164, contact only (not the login).
+  phone     String        @unique
+  status    TeacherStatus @default(ACTIVE)
+  createdAt DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime      @updatedAt @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([status])
+  @@index([lastName, firstName])
 }
 
 /// Append only (ADR-0009). Written by AuditService.record(tx, ...) in the same transaction.

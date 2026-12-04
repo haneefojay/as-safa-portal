@@ -15,7 +15,7 @@ The portal holds children's personal data and results. This document is the chec
 
 | Threat | Control |
 |---|---|
-| Guessing 6-character passwords | Forced change at first login, min 8 chars, lockout 5/15 min per identifier, 30/15 min per IP, argon2id |
+| Guessing 6-character passwords | Forced change at first login, min 8 chars, lockout 5/15 min per identifier, 30 failed logins/15 min per IP (ADR-0019), argon2id |
 | Shared or borrowed phones | Short student idle timeout (30 min), clear logout, no "remember me" |
 | Teacher who left still has access | Revoke deletes all sessions instantly (Redis), ends assignments |
 | Teacher edits another subject | `assertCanEditScores` with active assignment + active term + unpublished |
