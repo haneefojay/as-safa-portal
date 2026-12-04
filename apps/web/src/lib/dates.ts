@@ -18,6 +18,11 @@ export function formatTime(isoTimestamp: string): string {
   return format(parseISO(isoTimestamp), 'HH:mm', { in: lagos });
 }
 
+/** ISO timestamp (UTC) → `2 Dec 2026`, the day in Lagos time. */
+export function formatTimestampDate(isoTimestamp: string): string {
+  return format(parseISO(isoTimestamp), 'd MMM yyyy', { in: lagos });
+}
+
 /** `YYYY-MM-DD` → `2 Dec 2026`. Date-only values have no time zone. */
 export function formatDate(isoDate: string): string {
   const date = isoDateToLocal(isoDate);

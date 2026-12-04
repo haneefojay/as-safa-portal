@@ -1,4 +1,4 @@
-import { UserPlus } from 'lucide-react';
+import { FileSpreadsheet, UserPlus } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Notice } from '@/components/notice';
@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: 'Admin home' };
 
 /**
  * FE-1.2. Only what an Admin acts on: the current term, and later (FE-4) the classes whose
- * results need attention. Quick actions appear once their screens exist (Import: FE-3,
+ * results need attention. Quick actions appear once their screens exist (Import: FE-3, added;
  * announcements: FE-6, enquiries count: FE-8).
  */
 export default async function AdminHomePage() {
@@ -27,12 +27,20 @@ export default async function AdminHomePage() {
         title={`Welcome, ${me?.user.displayName ?? 'Admin'}`}
         description={term ?? 'No session is set yet.'}
         actions={
-          <Button asChild>
-            <Link href="/admin/students/new">
-              <UserPlus aria-hidden="true" />
-              Add student
-            </Link>
-          </Button>
+          <>
+            <Button asChild>
+              <Link href="/admin/students/new">
+                <UserPlus aria-hidden="true" />
+                Add student
+              </Link>
+            </Button>
+            <Button asChild variant="secondary">
+              <Link href="/admin/imports">
+                <FileSpreadsheet aria-hidden="true" />
+                Import from spreadsheet
+              </Link>
+            </Button>
+          </>
         }
       />
 
