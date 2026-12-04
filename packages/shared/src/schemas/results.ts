@@ -130,8 +130,15 @@ export type SaveScoreSheetResponse = z.infer<typeof saveScoreSheetResponseSchema
 
 // ---------------------------------------------------------------- BE-4.3 comments
 
+/** Longest class teacher or principal comment (ADR-0010). */
+export const COMMENT_MAX_LENGTH = 500;
+
 /** Trimmed, at most 500 characters; empty means "no comment" and is stored as null. */
-export const commentTextSchema = z.string().trim().max(500, 'At most 500 characters.').nullable();
+export const commentTextSchema = z
+  .string()
+  .trim()
+  .max(COMMENT_MAX_LENGTH, `At most ${COMMENT_MAX_LENGTH} characters.`)
+  .nullable();
 
 export const classTermParamsSchema = z.object({ classId: z.uuid(), termId: z.uuid() });
 
