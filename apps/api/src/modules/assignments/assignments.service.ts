@@ -28,6 +28,7 @@ import { AcademicService } from '../academic/academic.service';
 import { actorOf, isUniqueViolation, personName } from '../academic/academic.util';
 import { type AuditActor, AuditService } from '../audit/audit.service';
 import { notFound } from '../auth/policy.service';
+import { ResultsLookup } from '../results/results-lookup';
 import { endClassTeacherRoles, endTeachingAssignments } from './assignment-ending';
 
 const assignmentInclude = {
@@ -95,6 +96,7 @@ export class AssignmentsService {
     private readonly prisma: PrismaService,
     private readonly academic: AcademicService,
     private readonly audit: AuditService,
+    private readonly results: ResultsLookup,
   ) {}
 
   async list(query: TeachingAssignmentListQuery): Promise<Paginated<TeachingAssignment>> {
@@ -367,8 +369,16 @@ export class AssignmentsService {
             : await this.prisma.enrollment.count({
                 where: { classId: row.classId, sessionId: session.id },
               }),
-        // TODO(BE-4.2): entered/total for the active term.
-        completion: null,
+        completion:
+          activeTerm && activeTerm.sessionId === session.id
+            ? await this.results.completion(this.prisma, {
+                classId: row.classId,
+                subjectId: row.subjectId,
+                sessionId: session.id,
+                termId: activeTerm.id,
+                level: row.schoolClass.level,
+              })
+            : null,
       })),
     );
     return {

@@ -17,8 +17,8 @@ Decision record: ADR-0017. This file is the practical guide and the shared Defin
 
 ## Test data
 
-- `apps/api/test/factories/`: small factory functions (`createStudent`, `createTeacherWithAssignment`, `createActiveTerm`, `loginAs(role)`) returning entities and an authenticated Supertest agent.
-- `apps/api/src/scripts/seed.ts` (school data in `seed-school.ts`, subjects and departments from `starter-catalogue.ts`): development seed with realistic data: one session (2026/2027) with First Term active, all classes from Nursery 1 to SS3, ~30 subjects, 3 departments, SS subject groups (Agric/Fishery), 12 teachers with assignments, ~120 students across classes, partially entered scores for two classes (added in BE-4). Super Admin `superadmin` / password from env `SEED_SUPERADMIN_PASSWORD`.
+- `apps/api/test/utils/`: `fixtures.ts` (small factory functions such as `createUser`, `createStudentUser`, `createTeacherUser`, `createSession({ current })`, `createClass`, `enroll`, `createTeachingAssignment`, `createClassTeacher`), `http.ts` (`login` returns a session cookie, `api(app, cookie)` an authenticated Supertest agent), `create-test-app.ts` and `reset-database.ts`. (Corrected 4 Dec 2026: the earlier `test/factories/` and `loginAs(role)` names were never built.)
+- `apps/api/src/scripts/seed.ts` (school data in `seed-school.ts`, subjects and departments from `starter-catalogue.ts`): development seed with realistic data: one session (2026/2027) with First Term active, all classes from Nursery 1 to SS3, ~30 subjects, 3 departments, SS subject groups (Agric/Fishery), 12 teachers with assignments, ~120 students across classes, First Term results for two classes (added in BE-4, `seed-results.ts`): JSS2 complete with class teacher comments (ready to publish, one ABS), Primary 4 partly entered. Super Admin `superadmin` / password from env `SEED_SUPERADMIN_PASSWORD`.
 - `apps/api/test/fixtures/imports/`: sample spreadsheets (valid, with errors, with duplicates, odd phone formats, Excel date serials). Replace with the school's anonymised sample when it arrives.
 - Never use real student data in tests or seeds.
 

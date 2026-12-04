@@ -3,7 +3,17 @@ import { ADMIN_ROLES, ErrorCode, Role } from '@asafa/shared';
 import { type AuthContext } from '../../common/http/auth-context';
 import { type Prisma } from '../../generated/prisma/client';
 import { AppException } from '../../infra/http/app.exception';
-import { PrismaService } from '../../infra/prisma/prisma.service';
+import { PrismaService, type Tx } from '../../infra/prisma/prisma.service';
+import {
+  loadCurrentSnapshot,
+  loadPublication,
+  loadTerm,
+  lockState,
+  resultsLocked,
+  type TermScope,
+} from '../results/results-scope';
+
+type Db = PrismaService | Tx;
 
 type PolicyUser = Pick<AuthContext, 'userId' | 'role'>;
 
@@ -98,31 +108,129 @@ export class PolicyService {
     throw notFound();
   }
 
-  /** BE-4.2: active assignment for (class, subject, session), active term, not published. */
-  // eslint-disable-next-line @typescript-eslint/require-await -- body arrives in BE-4.2
+  /**
+   * Score sheet read (BE-4.2): Admins any sheet; a teacher only with an active assignment for
+   * (class, subject, the term's session). Returns the term. Anything else → 404.
+   */
+  async assertCanViewScoreSheet(
+    user: PolicyUser,
+    scope: { classId: string; subjectId: string; termId: string },
+    db: Db = this.prisma,
+  ): Promise<TermScope> {
+    const term = await loadTerm(db, scope.termId);
+    if (this.isAdmin(user)) return term;
+    if (user.role === Role.TEACHER && (await this.hasActiveAssignment(user, scope, term, db))) {
+      return term;
+    }
+    throw notFound();
+  }
+
+  /**
+   * BE-4.2 (ADR-0007): a TEACHER with an active assignment for (class, subject, the term's
+   * session) → else 404; the results must be unlocked (active term, not published) → else
+   * 423 RESULTS_LOCKED. Admins never pass (they cannot enter scores, brief §4). Call inside
+   * the save transaction, after `lockClassTerm(…, 'shared')`.
+   */
   async assertCanEditScores(
-    _user: PolicyUser,
-    _scope: { classId: string; subjectId: string; termId: string },
-  ): Promise<void> {
+    user: PolicyUser,
+    scope: { classId: string; subjectId: string; termId: string },
+    db: Db = this.prisma,
+  ): Promise<TermScope> {
+    if (user.role !== Role.TEACHER) throw notFound();
+    const term = await loadTerm(db, scope.termId);
+    if (!(await this.hasActiveAssignment(user, scope, term, db))) throw notFound();
+    const lock = lockState(term, await loadPublication(db, scope));
+    if (lock.locked && lock.reason) throw resultsLocked(lock.reason);
+    return term;
+  }
+
+  private async hasActiveAssignment(
+    user: PolicyUser,
+    scope: { classId: string; subjectId: string },
+    term: TermScope,
+    db: Db,
+  ): Promise<boolean> {
+    const count = await db.teachingAssignment.count({
+      where: {
+        classId: scope.classId,
+        subjectId: scope.subjectId,
+        sessionId: term.sessionId,
+        endedAt: null,
+        teacher: { userId: user.userId },
+      },
+    });
+    return count > 0;
+  }
+
+  /** Comments read (BE-4.3): Admins, or the active class teacher for the term's session. */
+  async assertCanViewComments(
+    user: PolicyUser,
+    scope: { classId: string; termId: string },
+    db: Db = this.prisma,
+  ): Promise<TermScope> {
+    const term = await loadTerm(db, scope.termId);
+    if (this.isAdmin(user)) return term;
+    if (
+      user.role === Role.TEACHER &&
+      (await this.activeClassTeacher(user, scope.classId, term, db))
+    ) {
+      return term;
+    }
     throw notFound();
   }
 
-  /** BE-4.3: active class teacher of the class for the term's session; not published. */
-  // eslint-disable-next-line @typescript-eslint/require-await -- body arrives in BE-4.3
+  /**
+   * BE-4.3 (ADR-0007): the active class teacher of the class for the term's session → else
+   * 404 (a subject teacher of the class is not enough); unlocked → else 423. Returns the term
+   * and the teacher's id. Call inside the save transaction after `lockClassTerm`.
+   */
   async assertCanEditComments(
-    _user: PolicyUser,
-    _scope: { classId: string; termId: string },
-  ): Promise<void> {
-    throw notFound();
+    user: PolicyUser,
+    scope: { classId: string; termId: string },
+    db: Db = this.prisma,
+  ): Promise<{ term: TermScope; teacherId: string }> {
+    if (user.role !== Role.TEACHER) throw notFound();
+    const term = await loadTerm(db, scope.termId);
+    const teacherId = await this.activeClassTeacher(user, scope.classId, term, db);
+    if (!teacherId) throw notFound();
+    const lock = lockState(term, await loadPublication(db, scope));
+    if (lock.locked && lock.reason) throw resultsLocked(lock.reason);
+    return { term, teacherId };
   }
 
-  /** BE-4.6: Admin, or the student themself once the class and term are published. */
-  // eslint-disable-next-line @typescript-eslint/require-await -- body arrives in BE-4.6
+  private async activeClassTeacher(
+    user: PolicyUser,
+    classId: string,
+    term: TermScope,
+    db: Db,
+  ): Promise<string | null> {
+    const row = await db.classTeacherAssignment.findFirst({
+      where: {
+        classId,
+        sessionId: term.sessionId,
+        endedAt: null,
+        teacher: { userId: user.userId },
+      },
+      select: { teacherId: true },
+    });
+    return row?.teacherId ?? null;
+  }
+
+  /**
+   * Report card read (ADR-0007): Admins any enrollment, any status. A student only their own
+   * enrollment, and only while the class and term are published; everything else → 404.
+   */
   async assertCanViewStudentResults(
     user: PolicyUser,
-    _scope: { studentId: string; termId: string },
+    scope: { enrollmentId: string; termId: string },
   ): Promise<void> {
     if (this.isAdmin(user)) return;
+    if (user.role === Role.STUDENT) {
+      const own = await this.prisma.enrollment.count({
+        where: { id: scope.enrollmentId, student: { userId: user.userId } },
+      });
+      if (own > 0 && (await loadCurrentSnapshot(this.prisma, scope))) return;
+    }
     throw notFound();
   }
 }

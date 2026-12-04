@@ -9,7 +9,6 @@ import {
   ErrorCode,
   type Paginated,
   Role,
-  SETTING_DEFAULTS,
   toSkipTake,
   type UpdateAdminRequest,
 } from '@asafa/shared';
@@ -19,6 +18,7 @@ import { AppException } from '../../infra/http/app.exception';
 import { PrismaService, type Tx } from '../../infra/prisma/prisma.service';
 import { type AuditActor, AuditService } from '../audit/audit.service';
 import { notFound } from '../auth/policy.service';
+import { SettingsService } from '../settings/settings.service';
 import { UserAccountsService } from '../users/user-accounts.service';
 
 /** Serialises admin-count checks so two creates cannot both pass the limit. */
@@ -46,11 +46,12 @@ export class AdminsService {
     private readonly prisma: PrismaService,
     private readonly accounts: UserAccountsService,
     private readonly audit: AuditService,
+    private readonly settings: SettingsService,
   ) {}
 
-  /** `limits.maxAdmins`; read from the SchoolSetting table once it exists (BE-4.1). */
-  maxAdmins(): number {
-    return SETTING_DEFAULTS['limits.maxAdmins'];
+  /** `limits.maxAdmins` school setting (BE-4.1); only the Super Admin can change it. */
+  maxAdmins(db: Tx | PrismaService = this.prisma): Promise<number> {
+    return this.settings.get('limits.maxAdmins', db);
   }
 
   async list(query: AdminListQuery): Promise<Paginated<Admin>> {
@@ -175,7 +176,7 @@ export class AdminsService {
   private async assertBelowLimit(tx: Tx): Promise<void> {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(${ADMIN_LIMIT_LOCK})`;
     const active = await tx.user.count({ where: { role: Role.ADMIN, status: 'ACTIVE' } });
-    const max = this.maxAdmins();
+    const max = await this.maxAdmins(tx);
     if (active >= max) {
       throw new AppException(
         409,

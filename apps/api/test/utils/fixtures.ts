@@ -199,3 +199,32 @@ export async function createSchoolBasics(prisma: PrismaService) {
   const jss1 = await createClass(prisma, { name: 'JSS1', level: 'JSS', sortOrder: 10 });
   return { session, jss1 };
 }
+
+/** An active teaching assignment (BE-2.3) for (teacher, class, subject, session). */
+export async function createTeachingAssignment(
+  prisma: PrismaService,
+  options: { teacherId: string; classId: string; subjectId: string; sessionId: string },
+): Promise<string> {
+  const row = await prisma.teachingAssignment.create({ data: options });
+  return row.id;
+}
+
+/** An active class teacher role (BE-2.3) for (teacher, class, session). */
+export async function createClassTeacher(
+  prisma: PrismaService,
+  options: { teacherId: string; classId: string; sessionId: string },
+): Promise<string> {
+  const row = await prisma.classTeacherAssignment.create({ data: options });
+  return row.id;
+}
+
+/** SS students choose their subjects (BE-2.4). */
+export async function chooseSubjects(
+  prisma: PrismaService,
+  enrollmentId: string,
+  subjectIds: string[],
+): Promise<void> {
+  await prisma.studentSubject.createMany({
+    data: subjectIds.map((subjectId) => ({ enrollmentId, subjectId })),
+  });
+}

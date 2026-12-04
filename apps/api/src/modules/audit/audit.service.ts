@@ -44,4 +44,24 @@ export class AuditService {
       },
     });
   }
+
+  /** Many rows in one insert (score saves write one row per changed result, ADR-0009). */
+  async recordMany(tx: Tx, entries: readonly AuditEntry[]): Promise<void> {
+    if (entries.length === 0) return;
+    const { requestId, ip } = currentRequestContext();
+    await tx.auditLog.createMany({
+      data: entries.map((entry) => ({
+        actorUserId: entry.actor?.userId ?? null,
+        actorRole: entry.actor?.role ?? null,
+        action: entry.action,
+        entityType: entry.entityType,
+        entityId: entry.entityId ?? null,
+        before: entry.before,
+        after: entry.after,
+        meta: entry.meta,
+        ip: ip ?? null,
+        requestId: requestId ?? null,
+      })),
+    });
+  }
 }

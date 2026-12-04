@@ -20,7 +20,7 @@ import { api, CSRF, sessionCookieFrom } from './utils/http';
 import { resetDatabase } from './utils/reset-database';
 
 /**
- * ADR-0017 access matrix: every protected BE-1 and BE-2 endpoint as every role. `ok` means the role
+ * ADR-0017 access matrix: every protected BE-1 to BE-4 endpoint as every role. `ok` means the role
  * got past authentication, authorisation and scope (any status but 401/403/404); `403` is a
  * role refusal; `404` is out of scope (never confirm existence); `401` is no session.
  */
@@ -402,10 +402,115 @@ const ROWS: Row[] = [
     expect: ADMINS_ONLY,
   },
 
+  // BE-4.1 settings and grade bands. Bodies are invalid (400 for admins), so nothing changes.
+  { method: 'get', path: () => '/settings', expect: ADMINS_ONLY },
+  { method: 'patch', path: () => '/settings', body: {}, expect: ADMINS_ONLY },
+  { method: 'put', path: () => '/settings/logo', expect: ADMINS_ONLY },
+  {
+    method: 'get',
+    path: () => '/grade-bands',
+    expect: { teacher: 'ok', admin: 'ok', superAdmin: 'ok', default: 403 },
+  },
+  { method: 'put', path: () => '/grade-bands', body: {}, expect: ADMINS_ONLY },
+
+  // BE-4.2 score sheets. The matrix teacher has no assignment: 404 (never confirm the sheet).
+  {
+    method: 'get',
+    path: (ids) =>
+      `/score-sheets?classId=${ids.ssClass}&subjectId=${ids.subject}&termId=${ids.term}`,
+    expect: { teacher: 404, admin: 'ok', superAdmin: 'ok', default: 403 },
+  },
+  {
+    method: 'put',
+    path: () => '/score-sheets',
+    body: { classId: MISSING_ID, subjectId: MISSING_ID, termId: MISSING_ID, rows: [] },
+    expect: { teacher: 'ok', default: 403 },
+  },
+
+  // BE-4.3 comments. The matrix teacher is not a class teacher: 404.
+  {
+    method: 'get',
+    path: (ids) => `/classes/${ids.ssClass}/terms/${ids.term}/comments`,
+    expect: { teacher: 404, admin: 'ok', superAdmin: 'ok', default: 403 },
+  },
+  {
+    method: 'put',
+    path: (ids) => `/classes/${ids.ssClass}/terms/${ids.term}/comments`,
+    body: { rows: [{ enrollmentId: MISSING_ID, classTeacherComment: 'x' }] },
+    expect: { teacher: 404, default: 403 },
+  },
+  {
+    method: 'put',
+    path: (ids) => `/classes/${ids.ssClass}/terms/${ids.term}/principal-comments`,
+    body: { rows: [] },
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'get',
+    path: () => '/comment-bank',
+    expect: { teacher: 'ok', admin: 'ok', superAdmin: 'ok', default: 403 },
+  },
+
+  // BE-4.4 admin review and report cards. The matrix student's card is another student's: 404.
+  { method: 'get', path: (ids) => `/terms/${ids.term}/results-overview`, expect: ADMINS_ONLY },
+  {
+    method: 'get',
+    path: (ids) => `/classes/${ids.ssClass}/terms/${ids.term}/review`,
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'get',
+    path: (ids) => `/report-cards/${ids.enrollment}/${ids.term}`,
+    expect: { admin: 'ok', superAdmin: 'ok', student: 404, otherStudent: 404, default: 403 },
+  },
+
+  // BE-4.5 publishing. Admins only: teachers cannot publish (brief §4).
+  {
+    method: 'get',
+    path: (ids) => `/classes/${ids.ssClass}/terms/${ids.term}/publication`,
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'post',
+    path: (ids) => `/classes/${ids.ssClass}/terms/${ids.term}/publish`,
+    body: { notifyParents: false },
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'post',
+    path: (ids) => `/classes/${ids.ssClass}/terms/${ids.term}/unpublish`,
+    body: { reason: 'Matrix check, nothing to undo.' },
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'post',
+    path: (ids) => `/classes/${ids.ssClass}/terms/${ids.term}/edit-window`,
+    body: { until: '2026-01-01T00:00:00.000Z' },
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'post',
+    path: (ids) => `/terms/${ids.term}/publish-ready`,
+    body: { notifyParents: false },
+    expect: ADMINS_ONLY,
+  },
+
+  // BE-4.6 student results. Nothing is published in the matrix: the card is 404.
+  {
+    method: 'get',
+    path: () => '/me/results',
+    expect: { student: 'ok', otherStudent: 'ok', default: 403 },
+  },
+  {
+    method: 'get',
+    path: (ids) => `/me/results/${ids.term}`,
+    expect: { student: 404, otherStudent: 404, default: 403 },
+  },
+
   { method: 'post', path: () => '/auth/logout', expect: LOGGED_IN },
 ];
 
-describe('access matrix (BE-1, BE-2, BE-3)', () => {
+describe('access matrix (BE-1 to BE-4)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let redis: RedisService;
@@ -535,8 +640,8 @@ describe('access matrix (BE-1, BE-2, BE-3)', () => {
     }
   });
 
-  it('every BE-1, BE-2 and BE-3 route is in the matrix', () => {
+  it('every BE-1 to BE-4 route is in the matrix', () => {
     // Keep in step with app.routes.spec.ts: a new route must be added above.
-    expect(ROWS).toHaveLength(31 + 39 + 10);
+    expect(ROWS).toHaveLength(31 + 39 + 10 + 5 + 2 + 4 + 3 + 5 + 2);
   });
 });

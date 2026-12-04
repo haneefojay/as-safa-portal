@@ -586,7 +586,7 @@ export class EnrollmentService {
             withResults.map((id) => ({ path: ['subjectIds', id], message: 'Has scores.' })),
           );
         }
-        await this.results.softDeleteForSubjects(tx, { ...scope, subjectIds: withResults });
+        await this.results.softDeleteForSubjects(tx, actor, { ...scope, subjectIds: withResults });
       }
       await tx.studentSubject.deleteMany({
         where: { enrollmentId: enrollment.id, subjectId: { in: removed } },

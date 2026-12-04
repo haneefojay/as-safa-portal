@@ -117,12 +117,12 @@ Tick when merged to `main`.
 | BE-3.1 Templates | [x] | | FE-3.1 Import wizard | [ ] |
 | BE-3.2 Stage and validate | [x] | | | |
 | BE-3.3 Commit, credentials | [x] | | | |
-| BE-4.1 Scoring, settings | [ ] | | FE-4.1 Score entry | [ ] |
-| BE-4.2 Score sheets | [ ] | | FE-4.2 Comments | [ ] |
-| BE-4.3 Comments | [ ] | | FE-4.3 Overview and review | [ ] |
-| BE-4.4 Review | [ ] | | FE-4.4 Publish | [ ] |
-| BE-4.5 Publish | [ ] | | FE-4.5 Settings | [ ] |
-| BE-4.6 Student results | [ ] | | | |
+| BE-4.1 Scoring, settings | [x] | | FE-4.1 Score entry | [ ] |
+| BE-4.2 Score sheets | [x] | | FE-4.2 Comments | [ ] |
+| BE-4.3 Comments | [x] | | FE-4.3 Overview and review | [ ] |
+| BE-4.4 Review | [x] | | FE-4.4 Publish | [ ] |
+| BE-4.5 Publish | [x] | | FE-4.5 Settings | [ ] |
+| BE-4.6 Student results | [x] | | | |
 | BE-5.1 Report card PDF | [ ] | | FE-5.1 Report card component | [ ] |
 | BE-5.2 Class PDF job | [ ] | | FE-5.2 Student results | [ ] |
 | BE-5.3 Broadsheet | [ ] | | FE-5.3 Bulk print | [ ] |
