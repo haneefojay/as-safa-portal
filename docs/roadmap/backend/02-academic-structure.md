@@ -61,6 +61,7 @@
 | POST | `/teaching-assignments` | ADMIN, SUPER_ADMIN | `{ teacherId, classId, subjectId, sessionId }`. If another teacher is active for that slot → 409 with that teacher's name, unless `replace: true` (ends theirs) |
 | POST | `/teaching-assignments/bulk` | ADMIN, SUPER_ADMIN | `{ teacherId, sessionId, items: [{ classId, subjectId }] }` (e.g. Chemistry in SS1–SS3 in one go) |
 | POST | `/teaching-assignments/:id/end` | ADMIN, SUPER_ADMIN | Sets `endedAt` |
+| GET | `/classes/:id/class-teacher?sessionId=` | ADMIN, SUPER_ADMIN | `{ classTeacher \| null }`, the active class teacher (defaults to current session). Added for FE-2.3's Teachers tab (Haneef, 4 Dec 2026) |
 | PUT | `/classes/:id/class-teacher` | ADMIN, SUPER_ADMIN | `{ teacherId, sessionId }` (ends the previous one) |
 | POST | `/teachers/:id/handover` | ADMIN, SUPER_ADMIN | `{ toTeacherId, sessionId }`: moves all active assignments and class-teacher role to the new teacher (one transaction, audited) |
 | GET | `/me/assignments` | TEACHER | Own active assignments for the current session with class, subject, student count, and score completion for the active term (completion filled in BE-4) |
@@ -82,8 +83,8 @@
 | PATCH | `/enrollments/:id` | ADMIN, SUPER_ADMIN | Change class (same session, only if no results yet, else 409) or department |
 | GET | `/enrollments/:id/subjects` | ADMIN, SUPER_ADMIN | SS: offered + available + groups; non-SS: derived class subjects (read only) |
 | PUT | `/enrollments/:id/subjects` | ADMIN, SUPER_ADMIN | SS only: `{ subjectIds[] }` |
-| GET | `/classes/:id/subject-matrix?sessionId=` | ADMIN, SUPER_ADMIN | SS: students × available subjects with ticks (for fast bulk ticking) |
-| PUT | `/classes/:id/subject-matrix` | ADMIN, SUPER_ADMIN | `{ sessionId, rows: [{ enrollmentId, subjectIds[] }] }` validates every row, all-or-nothing, returns per-row errors |
+| GET | `/classes/:id/subject-matrix?sessionId=` | ADMIN, SUPER_ADMIN | SS: students × available subjects with ticks (for fast bulk ticking). Each row has `previousSubjectIds`: last session's subjects this class still offers, for FE-2.3's "Copy previous session" as a local edit (Haneef, 4 Dec 2026) |
+| PUT | `/classes/:id/subject-matrix` | ADMIN, SUPER_ADMIN | `{ sessionId, rows: [{ enrollmentId, subjectIds[] }] }` validates every row, all-or-nothing, returns per-row errors (400 `VALIDATION_FAILED`, `details` paths `['rows', i, 'subjectIds']`, including group conflicts) |
 | POST | `/enrollments/:id/subjects/copy-previous` | ADMIN, SUPER_ADMIN | Copy subjects from the previous session's enrollment (only subjects still available) |
 
 **Rules**

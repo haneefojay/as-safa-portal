@@ -1,5 +1,5 @@
 import 'server-only';
-import { type MeResponse, type Role } from '@asafa/shared';
+import { type AcademicContext, type MeResponse, type Role } from '@asafa/shared';
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
@@ -66,3 +66,11 @@ export async function requireRole(...roles: Role[]): Promise<MeResponse> {
   if (!me || !roles.includes(me.user.role)) notFound();
   return me;
 }
+
+/**
+ * The active session and term (`GET /academic-context`), cached per request so the portal header
+ * and the page share one call. Throws like `apiServer`; callers decide whether that is fatal.
+ */
+export const getAcademicContext = cache((): Promise<AcademicContext> =>
+  apiServer<AcademicContext>('/academic-context'),
+);

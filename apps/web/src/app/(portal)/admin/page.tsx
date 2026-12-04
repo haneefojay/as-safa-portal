@@ -1,4 +1,3 @@
-import type { AcademicContext } from '@asafa/shared';
 import { UserPlus } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -7,7 +6,7 @@ import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardLabel } from '@/components/ui/card';
 import { termLabel } from '@/lib/academic';
-import { apiServer, getCurrentUser } from '@/lib/api-server';
+import { getAcademicContext, getCurrentUser } from '@/lib/api-server';
 import { formatDate } from '@/lib/dates';
 
 export const metadata: Metadata = { title: 'Admin home' };
@@ -18,10 +17,7 @@ export const metadata: Metadata = { title: 'Admin home' };
  * announcements: FE-6, enquiries count: FE-8).
  */
 export default async function AdminHomePage() {
-  const [me, context] = await Promise.all([
-    getCurrentUser(),
-    apiServer<AcademicContext>('/academic-context'),
-  ]);
+  const [me, context] = await Promise.all([getCurrentUser(), getAcademicContext()]);
   const term = termLabel(context);
   const { activeTerm } = context;
 

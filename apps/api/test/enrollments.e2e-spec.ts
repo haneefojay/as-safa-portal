@@ -280,6 +280,38 @@ describe('enrollments and SS subject selection (BE-2.4)', () => {
       await api(app, cookie).get(`/classes/${s.jss1.id}/subject-matrix`).expect(400);
     });
 
+    it("offers each row's previous-session subjects that the class still offers", async () => {
+      const { student, enrollmentId } = await ssStudent();
+      await addClassSubjects(prisma, s.ss1.id, s.previous.id, [
+        s.english.id,
+        s.lit.id,
+        s.fishery.id,
+      ]);
+      const old = await enroll(prisma, {
+        studentId: student.studentId,
+        sessionId: s.previous.id,
+        classId: s.ss1.id,
+        departmentId: s.science.id,
+      });
+      await prisma.studentSubject.createMany({
+        data: [s.lit.id, s.fishery.id, s.english.id].map((subjectId) => ({
+          enrollmentId: old,
+          subjectId,
+        })),
+      });
+      const fresh = await ssStudent();
+      const res = await api(app, cookie).get(`/classes/${s.ss1.id}/subject-matrix`).expect(200);
+      const rows = res.body.rows as { enrollmentId: string; previousSubjectIds: string[] }[];
+      // Literature is no longer offered by SS1; the rest come back in the class's order.
+      expect(rows.find((r) => r.enrollmentId === enrollmentId)?.previousSubjectIds).toEqual([
+        s.english.id,
+        s.fishery.id,
+      ]);
+      expect(rows.find((r) => r.enrollmentId === fresh.enrollmentId)?.previousSubjectIds).toEqual(
+        [],
+      );
+    });
+
     it("one bad row returns that row's error and saves nothing", async () => {
       const a = await ssStudent();
       const b = await ssStudent();
