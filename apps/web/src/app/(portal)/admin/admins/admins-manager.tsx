@@ -217,7 +217,7 @@ export function AdminsManager({ maxAdmins }: { maxAdmins: number }) {
       <ConfirmDialog
         open={action === 'reset'}
         onOpenChange={close}
-        title={`Reset ${target?.displayName ?? ''}'s password?`}
+        title={`Reset ${target?.displayName ?? ''}’s password?`}
         description="They are logged out on every device and must choose a new password when they next log in. You will see the new password once."
         confirmLabel="Reset password"
         onConfirm={async () => {
@@ -235,14 +235,14 @@ export function AdminsManager({ maxAdmins }: { maxAdmins: number }) {
         open={action === 'revoke'}
         onOpenChange={close}
         destructive
-        title={`Revoke ${target?.displayName ?? ''}'s access?`}
+        title={`Revoke ${target?.displayName ?? ''}’s access?`}
         description="They are logged out at once and cannot log in again. Their past work stays in the audit log, and you can restore them later."
         confirmLabel="Revoke access"
         onConfirm={async () => {
           if (!target) return;
           await apiClient.post<Admin>(`/admins/${target.id}/revoke`);
           setAction(null);
-          toast.success(`${target.displayName}'s access is revoked.`);
+          toast.success(`${target.displayName}’s access is revoked.`);
           await refresh();
         }}
       />
@@ -250,7 +250,7 @@ export function AdminsManager({ maxAdmins }: { maxAdmins: number }) {
       <ConfirmDialog
         open={action === 'restore'}
         onOpenChange={close}
-        title={`Restore ${target?.displayName ?? ''}'s access?`}
+        title={`Restore ${target?.displayName ?? ''}’s access?`}
         description="They can log in again with a new password, which you will see once."
         confirmLabel="Restore access"
         onConfirm={async () => {

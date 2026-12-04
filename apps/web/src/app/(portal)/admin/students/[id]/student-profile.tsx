@@ -240,7 +240,7 @@ export function StudentProfile({
       <ConfirmDialog
         open={dialog === 'reset'}
         onOpenChange={(open) => setDialog(open ? 'reset' : null)}
-        title={`Reset ${name}'s password?`}
+        title={`Reset ${name}’s password?`}
         description="They are logged out on every phone and must choose a new password when they next log in. You will see the new password once."
         confirmLabel="Reset password"
         onConfirm={async () => {

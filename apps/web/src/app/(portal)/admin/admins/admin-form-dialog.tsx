@@ -36,7 +36,7 @@ export function AdminFormDialog({ open, onOpenChange, admin, onSubmit }: AdminFo
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{admin ? `Change ${admin.displayName}'s name` : 'Add an Admin'}</DialogTitle>
+          <DialogTitle>{admin ? `Change ${admin.displayName}’s name` : 'Add an Admin'}</DialogTitle>
           <DialogDescription>
             {admin
               ? 'This is the name shown in the portal and the audit log.'

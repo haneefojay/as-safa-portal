@@ -256,7 +256,7 @@ export function TeacherProfile({
       <ConfirmDialog
         open={dialog === 'reset'}
         onOpenChange={(open) => setDialog(open ? 'reset' : null)}
-        title={`Reset ${name}'s password?`}
+        title={`Reset ${name}’s password?`}
         description="They are logged out on every device and must choose a new password when they next log in. You will see the new password once."
         confirmLabel="Reset password"
         onConfirm={async () => {
@@ -279,8 +279,8 @@ export function TeacherProfile({
           setDialog(null);
           toast.success(
             handedOverTo
-              ? `Classes handed over to ${handedOverTo}. ${name}'s access is revoked.`
-              : `${name}'s access is revoked.`,
+              ? `Classes handed over to ${handedOverTo}. ${name}’s access is revoked.`
+              : `${name}’s access is revoked.`,
           );
         }}
       />
@@ -288,7 +288,7 @@ export function TeacherProfile({
       <ConfirmDialog
         open={dialog === 'restore'}
         onOpenChange={(open) => setDialog(open ? 'restore' : null)}
-        title={`Restore ${name}'s access?`}
+        title={`Restore ${name}’s access?`}
         description="They can log in again with a new password, which you will see once. Assign their classes again under Academics, Assignments."
         confirmLabel="Restore access"
         onConfirm={async () => {
