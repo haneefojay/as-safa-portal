@@ -4,7 +4,8 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", "openapi.json", ".next/**", "!.next/cache/**"]
+      "outputs": ["dist/**", "openapi.json", ".next/**", "!.next/cache/**"],
+      "env": ["PROXY_API", "API_INTERNAL_URL"]
     },
     "dev": {
       "dependsOn": ["^build"],

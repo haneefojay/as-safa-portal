@@ -1,15 +1,17 @@
 import 'server-only';
 import { type MeResponse, type Role } from '@asafa/shared';
 import { cookies } from 'next/headers';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 import { serverEnv } from '@/env';
 import { ApiError, toApiError } from './api-client';
+import { CHANGE_PASSWORD_PATH } from './auth-redirect';
 import { SESSION_COOKIE } from './session-cookie';
 
 /**
  * Server-side API call (server components, route handlers). Forwards only the session cookie to
- * `API_INTERNAL_URL`, never caches, and throws ApiError in the ADR-0004 shape.
+ * `API_INTERNAL_URL`, never caches, and throws ApiError in the ADR-0004 shape (or redirects to
+ * the change-password form while one is required).
  */
 export async function apiServer<T>(path: string, init: RequestInit = {}): Promise<T> {
   const sid = (await cookies()).get(SESSION_COOKIE)?.value;
@@ -29,7 +31,13 @@ export async function apiServer<T>(path: string, init: RequestInit = {}): Promis
       message: 'The web server could not reach the API.',
     });
   }
-  if (!response.ok) throw await toApiError(response);
+  if (!response.ok) {
+    const error = await toApiError(response);
+    // A pending password change blocks every call but /auth/me, logout and the change itself.
+    // The portal layout redirects too, but pages render alongside it, so their calls land here.
+    if (error.code === 'PASSWORD_CHANGE_REQUIRED') redirect(CHANGE_PASSWORD_PATH);
+    throw error;
+  }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }

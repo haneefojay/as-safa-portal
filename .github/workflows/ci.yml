@@ -78,17 +78,54 @@ jobs:
 
   playwright:
     name: Playwright (web)
-    # ADR-0017: on PRs labelled `e2e` and on main.
+    # ADR-0017: on PRs labelled `e2e` and on main. Runs the built web app against a real API,
+    # migrated and seeded, so flow 1 (FE-1) exercises login, sessions and the database.
     if: github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'e2e')
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: asafa
+          POSTGRES_PASSWORD: asafa_test_password
+          POSTGRES_DB: asafa_e2e
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U asafa -d asafa_e2e"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 20
 
     env:
       TURBO_TELEMETRY_DISABLED: '1'
       NEXT_TELEMETRY_DISABLED: '1'
+      # Web (playwright.config.ts serves it on 127.0.0.1:3100). No Nginx here, so the build
+      # proxies /api to the API itself.
       API_INTERNAL_URL: http://127.0.0.1:4000
+      PROXY_API: 'true'
       NEXT_PUBLIC_APP_NAME: As-Safa Academy
       REVALIDATE_SECRET: ci-revalidate-secret-000000000000000000
+      # API (throwaway values; nothing here is a real secret).
+      DATABASE_URL: postgresql://asafa:asafa_test_password@127.0.0.1:5432/asafa_e2e
+      REDIS_URL: redis://127.0.0.1:6379/0
+      APP_ORIGIN: http://127.0.0.1:3100
+      WEB_INTERNAL_URL: http://127.0.0.1:3100
+      API_PORT: '4000'
+      CREDENTIALS_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      STORAGE_DIR: ${{ runner.temp }}/storage
+      SMS_PROVIDER: fake
+      SMS_SENDER_ID: ASAFA
+      SMS_RATE_PER_SECOND: '5'
+      SMS_WEBHOOK_SECRET: ci-sms-webhook-secret
+      SEED_SUPERADMIN_PASSWORD: ci-seed-superadmin-password
 
     steps:
       - uses: actions/checkout@v7
@@ -103,11 +140,34 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      - name: Build web
-        run: pnpm turbo run build --filter=@asafa/web
+      - name: Build API and web
+        run: pnpm turbo run build --filter=@asafa/api --filter=@asafa/web
+
+      - name: Migrate and seed
+        run: |
+          pnpm --filter @asafa/api db:deploy
+          pnpm --filter @asafa/api db:seed
+
+      - name: Start API
+        working-directory: apps/api
+        env:
+          # `test`: plain-HTTP session cookies (no TLS here) and no .env file.
+          NODE_ENV: test
+        run: |
+          nohup node --enable-source-maps dist/main.js > "$RUNNER_TEMP/api.log" 2>&1 &
+          for attempt in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:4000/api/v1/health > /dev/null && exit 0
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/api.log"
+          exit 1
 
       - name: Install Chromium
         run: pnpm --filter @asafa/web exec playwright install --with-deps chromium
 
       - name: Playwright
         run: pnpm --filter @asafa/web test:pw
+
+      - name: API log
+        if: failure()
+        run: cat "$RUNNER_TEMP/api.log"

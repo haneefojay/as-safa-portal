@@ -25,8 +25,9 @@ const nextConfig: NextConfig = {
   pageExtensions: isProduction ? ['tsx', 'ts'] : ['dev.tsx', 'tsx', 'ts'],
   transpilePackages: ['@asafa/shared'],
   rewrites() {
-    // In production Nginx sends /api to the API container; Next.js never proxies it.
-    if (isProduction) return Promise.resolve([]);
+    // In production Nginx sends /api to the API container; Next.js never proxies it. The
+    // Playwright job has no Nginx, so its production build opts in with PROXY_API=true.
+    if (isProduction && process.env.PROXY_API !== 'true') return Promise.resolve([]);
     const target = process.env.API_INTERNAL_URL ?? 'http://localhost:4000';
     return Promise.resolve([{ source: '/api/:path*', destination: `${target}/api/:path*` }]);
   },
