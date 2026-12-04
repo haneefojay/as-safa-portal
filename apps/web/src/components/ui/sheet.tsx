@@ -30,7 +30,7 @@ export function SheetContent({
       <SheetPrimitive.Overlay className="fixed inset-0 z-50 bg-ink-900/40 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
       <SheetPrimitive.Content
         className={cn(
-          'fixed z-50 flex flex-col overflow-y-auto border-line bg-paper shadow-2 duration-200',
+          'fixed z-50 flex flex-col overflow-y-auto overscroll-contain border-line bg-paper pb-[env(safe-area-inset-bottom)] shadow-2 duration-200',
           'data-[state=open]:animate-in data-[state=closed]:animate-out',
           sideClasses[side],
           className,

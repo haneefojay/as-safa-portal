@@ -24,8 +24,8 @@ export const buttonVariants = cva(
       },
       size: {
         md: 'h-11 px-4 text-body',
-        // Dense toolbars and table rows on desktop only; keep 44 px targets on touch screens.
-        sm: 'h-11 px-3 text-small sm:h-9',
+        // Dense toolbars and table rows with a mouse only; touch screens keep 44 px targets.
+        sm: 'h-11 px-3 text-small pointer-fine:h-9',
         icon: 'size-11',
       },
       block: {
@@ -54,13 +54,14 @@ export function Button({
   disabled,
   children,
   type,
+  onClick,
   ...props
 }: ButtonProps) {
   const classes = cn(buttonVariants({ variant, size, block }), className);
 
   if (asChild) {
     return (
-      <Slot.Root className={classes} {...props}>
+      <Slot.Root className={classes} onClick={onClick} {...props}>
         {children}
       </Slot.Root>
     );
@@ -70,8 +71,11 @@ export function Button({
     <button
       type={type ?? 'button'}
       className={classes}
-      disabled={disabled === true || loading}
+      disabled={disabled}
+      // Not `disabled` while loading: that would drop keyboard focus to <body>.
+      aria-disabled={loading || undefined}
       aria-busy={loading || undefined}
+      onClick={loading ? (event) => event.preventDefault() : onClick}
       {...props}
     >
       {loading ? (

@@ -20,6 +20,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  // Android Chrome: shrink the page when the keyboard opens, so dialogs stay above it.
+  interactiveWidget: 'resizes-content',
   themeColor: BRAND_THEME_COLOUR,
 };
 

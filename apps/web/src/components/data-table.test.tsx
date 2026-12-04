@@ -1,7 +1,6 @@
 import type { ColumnDef } from '@tanstack/react-table';
 import { render, screen, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { DataTable } from './data-table';
 
 type Student = { id: string; name: string; admissionNumber: string; average: number };
@@ -21,48 +20,51 @@ const columns: ColumnDef<Student, unknown>[] = [
   { accessorKey: 'average', header: 'Average', meta: { label: 'Average', align: 'right' } },
 ];
 
-function mockScreenWidth(width: number) {
-  vi.stubGlobal(
-    'matchMedia',
-    vi.fn((query: string) => {
-      const max = /max-width:\s*([\d.]+)px/.exec(query);
-      const matches = max ? width <= Number(max[1]) : false;
-      return {
-        matches,
-        media: query,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-      };
-    }),
-  );
-}
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
-
 describe('DataTable', () => {
-  it('renders a table with right-aligned numbers above 640 px', () => {
-    mockScreenWidth(1280);
+  it('renders cards for phones and a table for wider screens, switched by CSS', () => {
     render(<DataTable columns={columns} data={students} getRowId={(s) => s.id} label="Students" />);
+    // Both exist in the HTML, so the first paint on a phone is already cards (no layout jump).
+    const list = screen.getByRole('list', { name: 'Students' });
+    expect(list).toHaveClass('sm:hidden');
+    const table = screen.getByRole('table', { name: 'Students' });
+    expect(table.parentElement).toHaveClass('hidden', 'sm:block');
+  });
+
+  it('right-aligns numbers in the table', () => {
+    render(
+      <DataTable
+        columns={columns}
+        data={students}
+        getRowId={(s) => s.id}
+        label="Students"
+        layout="table"
+      />,
+    );
     const table = screen.getByRole('table', { name: 'Students' });
     expect(within(table).getAllByRole('row')).toHaveLength(3);
     expect(within(table).getByRole('cell', { name: '78.4' })).toHaveClass('text-right');
+    expect(screen.queryByRole('list')).not.toBeInTheDocument();
   });
 
-  it('stacks rows as cards below 640 px', () => {
-    mockScreenWidth(360);
-    render(<DataTable columns={columns} data={students} getRowId={(s) => s.id} label="Students" />);
+  it('stacked mode shows one card per row with labelled values', () => {
+    render(
+      <DataTable
+        columns={columns}
+        data={students}
+        getRowId={(s) => s.id}
+        label="Students"
+        layout="stacked"
+      />,
+    );
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    const list = screen.getByRole('list', { name: 'Students' });
-    const cards = within(list).getAllByRole('listitem');
+    const cards = within(screen.getByRole('list', { name: 'Students' })).getAllByRole('listitem');
     expect(cards).toHaveLength(2);
-    expect(within(cards[0] as HTMLElement).getByText('Admission Number')).toBeInTheDocument();
-    expect(within(cards[0] as HTMLElement).getByText('ASA/2026/0142')).toBeInTheDocument();
+    const first = cards[0] as HTMLElement;
+    expect(within(first).getByText('Admission Number')).toBeInTheDocument();
+    expect(within(first).getByText('ASA/2026/0142')).toBeInTheDocument();
   });
 
   it('shows the empty state when there are no rows', () => {
-    mockScreenWidth(1280);
     render(
       <DataTable
         columns={columns}
@@ -73,25 +75,24 @@ describe('DataTable', () => {
       />,
     );
     expect(screen.getByText('No students in JSS2 A yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
-  it('opens a row with click or Enter', async () => {
-    mockScreenWidth(1280);
-    const onRowClick = vi.fn();
+  it('makes the primary cell a real link to the row page', () => {
     render(
       <DataTable
         columns={columns}
         data={students}
         getRowId={(s) => s.id}
         label="Students"
-        onRowClick={onRowClick}
+        layout="table"
+        getRowHref={(s) => `/admin/students/${s.id}`}
       />,
     );
-    const rows = screen.getAllByRole('row');
-    await userEvent.click(rows[1] as HTMLElement);
-    expect(onRowClick).toHaveBeenLastCalledWith(students[0]);
-    (rows[2] as HTMLElement).focus();
-    await userEvent.keyboard('{Enter}');
-    expect(onRowClick).toHaveBeenLastCalledWith(students[1]);
+    expect(screen.getByRole('link', { name: 'Bello, Aisha' })).toHaveAttribute(
+      'href',
+      '/admin/students/1',
+    );
+    expect(screen.getAllByRole('link')).toHaveLength(2);
   });
 });

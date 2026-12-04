@@ -29,9 +29,13 @@ type ComboboxProps = {
   placeholder?: string;
   searchPlaceholder?: string;
   emptyText?: string;
+  /** Adds a "Clear selection" option for optional fields. */
+  clearable?: boolean;
   disabled?: boolean;
   className?: string;
-} & Pick<React.ComponentProps<'button'>, 'id' | 'aria-describedby' | 'aria-invalid' | 'onBlur'>;
+  /** Called when the picker closes (react-hook-form's `onBlur`, for touched state). */
+  onBlur?: () => void;
+} & Pick<React.ComponentProps<'button'>, 'id' | 'aria-describedby' | 'aria-invalid'>;
 
 /** Searchable picker for classes, subjects and teachers. */
 export function Combobox({
@@ -41,7 +45,9 @@ export function Combobox({
   placeholder = 'Choose…',
   searchPlaceholder = 'Search…',
   emptyText = 'Nothing matches that search.',
+  clearable = false,
   disabled,
+  onBlur,
   className,
   ...triggerProps
 }: ComboboxProps) {
@@ -49,15 +55,18 @@ export function Combobox({
   const selected = options.find((option) => option.value === value) ?? null;
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) onBlur?.();
+      }}
+    >
       <PopoverTrigger asChild>
         <button
+          // A plain button (Radix adds aria-expanded and aria-controls); the search box inside is
+          // the real combobox, so screen readers are not told this button is one.
           type="button"
-          // Radix PopoverTrigger supplies aria-controls (the popover's id) at runtime.
-          // eslint-disable-next-line jsx-a11y/role-has-required-aria-props
-          role="combobox"
-          aria-expanded={open}
-          aria-haspopup="listbox"
           disabled={disabled}
           className={cn(
             controlClasses,
@@ -73,7 +82,7 @@ export function Combobox({
       </PopoverTrigger>
       <PopoverContent className="w-[var(--radix-popover-trigger-width)] min-w-64 p-0">
         <Command>
-          <CommandInput placeholder={searchPlaceholder} />
+          <CommandInput placeholder={searchPlaceholder} aria-label={searchPlaceholder} />
           <CommandList>
             <CommandEmpty>{emptyText}</CommandEmpty>
             {options.map((option) => (
@@ -82,8 +91,9 @@ export function Combobox({
                 value={option.value}
                 keywords={[option.label, ...(option.keywords ?? [])]}
                 onSelect={() => {
-                  onValueChange(option.value === value ? null : option.value);
+                  onValueChange(option.value);
                   setOpen(false);
+                  onBlur?.();
                 }}
               >
                 <Check
@@ -101,6 +111,21 @@ export function Combobox({
                 </span>
               </CommandItem>
             ))}
+            {clearable && selected ? (
+              <CommandItem
+                value="__clear__"
+                keywords={['clear', 'none']}
+                onSelect={() => {
+                  onValueChange(null);
+                  setOpen(false);
+                  onBlur?.();
+                }}
+                className="border-t border-line text-ink-600"
+              >
+                <span className="size-4 shrink-0" aria-hidden="true" />
+                Clear selection
+              </CommandItem>
+            ) : null}
           </CommandList>
         </Command>
       </PopoverContent>

@@ -753,7 +753,7 @@ export function ComponentsShowcase() {
             loading={tableState === 'loading'}
             sorting={sorting}
             onSortingChange={setSorting}
-            onRowClick={(row) => toast(`Open ${row.firstName} ${row.surname}`)}
+            getRowHref={(row) => `/admin/students/${row.id}`}
             pagination={{
               page,
               pageSize: 25,

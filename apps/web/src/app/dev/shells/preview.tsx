@@ -82,7 +82,14 @@ const OPTIONS: Array<{ shell: string; role?: Role; label: string }> = [
 
 function Switcher({ shell, role }: { shell: string; role: string }) {
   return (
-    <div data-print-hide className="flex flex-wrap gap-1 border-b border-line bg-subtle px-2 py-1">
+    <div
+      data-print-hide
+      className={cn(
+        'flex flex-wrap gap-1 border-b border-line bg-subtle px-2 py-1',
+        // The portal sidebar is fixed on desktop; keep the switcher beside it, not under it.
+        shell === 'portal' && 'lg:ml-[var(--sidebar-width)]',
+      )}
+    >
       {OPTIONS.map((option) => {
         const selected = option.shell === shell && (!option.role || option.role === role);
         const href = `/dev/shells?shell=${option.shell}${option.role ? `&role=${option.role}` : ''}`;
@@ -181,17 +188,14 @@ export function ShellsPreview({ shell, role }: { shell: string; role: string }) 
       <>
         <Switcher shell={shell} role={safeRole} />
         <SiteShell>
-          <main
-            id="main"
-            className="mx-auto max-w-[var(--content-max)] px-4 py-12 lg:px-8 lg:py-16"
-          >
+          <div className="mx-auto max-w-[var(--content-max)] px-4 py-12 lg:px-8 lg:py-16">
             <h1 className="max-w-2xl font-display text-display text-brand-900">
               A calm, disciplined place to learn, from Nursery to SS3.
             </h1>
             <p className="mt-4 max-w-xl text-body text-ink-600">
               TODO(content): the school&apos;s own words go here (FE-8).
             </p>
-          </main>
+          </div>
         </SiteShell>
       </>
     );

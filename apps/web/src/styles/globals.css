@@ -85,6 +85,19 @@
   html {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+    /* Keep focused fields clear of the portal's sticky top bar (phones and tablets). */
+    scroll-padding-top: 4.5rem;
+  }
+
+  @media (min-width: 64rem) {
+    html {
+      scroll-padding-top: 1rem;
+    }
+  }
+
+  /* ...and of the bottom tab bar for teachers and students. */
+  html:has([data-tab-bar]) {
+    scroll-padding-bottom: 5rem;
   }
 
   body {

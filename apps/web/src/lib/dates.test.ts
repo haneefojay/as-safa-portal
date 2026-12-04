@@ -22,6 +22,9 @@ describe('dates', () => {
     expect(isoDateToDisplay('2026-12-02')).toBe('02/12/2026');
     expect(displayDateToIso('2/12/2026')).toBe('2026-12-02');
     expect(displayDateToIso('02-12-2026')).toBe('2026-12-02');
+    expect(displayDateToIso(' 02 12  2026 ')).toBe('2026-12-02');
+    expect(displayDateToIso('02122026')).toBe('2026-12-02');
+    expect(displayDateToIso('2122026')).toBeNull();
     expect(displayDateToIso('30/02/2026')).toBeNull();
     expect(displayDateToIso('2026-12-02')).toBeNull();
   });

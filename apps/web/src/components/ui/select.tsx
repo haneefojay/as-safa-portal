@@ -78,7 +78,7 @@ export function SelectItem({
   return (
     <SelectPrimitive.Item
       className={cn(
-        'relative flex min-h-11 cursor-default items-center rounded-sm py-2 pr-9 pl-3 text-body outline-none select-none sm:min-h-9',
+        'relative flex min-h-11 cursor-default items-center rounded-sm py-2 pr-9 pl-3 text-body outline-none select-none pointer-fine:min-h-9',
         'data-[highlighted]:bg-brand-50 data-[highlighted]:text-brand-800 data-[disabled]:opacity-50',
         className,
       )}

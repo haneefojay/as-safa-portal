@@ -26,7 +26,10 @@ type FormFieldProps = {
   label: React.ReactNode;
   /** Short help under the control, e.g. "Students: Admission Number." */
   helper?: React.ReactNode;
-  /** Error text; when set the control is marked invalid and the message is announced. */
+  /**
+   * Error text; the control is marked invalid and the message is read with it. Forms must focus
+   * the first invalid field on submit (asafa-ui), which is when screen readers hear it.
+   */
   error?: string | undefined;
   /** Marks the label "(optional)". Required is the default, so it is not marked. */
   optional?: boolean;

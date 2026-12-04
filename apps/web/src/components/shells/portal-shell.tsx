@@ -52,7 +52,10 @@ function NavList({
                     aria-current={active ? 'page' : undefined}
                     className={cn(
                       'relative flex items-center gap-3 rounded-md px-3 transition-colors duration-150',
-                      dense ? 'min-h-9 text-[0.875rem]' : 'min-h-11 text-body',
+                      'focus-visible:outline-offset-[-2px]',
+                      dense
+                        ? 'min-h-11 text-[0.875rem] pointer-fine:min-h-9'
+                        : 'min-h-11 text-body',
                       active
                         ? 'bg-brand-50 font-semibold text-brand-700 before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-brand-500'
                         : 'text-ink-600 hover:bg-subtle hover:text-ink-900',
@@ -83,6 +86,7 @@ function TabBar({ groups, pathname }: { groups: NavGroup[]; pathname: string }) 
     <nav
       aria-label="Portal"
       data-print-hide
+      data-tab-bar
       className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       <ul
@@ -155,7 +159,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
       {/* Top bar (phones and tablets) */}
       <header
         data-print-hide
-        className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-paper/95 px-2 backdrop-blur-sm lg:hidden"
+        className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-paper px-2 lg:hidden"
       >
         {tabBar ? null : (
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>

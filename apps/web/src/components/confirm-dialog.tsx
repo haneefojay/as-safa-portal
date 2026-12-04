@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { friendlyMessage } from '@/lib/error-messages';
 
 type ConfirmDialogProps = {
   open: boolean;
@@ -29,7 +30,10 @@ type ConfirmDialogProps = {
   typeToConfirm?: string;
   /** Costly actions: the user must tick this statement to confirm. */
   acknowledgement?: string;
-  /** Runs the action; the dialog stays open with a spinner until it settles. */
+  /**
+   * Runs the action; the dialog stays open with a spinner until it settles. If it throws, the
+   * error is shown in the dialog and the user can try again or cancel; close it yourself on success.
+   */
   onConfirm: () => void | Promise<void>;
 };
 
@@ -48,6 +52,7 @@ export function ConfirmDialog({
   const [typed, setTyped] = React.useState('');
   const [ticked, setTicked] = React.useState(false);
   const [pending, setPending] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
   const typedId = React.useId();
   const tickId = React.useId();
 
@@ -60,16 +65,22 @@ export function ConfirmDialog({
     if (!next) {
       setTyped('');
       setTicked(false);
+      setError(null);
     }
     onOpenChange(next);
   }
 
-  async function handleConfirm() {
+  async function handleConfirm(event: React.FormEvent) {
+    event.preventDefault();
+    if (pending || !typedOk || !tickOk) return;
     setPending(true);
+    setError(null);
     try {
       await onConfirm();
       setTyped('');
       setTicked(false);
+    } catch (caught) {
+      setError(friendlyMessage(caught));
     } finally {
       setPending(false);
     }
@@ -87,47 +98,63 @@ export function ConfirmDialog({
           ) : null}
         </DialogHeader>
 
-        {typeToConfirm ? (
-          <div className="grid gap-1.5">
-            <Label htmlFor={typedId}>
-              Type <span className="font-bold">{typeToConfirm}</span> to confirm
-            </Label>
-            <Input
-              id={typedId}
-              value={typed}
-              autoComplete="off"
-              onChange={(event) => setTyped(event.target.value)}
-            />
-          </div>
-        ) : null}
+        <form className="grid gap-4" onSubmit={(event) => void handleConfirm(event)}>
+          {typeToConfirm ? (
+            <div className="grid gap-1.5">
+              <Label htmlFor={typedId}>
+                Type <span className="font-bold">{typeToConfirm}</span> to confirm
+              </Label>
+              <Input
+                id={typedId}
+                value={typed}
+                autoComplete="off"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                onChange={(event) => setTyped(event.target.value)}
+              />
+            </div>
+          ) : null}
 
-        {acknowledgement ? (
-          <div className="flex items-start gap-3">
-            <Checkbox
-              id={tickId}
-              className="mt-0.5"
-              checked={ticked}
-              onCheckedChange={(state) => setTicked(state === true)}
-            />
-            <Label htmlFor={tickId} className="font-normal">
-              {acknowledgement}
-            </Label>
-          </div>
-        ) : null}
+          {acknowledgement ? (
+            <div className="flex items-start gap-3">
+              <Checkbox
+                id={tickId}
+                className="mt-0.5"
+                checked={ticked}
+                onCheckedChange={(state) => setTicked(state === true)}
+              />
+              <Label htmlFor={tickId} className="font-normal">
+                {acknowledgement}
+              </Label>
+            </div>
+          ) : null}
 
-        <DialogFooter>
-          <Button variant="secondary" disabled={pending} onClick={() => handleOpenChange(false)}>
-            {cancelLabel}
-          </Button>
-          <Button
-            variant={destructive ? 'destructive' : 'primary'}
-            disabled={!typedOk || !tickOk}
-            loading={pending}
-            onClick={() => void handleConfirm()}
-          >
-            {confirmLabel}
-          </Button>
-        </DialogFooter>
+          {error ? (
+            <p role="alert" className="text-small text-danger-700">
+              {error}
+            </p>
+          ) : null}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={pending}
+              onClick={() => handleOpenChange(false)}
+            >
+              {cancelLabel}
+            </Button>
+            <Button
+              variant={destructive ? 'destructive' : 'primary'}
+              disabled={!typedOk || !tickOk}
+              loading={pending}
+              type="submit"
+            >
+              {confirmLabel}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

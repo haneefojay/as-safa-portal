@@ -46,7 +46,7 @@ export function DialogContent({
       <DialogPrimitive.Content
         className={cn(
           'fixed z-50 grid max-h-[90dvh] w-full gap-4 overflow-y-auto bg-paper p-5 shadow-2',
-          'inset-x-0 bottom-0 rounded-t-lg',
+          'inset-x-0 bottom-0 overscroll-contain rounded-t-lg pb-[max(1.25rem,env(safe-area-inset-bottom))]',
           'sm:inset-auto sm:top-1/2 sm:left-1/2 sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-lg sm:p-6',
           'duration-200 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-bottom-4',
           'data-[state=closed]:animate-out data-[state=closed]:fade-out-0 sm:data-[state=open]:slide-in-from-bottom-0 sm:data-[state=open]:zoom-in-95',

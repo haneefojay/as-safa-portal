@@ -5,10 +5,12 @@ import { buttonVariants } from '@/components/ui/button';
 import { SITE_NAV } from '@/config/navigation';
 import { cn } from '@/lib/utils';
 import { Crest, SCHOOL_NAME } from './crest';
+import { SiteMenu } from './site-menu';
 
 /**
- * Public website frame. Server component with no client JavaScript: the phone menu is a
- * <details> element, so it works on slow connections and with JavaScript off.
+ * Public website frame. A server component; the phone menu is a <details> element, so it works
+ * on slow connections and with JavaScript off. Pages render their content without a <main>:
+ * the shell provides it (the skip link's target).
  */
 export function SiteShell({ children }: { children: React.ReactNode }) {
   return (
@@ -54,7 +56,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
             </Link>
           </nav>
 
-          <details className="group ml-auto lg:hidden">
+          <SiteMenu className="group ml-auto lg:hidden">
             <summary className="inline-flex size-11 cursor-pointer list-none items-center justify-center rounded-md text-ink-900 hover:bg-subtle [&::-webkit-details-marker]:hidden">
               <Menu className="size-6 group-open:hidden" aria-hidden="true" />
               <X className="hidden size-6 group-open:block" aria-hidden="true" />
@@ -88,11 +90,13 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
                 </Link>
               </div>
             </nav>
-          </details>
+          </SiteMenu>
         </div>
       </header>
 
-      <div className="flex-1">{children}</div>
+      <main id="main" tabIndex={-1} className="flex-1 outline-none">
+        {children}
+      </main>
 
       <footer className="bg-brand-900 text-white">
         <div className="mx-auto grid max-w-[var(--content-max)] gap-8 px-4 py-10 sm:grid-cols-[2fr_1fr_1fr] lg:px-8">
@@ -111,24 +115,30 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
-                className="text-brand-100 hover:text-white hover:underline"
+                className="text-brand-100 hover:text-white hover:underline focus-visible:outline-white"
               >
                 {item.label}
               </Link>
             ))}
           </nav>
           <div className="grid content-start gap-2 text-small">
-            <Link href="/login" className="text-brand-100 hover:text-white hover:underline">
+            <Link
+              href="/login"
+              className="text-brand-100 hover:text-white hover:underline focus-visible:outline-white"
+            >
               Portal login
             </Link>
-            <Link href="/privacy" className="text-brand-100 hover:text-white hover:underline">
+            <Link
+              href="/privacy"
+              className="text-brand-100 hover:text-white hover:underline focus-visible:outline-white"
+            >
               Privacy
             </Link>
           </div>
         </div>
         <div className="border-t border-white/15">
           <p className="mx-auto max-w-[var(--content-max)] px-4 py-4 text-micro font-normal text-brand-100 lg:px-8">
-            © {new Date().getFullYear()} {SCHOOL_NAME}
+            © {SCHOOL_NAME}
           </p>
         </div>
       </footer>

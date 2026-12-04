@@ -30,11 +30,16 @@ export function isoDateToDisplay(isoDate: string): string {
   return y && m && d ? `${d}/${m}/${y}` : '';
 }
 
-const DISPLAY_DATE = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/;
+const DISPLAY_DATE = /^(\d{1,2})[/.\- ](\d{1,2})[/.\- ](\d{4})$/;
+const COMPACT_DATE = /^(\d{2})(\d{2})(\d{4})$/;
 
-/** `2/12/2026`, `02/12/2026`, `02-12-2026` or `02.12.2026` → `2026-12-02`; null if not a real date. */
+/**
+ * `2/12/2026`, `02/12/2026`, `02-12-2026`, `02.12.2026`, `02 12 2026` or `02122026` →
+ * `2026-12-02`; null if not a real date.
+ */
 export function displayDateToIso(input: string): string | null {
-  const match = DISPLAY_DATE.exec(input.trim());
+  const trimmed = input.trim().replace(/\s+/g, ' ');
+  const match = DISPLAY_DATE.exec(trimmed) ?? COMPACT_DATE.exec(trimmed);
   if (!match) return null;
   const [, d, m, y] = match as unknown as [string, string, string, string];
   const iso = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;

@@ -35,6 +35,7 @@ export function OneTimeSecret({
   onAcknowledge,
 }: OneTimeSecretProps) {
   const [copied, setCopied] = React.useState(false);
+  const labelId = React.useId();
 
   async function copy() {
     try {
@@ -70,12 +71,17 @@ export function OneTimeSecret({
         </DialogHeader>
 
         <div className="flex items-center justify-between gap-3 rounded-md border border-brand-200 bg-brand-50 px-4 py-3">
-          <output
-            aria-label="Generated password"
-            className="font-mono text-[1.75rem] leading-none font-semibold tracking-[0.2em] text-ink-900 select-all"
-          >
-            {secret}
-          </output>
+          <div className="grid gap-1">
+            <span id={labelId} className="text-micro text-ink-600">
+              Password
+            </span>
+            <output
+              aria-labelledby={labelId}
+              className="font-mono text-[1.75rem] leading-none font-semibold tracking-[0.2em] text-ink-900 select-all"
+            >
+              {secret}
+            </output>
+          </div>
           <Button variant="secondary" size="sm" onClick={() => void copy()}>
             {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
             {copied ? 'Copied' : 'Copy'}
