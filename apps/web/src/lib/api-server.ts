@@ -1,6 +1,7 @@
 import 'server-only';
-import { type MeResponse } from '@asafa/shared';
+import { type MeResponse, type Role } from '@asafa/shared';
 import { cookies } from 'next/headers';
+import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { serverEnv } from '@/env';
 import { ApiError, toApiError } from './api-client';
@@ -47,3 +48,13 @@ export const getCurrentUser = cache(async (): Promise<MeResponse | null> => {
     throw error;
   }
 });
+
+/**
+ * The logged-in user if their role is one of `roles`; otherwise a 404 (out of scope = not found,
+ * as the API does). The portal layout has already sent people without a session to the login.
+ */
+export async function requireRole(...roles: Role[]): Promise<MeResponse> {
+  const me = await getCurrentUser();
+  if (!me || !roles.includes(me.user.role)) notFound();
+  return me;
+}
