@@ -44,6 +44,7 @@ model User {
   importsCommitted            ImportBatch[]    @relation("ImportCommittedBy")
   importCredentialsDownloaded ImportBatch[]    @relation("ImportCredentialsDownloadedBy")
   idempotencyKeys             IdempotencyKey[]
+  settingsUpdated             SchoolSetting[]  @relation("SchoolSettingUpdatedBy")
 
   @@index([role, status])
 }
@@ -426,4 +427,36 @@ model IdempotencyKey {
 
   @@unique([userId, route, key])
   @@index([expiresAt])
+}
+
+// ------------------------------------------------------------------ BE-4 results (ADR-0010)
+
+/// Typed keys in packages/shared/src/settings.ts. A key with no row uses its default.
+/// `school.logoKey` is internal (set by PUT /settings/logo, not by PATCH /settings).
+model SchoolSetting {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique
+  value       Json
+  updatedById String?  @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  updatedBy User? @relation("SchoolSettingUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+}
+
+/// Grade bands per class level (Q8). Whole-number inclusive ranges covering 0–100 exactly
+/// once (validated by validateBands; range CHECK in the migration).
+model GradeBand {
+  id        String     @id @default(uuid()) @db.Uuid
+  level     ClassLevel
+  minScore  Int        @db.SmallInt
+  maxScore  Int        @db.SmallInt
+  grade     String
+  remark    String
+  sortOrder Int
+  createdAt DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime   @updatedAt @db.Timestamptz(3)
+
+  @@unique([level, grade])
+  @@index([level, sortOrder])
 }

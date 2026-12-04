@@ -20,6 +20,7 @@ import { EnrollmentsModule } from './modules/enrollments/enrollments.module';
 import { HealthModule } from './modules/health/health.module';
 import { ImportsModule } from './modules/imports/imports.module';
 import { MeModule } from './modules/me/me.module';
+import { SettingsModule } from './modules/settings/settings.module';
 import { StudentsModule } from './modules/students/students.module';
 import { TeachersModule } from './modules/teachers/teachers.module';
 import { UsersModule } from './modules/users/users.module';
@@ -34,6 +35,7 @@ import { UsersModule } from './modules/users/users.module';
     StorageModule,
     IdempotencyModule,
     AuditModule,
+    SettingsModule,
     AuthModule,
     UsersModule,
     HealthModule,

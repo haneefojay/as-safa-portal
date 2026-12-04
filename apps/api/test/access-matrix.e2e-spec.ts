@@ -20,7 +20,7 @@ import { api, CSRF, sessionCookieFrom } from './utils/http';
 import { resetDatabase } from './utils/reset-database';
 
 /**
- * ADR-0017 access matrix: every protected BE-1 and BE-2 endpoint as every role. `ok` means the role
+ * ADR-0017 access matrix: every protected BE-1 to BE-4 endpoint as every role. `ok` means the role
  * got past authentication, authorisation and scope (any status but 401/403/404); `403` is a
  * role refusal; `404` is out of scope (never confirm existence); `401` is no session.
  */
@@ -402,10 +402,21 @@ const ROWS: Row[] = [
     expect: ADMINS_ONLY,
   },
 
+  // BE-4.1 settings and grade bands. Bodies are invalid (400 for admins), so nothing changes.
+  { method: 'get', path: () => '/settings', expect: ADMINS_ONLY },
+  { method: 'patch', path: () => '/settings', body: {}, expect: ADMINS_ONLY },
+  { method: 'put', path: () => '/settings/logo', expect: ADMINS_ONLY },
+  {
+    method: 'get',
+    path: () => '/grade-bands',
+    expect: { teacher: 'ok', admin: 'ok', superAdmin: 'ok', default: 403 },
+  },
+  { method: 'put', path: () => '/grade-bands', body: {}, expect: ADMINS_ONLY },
+
   { method: 'post', path: () => '/auth/logout', expect: LOGGED_IN },
 ];
 
-describe('access matrix (BE-1, BE-2, BE-3)', () => {
+describe('access matrix (BE-1 to BE-4)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let redis: RedisService;
@@ -535,8 +546,8 @@ describe('access matrix (BE-1, BE-2, BE-3)', () => {
     }
   });
 
-  it('every BE-1, BE-2 and BE-3 route is in the matrix', () => {
+  it('every BE-1 to BE-4 route is in the matrix', () => {
     // Keep in step with app.routes.spec.ts: a new route must be added above.
-    expect(ROWS).toHaveLength(31 + 39 + 10);
+    expect(ROWS).toHaveLength(31 + 39 + 10 + 5);
   });
 });

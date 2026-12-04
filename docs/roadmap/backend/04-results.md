@@ -16,7 +16,7 @@
 - `computeTotal(result)`, `isComplete(result)`.
 - `gradeFor(total, bands)` → `{ grade, remark }`; `validateBands(bands)` (no gaps, no overlaps, covers 0–100).
 - `studentAverage(totals[])` (2 dp, half-up), `rankCompetition(items, key)` → positions 1, 2, 2, 4; incomplete students excluded.
-- Setting keys with Zod types: `reportCard.showPosition`, `reportCard.showClassAverage`, `reportCard.showGrade`, `reportCard.showPrincipalComment`, `parentLink.requireAdmissionNumber`, `limits.maxAdmins`, `school.name`, `school.address`, `school.motto`, `school.phone`, `sms.resultsTemplate`.
+- Setting keys with Zod types: `reportCard.showPosition`, `reportCard.showClassAverage`, `reportCard.showGrade`, `reportCard.showPrincipalComment`, `parentLink.requireAdmissionNumber`, `limits.maxAdmins`, `school.name`, `school.address`, `school.motto`, `school.phone`, `sms.resultsTemplate`, `comments.bank` (the comment bank, added 4 Dec 2026). `limits.maxAdmins` can be changed by the Super Admin only (Haneef, 4 Dec 2026).
 
 **Data model:** `GradeBand`, `SchoolSetting`. Seed default bands (Q8) for each level.
 
@@ -26,7 +26,9 @@
 | PATCH | `/settings` | ADMIN, SUPER_ADMIN | Partial update, validated per key, audited `settings.changed` |
 | GET | `/grade-bands?level=` | ADMIN, SUPER_ADMIN, TEACHER | Bands (teachers need them to show grade while typing) |
 | PUT | `/grade-bands` | ADMIN, SUPER_ADMIN | `{ level, bands[] }` replace, validated |
-| GET | `/public/school` | Public | Name, motto, address, logo URL (for login page, parent page, website) |
+| PUT | `/settings/logo` | ADMIN, SUPER_ADMIN | Multipart `logo` (PNG or JPEG, max 2 MB), re-encoded to PNG, stored as a public file (ADR-0018), audited `settings.changed`. Added 4 Dec 2026 for FE-4.5 |
+| GET | `/public/school` | Public | Name, motto, address, phone, logo URL (for login page, parent page, website) |
+| GET | `/public/files/logo/:name` | Public | The logo file (long cache; the name changes on each upload) |
 
 **Tests:** exhaustive unit tests for scoring and ranking (ties, all ABS, partial entry, single student, 0 and 100 boundaries, band edges 39/40, 69/70); band validation.
 

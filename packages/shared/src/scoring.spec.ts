@@ -3,9 +3,12 @@ import {
   MAX_TOTAL,
   SCORE_LIMITS,
   type ScoreRow,
+  componentState,
   computeTotal,
   isComplete,
   isValidComponentValue,
+  toScoreRow,
+  toStoredScores,
 } from './scoring.js';
 
 describe('scoring limits', () => {
@@ -61,5 +64,56 @@ describe('isComplete', () => {
 
   it.each(cases)('%p → %p', (row, expected) => {
     expect(isComplete(row)).toBe(expected);
+  });
+});
+
+describe('componentState', () => {
+  it('is scored when a number is stored, even 0', () => {
+    expect(componentState(0, false)).toBe('scored');
+    expect(componentState(20, false)).toBe('scored');
+  });
+  it('is absent when only the flag is set', () => {
+    expect(componentState(null, true)).toBe('absent');
+  });
+  it('is empty when nothing is entered', () => {
+    expect(componentState(null, false)).toBe('empty');
+  });
+});
+
+describe('toScoreRow / toStoredScores', () => {
+  const stored = {
+    test1: 15,
+    test2: null,
+    exam: null,
+    test1Absent: false,
+    test2Absent: true,
+    examAbsent: false,
+  };
+
+  it('maps absent flags to ABS and empty to null', () => {
+    expect(toScoreRow(stored)).toEqual({ test1: 15, test2: ABSENT, exam: null });
+  });
+
+  it('round-trips', () => {
+    expect(toStoredScores(toScoreRow(stored))).toEqual(stored);
+  });
+
+  it('feeds computeTotal and isComplete', () => {
+    const row = toScoreRow({ ...stored, exam: 40 });
+    expect(computeTotal(row)).toBe(55);
+    expect(isComplete(row)).toBe(true);
+  });
+
+  it('counts all ABS as complete with a total of 0', () => {
+    const row = toScoreRow({
+      test1: null,
+      test2: null,
+      exam: null,
+      test1Absent: true,
+      test2Absent: true,
+      examAbsent: true,
+    });
+    expect(computeTotal(row)).toBe(0);
+    expect(isComplete(row)).toBe(true);
   });
 });
