@@ -5,8 +5,16 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import * as React from 'react';
 import { useAuth } from '@/components/providers/auth-provider';
+import { Badge } from '@/components/ui/badge';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import { type NavGroup, isActive, navigationFor, roleHome, usesTabBar } from '@/config/navigation';
+import {
+  type NavGroup,
+  ROLE_LABEL,
+  isActive,
+  navigationFor,
+  roleHome,
+  usesTabBar,
+} from '@/config/navigation';
 import { cn } from '@/lib/utils';
 import { Crest, SCHOOL_NAME } from './crest';
 import { UserMenu } from './user-menu';
@@ -57,7 +65,7 @@ function NavList({
                         ? 'min-h-11 text-[0.875rem] pointer-fine:min-h-9'
                         : 'min-h-11 text-body',
                       active
-                        ? 'bg-brand-50 font-semibold text-brand-600 before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-brand-600'
+                        ? 'bg-brand-50 font-semibold text-brand-700 before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-brand-600'
                         : 'text-ink-600 hover:bg-subtle hover:text-ink-900',
                     )}
                   >
@@ -104,7 +112,7 @@ function TabBar({ groups, pathname }: { groups: NavGroup[]; pathname: string }) 
                 className={cn(
                   'relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-micro',
                   active
-                    ? 'text-brand-600 before:absolute before:inset-x-6 before:top-0 before:h-[3px] before:rounded-b-full before:bg-brand-600'
+                    ? 'text-brand-700 before:absolute before:inset-x-6 before:top-0 before:h-[3px] before:rounded-b-full before:bg-brand-600'
                     : 'font-normal text-ink-600',
                 )}
               >
@@ -120,8 +128,9 @@ function TabBar({ groups, pathname }: { groups: NavGroup[]; pathname: string }) 
 }
 
 /**
- * Logged-in layout. Desktop (≥ 1024 px): white sidebar with grouped navigation. Smaller screens:
- * a top bar; Admins open navigation in a sheet, teachers and students get a bottom tab bar.
+ * Logged-in layout on the grey canvas. Desktop (≥ 1024 px): white sidebar with grouped navigation.
+ * Smaller screens: a slim top bar (crest, role, account); Admins open navigation from the menu
+ * button on the right, teachers and students get a bottom tab bar.
  */
 export function PortalShell({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
@@ -132,7 +141,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
   const home = roleHome(user.role);
 
   return (
-    <div className="min-h-dvh border-t-2 border-brand-600 bg-canvas">
+    <div className="min-h-dvh bg-canvas">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-paper focus:px-4 focus:py-2 focus:shadow-2"
@@ -143,7 +152,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
       {/* Sidebar (desktop) */}
       <aside
         data-print-hide
-        className="fixed inset-y-0 top-0.5 left-0 hidden w-[var(--sidebar-width)] flex-col border-r border-line bg-paper lg:flex"
+        className="fixed inset-y-0 left-0 hidden w-[var(--sidebar-width)] flex-col border-r border-line bg-paper lg:flex"
       >
         <div className="px-4 pt-4 pb-5">
           <Brand href={home} />
@@ -159,27 +168,42 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
       {/* Top bar (phones and tablets) */}
       <header
         data-print-hide
-        className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-paper px-2 lg:hidden"
+        className="sticky top-0 z-30 flex h-14 items-center gap-1 border-b border-line bg-paper pr-1 pl-3 lg:hidden"
       >
-        {tabBar ? null : (
-          <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-            <SheetTrigger className="inline-flex size-11 items-center justify-center rounded-md text-ink-900 hover:bg-subtle">
-              <Menu className="size-5" aria-hidden="true" />
-              <span className="sr-only">Open menu</span>
-            </SheetTrigger>
-            <SheetContent side="left" className="px-3 pt-4 pb-6">
-              <SheetTitle className="sr-only">Menu</SheetTitle>
-              <div className="mb-5 px-1">
-                <Brand href={home} />
-              </div>
-              <NavList groups={groups} pathname={pathname} onNavigate={() => setMenuOpen(false)} />
-            </SheetContent>
-          </Sheet>
-        )}
-        <div className={cn('min-w-0 flex-1', tabBar && 'pl-2')}>
-          <Brand href={home} />
+        <Link
+          href={home}
+          className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-md text-ink-900"
+        >
+          <Crest className="h-8" />
+          <span className="sr-only sm:not-sr-only sm:truncate sm:text-small sm:font-bold">
+            {SCHOOL_NAME}
+          </span>
+        </Link>
+        <Badge tone="brand" className="ml-1.5">
+          {ROLE_LABEL[user.role]}
+        </Badge>
+        <div className="ml-auto flex items-center">
+          <UserMenu compact />
+          {tabBar ? null : (
+            <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+              <SheetTrigger className="inline-flex size-11 items-center justify-center rounded-md text-ink-900 hover:bg-subtle">
+                <Menu className="size-5" aria-hidden="true" />
+                <span className="sr-only">Open menu</span>
+              </SheetTrigger>
+              <SheetContent side="right" className="px-3 pt-4 pb-6">
+                <SheetTitle className="sr-only">Menu</SheetTitle>
+                <div className="mb-5 px-1">
+                  <Brand href={home} />
+                </div>
+                <NavList
+                  groups={groups}
+                  pathname={pathname}
+                  onNavigate={() => setMenuOpen(false)}
+                />
+              </SheetContent>
+            </Sheet>
+          )}
         </div>
-        <UserMenu compact />
       </header>
 
       <div className="lg:pl-[var(--sidebar-width)]">
@@ -187,7 +211,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
           id="main"
           tabIndex={-1}
           className={cn(
-            'mx-auto w-full max-w-[var(--content-max)] px-4 py-6 outline-none sm:px-6 lg:px-10 lg:py-10',
+            'mx-auto w-full max-w-[var(--content-max)] px-4 py-6 outline-none sm:px-6 lg:px-10 lg:py-9',
             tabBar && 'pb-24 lg:pb-10',
           )}
         >

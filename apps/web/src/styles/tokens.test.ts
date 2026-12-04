@@ -26,9 +26,14 @@ const textPairs: Array<[foreground: string, background: string]> = [
   ['ink-600', 'paper'],
   ['ink-600', 'subtle'],
   ['ink-600', 'brand-50'],
+  ['ink-600', 'canvas'],
+  ['ink-400', 'subtle'], // placeholders in filled inputs
+  ['ink-600', 'warning-50'], // notice body text
+  ['ink-600', 'danger-50'],
   ['ink-400', 'paper'], // placeholders
   ['brand-600', 'paper'], // links
-  ['brand-600', 'brand-50'], // selected nav item
+  ['brand-600', 'canvas'], // links on the grey page background
+  ['brand-700', 'brand-50'], // selected nav item, active tab
   ['brand-800', 'brand-50'], // highlighted menu item
   ['brand-800', 'brand-100'], // avatar initials
   ['brand-900', 'paper'],

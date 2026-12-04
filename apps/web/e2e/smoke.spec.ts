@@ -9,7 +9,7 @@ test('home page loads', async ({ page }) => {
 test('login page loads', async ({ page }) => {
   const response = await page.goto('/login');
   expect(response?.status()).toBe(200);
-  await expect(page.getByRole('heading', { name: 'Log in' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
 });
 
 test('parent results placeholder loads and is not indexed', async ({ page }) => {

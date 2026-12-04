@@ -17,13 +17,14 @@
   --text-display: clamp(1.875rem, 1.35rem + 2.2vw, 2.5rem);
   --text-display--line-height: 1.1;
   --text-display--letter-spacing: -0.01em;
-  --text-h1: 1.75rem;
-  --text-h1--line-height: 2.125rem;
+  --text-h1: 1.625rem;
+  --text-h1--line-height: 2rem;
   --text-h1--font-weight: 700;
-  --text-h1--letter-spacing: -0.01em;
+  --text-h1--letter-spacing: -0.02em;
   --text-h2: 1.25rem;
   --text-h2--line-height: 1.75rem;
   --text-h2--font-weight: 600;
+  --text-h2--letter-spacing: -0.01em;
   --text-h3: 1rem;
   --text-h3--line-height: 1.5rem;
   --text-h3--font-weight: 600;
@@ -34,6 +35,14 @@
   --text-micro: 0.75rem;
   --text-micro--line-height: 1rem;
   --text-micro--font-weight: 600;
+  /* Form controls: 16px so iPhones do not zoom into a field when it is focused. */
+  --text-control: 1rem;
+  --text-control--line-height: 1.5rem;
+  /* Large numbers in number tiles. */
+  --text-stat: 1.75rem;
+  --text-stat--line-height: 2.25rem;
+  --text-stat--font-weight: 700;
+  --text-stat--letter-spacing: -0.02em;
 
   --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 
@@ -41,18 +50,18 @@
   --breakpoint-lg: 64rem; /* 1024px: sidebar appears */
 }
 
-/* `inline`: next/font sets --font-jakarta / --font-fraunces on an element below :root, so the
-   utilities must reference them directly rather than through a :root variable. */
+/* `inline`: next/font sets --font-brand on <html>, so the utilities must reference it directly
+   rather than through a :root variable. One family for everything (design system v0.4). */
 @theme inline {
   --font-ui:
-    var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-display: var(--font-fraunces), Georgia, 'Times New Roman', serif;
+    var(--font-brand), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: var(--font-ui);
   --color-brand-50: var(--brand-50);
   --color-brand-100: var(--brand-100);
   --color-brand-200: var(--brand-200);
   --color-brand-500: var(--brand-500);
   --color-brand-600: var(--brand-600);
-  --color-brand-600: var(--brand-600);
+  --color-brand-700: var(--brand-700);
   --color-brand-800: var(--brand-800);
   --color-brand-900: var(--brand-900);
   --color-ink-900: var(--ink-900);
@@ -78,6 +87,8 @@
   --radius-lg: var(--radius-lg);
   --shadow-1: var(--shadow-1);
   --shadow-2: var(--shadow-2);
+  --shadow-press: var(--shadow-press);
+  --shadow-press-light: var(--shadow-press-light);
   --ease-out: var(--ease-out);
 }
 
@@ -104,7 +115,6 @@
     @apply bg-canvas font-ui text-body text-ink-900 antialiased;
   }
 
-  /* Headings default to the UI face; Fraunces (font-display) is opt-in for the website. */
   h1,
   h2,
   h3 {

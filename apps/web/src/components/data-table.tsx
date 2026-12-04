@@ -133,7 +133,10 @@ export function DataTable<TData>({
         ) : null}
         {showTable ? (
           <div
-            className={cn('rounded-md border border-line', layout === 'auto' && 'hidden sm:block')}
+            className={cn(
+              'rounded-lg border border-line bg-paper shadow-1',
+              layout === 'auto' && 'hidden sm:block',
+            )}
           >
             <table
               className="w-full border-separate border-spacing-0 text-left text-body"
@@ -163,7 +166,7 @@ export function DataTable<TData>({
                                 : undefined
                           }
                           className={cn(
-                            'h-10 border-b border-line bg-subtle px-3 text-micro whitespace-nowrap text-ink-600 first:rounded-tl-md first:pl-4 last:rounded-tr-md last:pr-4',
+                            'h-10 border-b border-line bg-subtle px-3 text-micro whitespace-nowrap text-ink-600 first:rounded-tl-lg first:pl-4 last:rounded-tr-lg last:pr-4',
                             meta?.align === 'right' && 'text-right',
                           )}
                         >
@@ -294,7 +297,10 @@ function StackedRows<TData>({
     return (
       <ul aria-label={label} aria-busy="true" className={cn('grid gap-2', className)}>
         {Array.from({ length: skeletonRows }, (_, index) => (
-          <li key={index} className="grid gap-2 rounded-md border border-line p-4">
+          <li
+            key={index}
+            className="grid gap-2 rounded-lg border border-line bg-paper p-4 shadow-1"
+          >
             <Skeleton className="h-5 w-1/2" />
             <Skeleton className="h-4 w-3/4" />
           </li>
@@ -318,7 +324,7 @@ function StackedRows<TData>({
           <li
             key={row.id}
             className={cn(
-              'relative rounded-md border border-line p-4',
+              'relative rounded-lg border border-line bg-paper p-4 shadow-1',
               href && 'transition-colors duration-150 hover:border-brand-500 hover:bg-brand-50',
             )}
           >

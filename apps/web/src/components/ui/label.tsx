@@ -8,7 +8,7 @@ export function Label({ className, ...props }: React.ComponentProps<typeof Label
   return (
     <LabelPrimitive.Root
       className={cn(
-        'text-small font-semibold text-ink-900 peer-disabled:cursor-not-allowed peer-disabled:opacity-60',
+        'text-small font-semibold text-ink-600 peer-disabled:cursor-not-allowed peer-disabled:opacity-60',
         className,
       )}
       {...props}

@@ -6,7 +6,7 @@ type Swatch = { token: string; use: string; text?: 'light' | 'dark' };
 
 const groups: Array<{ title: string; swatches: Swatch[] }> = [
   {
-    title: 'Brand (provisional blue, Q27)',
+    title: 'Brand (provisional soft blue, Q27)',
     swatches: [
       { token: 'brand-50', use: 'Selected rows, active nav fill' },
       { token: 'brand-100', use: 'Hover fills' },
@@ -45,7 +45,7 @@ const groups: Array<{ title: string; swatches: Swatch[] }> = [
 
 const typeScale = [
   {
-    className: 'font-display text-display text-brand-900',
+    className: 'text-display font-bold text-ink-900',
     name: 'display',
     sample: 'As-Safa Academy',
   },
@@ -102,8 +102,7 @@ export default function TokensPage() {
           Type scale
         </h2>
         <p className="mt-1 text-small text-ink-600">
-          Plus Jakarta Sans for all UI. Fraunces only for website headings and the report card
-          title.
+          One family for everything (Geist, provisional: compare options on the Fonts page).
         </p>
         <dl className="mt-4 divide-y divide-line border-y border-line">
           {typeScale.map((row) => (

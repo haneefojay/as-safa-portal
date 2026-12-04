@@ -19,7 +19,7 @@ export function SelectTrigger({
     <SelectPrimitive.Trigger
       className={cn(
         controlClasses,
-        'flex h-11 items-center justify-between gap-2 px-3 text-left data-[placeholder]:text-ink-400',
+        'flex h-12 items-center justify-between gap-2 px-3.5 text-left data-[placeholder]:text-ink-400',
         '[&>span]:truncate',
         className,
       )}

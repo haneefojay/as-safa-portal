@@ -1,26 +1,19 @@
 import type { Metadata } from 'next';
-import { Fraunces } from 'next/font/google';
 import Link from 'next/link';
 
 // Development-only design pages. `*.dev.tsx` is not a page extension in production builds.
 export const metadata: Metadata = { title: 'Design', robots: { index: false } };
 
-const display = Fraunces({
-  subsets: ['latin'],
-  weight: ['600', '700'],
-  display: 'swap',
-  variable: '--font-fraunces',
-});
-
 const pages = [
   { href: '/dev/tokens', label: 'Tokens' },
   { href: '/dev/components', label: 'Components' },
   { href: '/dev/shells', label: 'Shells' },
+  { href: '/dev/fonts', label: 'Fonts' },
 ];
 
 export default function DevLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <div className={display.variable}>
+    <div>
       {/* Not part of the product: these pages and this bar are left out of production builds. */}
       <nav aria-label="Design pages" data-dev-chrome className="border-b border-line">
         <ul className="mx-auto flex max-w-[var(--content-max)] flex-wrap items-center gap-1 px-4">

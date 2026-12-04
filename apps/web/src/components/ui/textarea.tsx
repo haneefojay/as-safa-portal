@@ -6,7 +6,7 @@ export function Textarea({ className, rows = 4, ...props }: React.ComponentProps
   return (
     <textarea
       rows={rows}
-      className={cn(controlClasses, 'min-h-24 px-3 py-2.5 [field-sizing:content]', className)}
+      className={cn(controlClasses, 'min-h-24 px-3.5 py-3 [field-sizing:content]', className)}
       {...props}
     />
   );

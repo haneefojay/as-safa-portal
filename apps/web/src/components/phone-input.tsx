@@ -53,7 +53,7 @@ export function PhoneInput({ value, onValueChange, className, onBlur, ...props }
       inputMode="tel"
       autoComplete="tel-national"
       placeholder="0803 123 4567"
-      className={cn(controlClasses, 'h-11 px-3 tabular-nums', className)}
+      className={cn(controlClasses, 'h-12 px-3.5 tabular-nums', className)}
       value={text}
       onChange={handleChange}
       onBlur={handleBlur}

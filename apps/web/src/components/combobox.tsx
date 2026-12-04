@@ -70,7 +70,7 @@ export function Combobox({
           disabled={disabled}
           className={cn(
             controlClasses,
-            'flex h-11 items-center justify-between gap-2 px-3 text-left',
+            'flex h-12 items-center justify-between gap-2 px-3.5 text-left',
             !selected && 'text-ink-400',
             className,
           )}

@@ -12,13 +12,14 @@ You are building the UI for a Nigerian school's results portal and website. User
 1. Read `docs/design/design-system.md` (tokens, typography, components, patterns, anti-slop rules).
 2. Read the frontend roadmap sub-phase you are working on (`docs/roadmap/frontend/`).
 3. Check `apps/web/src/components/` for an existing component before creating one. Extend, do not duplicate.
-4. If Haneef has supplied reference screenshots (in `docs/design/references/`), study them first.
+4. Haneef's reference screenshots (4 Dec 2026) are summarised in the design system's status line and v0.4 sections; they are not stored in the repo.
 
 ## Rules
 
 - **Tokens only.** Colours, radius, shadow and type come from `src/styles/tokens.css` via Tailwind. No raw hex, no ad-hoc font sizes.
 - **Mobile first at 360 px.** Then 768 and 1280. Tables become stacked cards below 640 px. Touch targets at least 44 px.
-- **One brand colour, no accent (provisional palette, Q27: blue on white).** Use `brand-*` tokens, never hue names. `brand-600` is the brand colour: primary buttons, links, focus, active nav. `brand-500` is for icons and fills, never text. One primary button per screen. Separate areas with `line` borders and spacing, not tinted backgrounds.
+- **One brand colour, no accent (provisional palette, Q27: soft blue).** Use `brand-*` tokens, never hue names. `brand-600` is the brand colour: primary buttons, links, focus, the page-title bar. Text on `brand-50` uses `brand-700` or darker. `brand-500` is for icons and fills, never text. One primary button per screen.
+- **Surfaces (design system v0.4, from Haneef's references):** portal pages on the grey `canvas`; groups of content in white `Card`s; page header, tabs and `Notice`s directly on the canvas. Login is a centred column on white. Use `PageHeader`, `CardLabel`, `StatTile`, `Notice` and segmented `Tabs` rather than inventing new patterns.
 - **Numbers align.** Scores, totals, averages and positions use `tabular-nums`, right-aligned in tables.
 - **Every data view has four states:** loading (skeleton shaped like the content), empty (one sentence + one action), error (what happened + what to do + retry), success.
 - **Costly or destructive actions** (publish, unpublish, send SMS, revoke, reset password, import commit) use `ConfirmDialog` that states the consequence with real numbers ("Text 42 parents, about 42 units").
@@ -31,7 +32,7 @@ You are building the UI for a Nigerian school's results portal and website. User
 
 ## Avoid (generic AI look)
 
-Purple/indigo gradients, glassmorphism, glow, decorative blobs, emoji, default shadcn grey look, Inter/Roboto as the brand face, all-caps eyebrow labels above every heading, identical rounded cards for everything, stat cards nobody acts on, fade-up animations on every section, `→` appended to every link, lorem ipsum. Use realistic Nigerian names, classes and subjects in placeholders.
+Purple/indigo gradients, glassmorphism, glow, decorative blobs, emoji, default shadcn grey look, Inter/Roboto as the brand face, all-caps eyebrow labels above every heading (capitals only for a `CardLabel`), identical rounded cards for everything, stat cards nobody acts on, fade-up animations on every section, `→` appended to every link, lorem ipsum. Use realistic Nigerian names, classes and subjects in placeholders.
 
 ## After you build
 

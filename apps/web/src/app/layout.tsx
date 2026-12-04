@@ -1,13 +1,14 @@
 import type { Metadata, Viewport } from 'next';
-import { Plus_Jakarta_Sans } from 'next/font/google';
+import { Geist } from 'next/font/google';
 import { BRAND_THEME_COLOUR } from '@/config/brand';
 import '@/styles/globals.css';
 
-const ui = Plus_Jakarta_Sans({
+// One family for the whole app (design system v0.4). Compare options at /dev/fonts.
+const ui = Geist({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700'],
   display: 'swap',
-  variable: '--font-jakarta',
+  variable: '--font-brand',
 });
 
 const appName = process.env.NEXT_PUBLIC_APP_NAME ?? 'As-Safa Academy';

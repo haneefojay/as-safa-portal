@@ -28,7 +28,7 @@ export function Toaster(props: ToasterProps) {
           title: 'font-semibold',
           description: 'text-small text-ink-600',
           actionButton:
-            'ml-auto inline-flex min-h-11 shrink-0 items-center rounded-sm px-3 text-small font-semibold text-brand-600 hover:bg-brand-50',
+            'ml-auto inline-flex min-h-11 shrink-0 items-center rounded-sm px-3 text-small font-semibold text-brand-700 hover:bg-brand-50',
           cancelButton:
             'inline-flex min-h-11 shrink-0 items-center rounded-sm px-3 text-small text-ink-600 hover:bg-subtle',
         },

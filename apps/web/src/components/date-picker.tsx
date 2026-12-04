@@ -61,7 +61,7 @@ export function DatePicker({
         inputMode="numeric"
         placeholder="DD/MM/YYYY"
         autoComplete="off"
-        className={cn(controlClasses, 'h-11 pr-12 pl-3 tabular-nums')}
+        className={cn(controlClasses, 'h-12 pr-12 pl-3.5 tabular-nums')}
         value={text}
         disabled={disabled}
         onChange={(event) => commit(event.target.value)}
@@ -77,7 +77,7 @@ export function DatePicker({
           <button
             type="button"
             disabled={disabled}
-            className="absolute top-0 right-0 inline-flex size-11 items-center justify-center rounded-r-sm text-ink-600 hover:text-brand-600 disabled:opacity-50"
+            className="absolute top-0 right-0 inline-flex size-12 items-center justify-center rounded-r-md text-ink-600 hover:text-brand-600 disabled:opacity-50"
           >
             <CalendarDays className="size-5" aria-hidden="true" />
             <span className="sr-only">Choose date from calendar</span>
