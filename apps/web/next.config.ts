@@ -11,6 +11,9 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   outputFileTracingRoot: path.resolve(__dirname, '../..'),
   poweredByHeader: false,
+  // The repo's own AGENTS.md is the one guide for agents; stop `next dev` writing another.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   // `*.dev.tsx` pages (the /dev/* design pages) exist only outside production builds.
   pageExtensions: isProduction ? ['tsx', 'ts'] : ['dev.tsx', 'tsx', 'ts'],
   transpilePackages: ['@asafa/shared'],

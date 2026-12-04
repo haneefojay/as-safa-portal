@@ -101,7 +101,7 @@ Build these once in FE-0 / FE-1 and reuse:
 | Component | Notes |
 |---|---|
 | `Button` | variants: primary (`--brand-700`; one per screen), secondary (outline), ghost, destructive. No accent variant while the palette has no accent (Q27). Loading state keeps width |
-| `Input`, `Select`, `Combobox`, `DatePicker`, `PhoneInput` | Label above, helper below, error in danger-600 with icon. `PhoneInput` shows `+234` prefix and formats as `0803 123 4567` |
+| `Input`, `Select`, `Combobox`, `DatePicker`, `PhoneInput` | Label above, helper below, error in danger-600 with icon. `PhoneInput` accepts every Nigerian format (`0803…`, `803…`, `234…`, `+234…`) and formats as `0803 123 4567` (no `+234` prefix box: next to a local number it reads as a contradiction) |
 | `DataTable` | TanStack Table; sticky header; sortable; row click; pagination or "load more"; becomes stacked cards below 640 px; skeleton rows while loading |
 | `EmptyState` | Short sentence + one action. No illustrations needed |
 | `StatusBadge` | Draft, Incomplete, Ready, Published, Unpublished, Sent, Delivered, Failed (fixed colour per status) |
