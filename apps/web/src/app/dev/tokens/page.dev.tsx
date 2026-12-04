@@ -101,9 +101,7 @@ export default function TokensPage() {
         <h2 id="type" className="text-h2">
           Type scale
         </h2>
-        <p className="mt-1 text-small text-ink-600">
-          One family for everything (Geist, provisional: compare options on the Fonts page).
-        </p>
+        <p className="mt-1 text-small text-ink-600">One family for everything: Geist.</p>
         <dl className="mt-4 divide-y divide-line border-y border-line">
           {typeScale.map((row) => (
             <div

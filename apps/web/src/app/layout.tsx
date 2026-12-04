@@ -3,7 +3,7 @@ import { Geist } from 'next/font/google';
 import { BRAND_THEME_COLOUR } from '@/config/brand';
 import '@/styles/globals.css';
 
-// One family for the whole app (design system v0.4). Compare options at /dev/fonts.
+// One family for the whole app: Geist (Haneef, 4 Dec 2026; design system v0.4).
 const ui = Geist({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700'],

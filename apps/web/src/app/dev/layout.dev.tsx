@@ -8,7 +8,6 @@ const pages = [
   { href: '/dev/tokens', label: 'Tokens' },
   { href: '/dev/components', label: 'Components' },
   { href: '/dev/shells', label: 'Shells' },
-  { href: '/dev/fonts', label: 'Fonts' },
 ];
 
 export default function DevLayout({ children }: Readonly<{ children: React.ReactNode }>) {

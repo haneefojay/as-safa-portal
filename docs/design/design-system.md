@@ -1,6 +1,6 @@
 # Design system
 
-Status: **v0.4, provisional.** Built from the brief (shield logo, mobile first) and, from v0.4, from Haneef's reference screenshots of a school platform (4 Dec 2026, not stored in the repo): light grey canvas with white cards, soft blue, one modern sans-serif, tall rounded fields, buttons with a darker bottom edge, short brand bar above page titles, segmented tabs, small-capitals card labels, number tiles, banners that link to the fix, and a centred login. Taken as patterns only; their features beyond our scope are not. **Palette:** the brief says navy and gold; Haneef asked for a provisional blue with no accent colour until the school confirms (open question Q27; `#2E73B8` from v0.4). Tokens are named by role (`brand`, `ink`, `line`), so the real palette is a change to `tokens.css` only. Two revision rounds per module are included in the contract (brief §12), so get the foundation right in FE-0.
+Status: **v0.4. Design round approved by Haneef on 4 Dec 2026; the palette and logo stay provisional (Q27, Q16).** Built from the brief (shield logo, mobile first) and, from v0.4, from Haneef's reference screenshots of a school platform (4 Dec 2026, not stored in the repo): light grey canvas with white cards, soft blue, one modern sans-serif (Geist), tall rounded fields, buttons with a darker bottom edge, short brand bar above page titles, segmented tabs, small-capitals card labels, number tiles, banners that link to the fix, and a centred login. Taken as patterns only; their features beyond our scope are not. **Palette:** the brief says navy and gold; Haneef asked for a provisional blue with no accent colour until the school confirms (open question Q27; `#2E73B8` from v0.4). Tokens are named by role (`brand`, `ink`, `line`), so the real palette is a change to `tokens.css` only. Two revision rounds per module are included in the contract (brief §12), so get the foundation right in FE-0.
 
 ## Principles
 
@@ -67,9 +67,9 @@ No component names a colour directly, so nothing else changes.
 
 ### Typography
 
-- **One family for everything:** *Geist* (400, 500, 600, 700), provisional until Haneef picks from the comparison at `/dev/fonts` (Geist, Instrument Sans, Figtree, Plus Jakarta Sans). Fraunces is dropped from the web app (v0.4). `font-variant-numeric: tabular-nums` on all numeric table cells and scores.
+- **One family for everything:** *Geist* (400, 500, 600, 700), chosen by Haneef on 4 Dec 2026 over Instrument Sans, Figtree and Plus Jakarta Sans. Fraunces is dropped from the web app (v0.4). `font-variant-numeric: tabular-nums` on all numeric table cells and scores.
 - Loaded via `next/font` (self-hosted, `display: swap`), in `apps/web/src/app/layout.tsx` only.
-- **Follow-up:** the report card PDF still embeds Plus Jakarta Sans and Fraunces (`apps/api/assets/fonts/`). Once the font is chosen, swap those TTFs so the PDF matches (ADR-0011).
+- **Follow-up:** the report card PDF still embeds Plus Jakarta Sans and Fraunces (`apps/api/assets/fonts/`). Swap those TTFs for Geist so the PDF matches (ADR-0011); do it in the report card work (BE-5/FE-5).
 
 | Token | Size / line height | Use |
 |---|---|---|
