@@ -3,7 +3,13 @@ import sharp from 'sharp';
 import { type PrismaService } from '../src/infra/prisma/prisma.service';
 import { type RedisService } from '../src/infra/redis/redis.service';
 import { createTestApp } from './utils/create-test-app';
-import { createStudentUser, createTeacherUser, createUser, type TestUser } from './utils/fixtures';
+import {
+  createSchoolBasics,
+  createStudentUser,
+  createTeacherUser,
+  createUser,
+  type TestUser,
+} from './utils/fixtures';
 import { api, login, sessionCookieFrom } from './utils/http';
 import { resetDatabase } from './utils/reset-database';
 
@@ -25,6 +31,7 @@ describe('students (BE-1.4)', () => {
   let redis: RedisService;
   let admin: TestUser;
   let cookie: string;
+  let classId: string;
 
   beforeAll(async () => {
     ({ app, prisma, redis } = await createTestApp());
@@ -35,6 +42,7 @@ describe('students (BE-1.4)', () => {
     await redis.client.flushdb();
     admin = await createUser(prisma, { role: 'ADMIN' });
     cookie = await login(app, admin.loginId, admin.password);
+    classId = (await createSchoolBasics(prisma)).jss1.id;
   });
 
   afterAll(async () => {
@@ -44,7 +52,7 @@ describe('students (BE-1.4)', () => {
   const create = (overrides: object = {}) =>
     api(app, cookie)
       .post('/students')
-      .send({ ...validStudent, ...overrides });
+      .send({ ...validStudent, classId, ...overrides });
 
   describe('create', () => {
     it('creates the student and login; the student must change the temporary password', async () => {
@@ -61,7 +69,12 @@ describe('students (BE-1.4)', () => {
         residency: 'DAY',
         status: 'ACTIVE',
         hasPhoto: false,
-        currentEnrollment: null,
+        currentEnrollment: {
+          classId,
+          className: 'JSS1',
+          classLevel: 'JSS',
+          sessionName: '2026/2027',
+        },
         account: { status: 'ACTIVE', mustChangePassword: true, lastLoginAt: null },
       });
       const temporaryPassword = res.body.temporaryPassword as string;

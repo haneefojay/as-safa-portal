@@ -4,6 +4,7 @@ import { admissionNumberSchema } from '../login-id.js';
 import { NIGERIAN_STATES } from '../nigerian-states.js';
 import { paginatedSchema, paginationQuerySchema } from '../pagination.js';
 import { normaliseNigerianPhone } from '../phone.js';
+import { enrollmentSchema } from './enrollments.js';
 
 export const MIN_STUDENT_AGE = 1;
 export const MAX_STUDENT_AGE = 25;
@@ -69,13 +70,19 @@ const studentFields = {
   residency: residencySchema,
 };
 
-/** Brief §5.3 fields. Class is required by the brief; it is stored from BE-2.4. */
+/**
+ * Brief §5.3 fields plus the class (BE-2.4): the student is enrolled in that class for the
+ * current session in the same transaction. `departmentId` is required for SS classes.
+ */
 export const createStudentRequestSchema = z.object({
   ...studentFields,
   middleName: studentFields.middleName.default(null),
   residency: residencySchema.default('DAY'),
-  // TODO(BE-2.4): make required and create the Enrollment for the current session.
-  classId: z.uuid().optional(),
+  classId: z.uuid('Choose a class.'),
+  departmentId: z
+    .uuid()
+    .nullish()
+    .transform((value) => value ?? null),
 });
 export type CreateStudentRequest = z.infer<typeof createStudentRequestSchema>;
 
@@ -90,7 +97,10 @@ export type UpdateStudentRequest = z.infer<typeof updateStudentRequestSchema>;
 
 export const studentListQuerySchema = paginationQuerySchema.extend({
   status: studentStatusSchema.optional(),
-  // TODO(BE-2.4): classId, sessionId, departmentId filters.
+  /** Class, department and class name are read from the enrollment in this session (default: current). */
+  sessionId: z.uuid().optional(),
+  classId: z.uuid().optional(),
+  departmentId: z.uuid().optional(),
 });
 export type StudentListQuery = z.infer<typeof studentListQuerySchema>;
 
@@ -116,8 +126,8 @@ export const studentSchema = z.object({
   residency: residencySchema,
   status: studentStatusSchema,
   hasPhoto: z.boolean(),
-  /** Filled from BE-2.4. */
-  currentEnrollment: z.null(),
+  /** The enrollment in the current session, if any. */
+  currentEnrollment: enrollmentSchema.nullable(),
   account: accountSchema,
   createdAt: z.string(),
   updatedAt: z.string(),

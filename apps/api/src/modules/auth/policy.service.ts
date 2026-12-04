@@ -43,10 +43,34 @@ export class PolicyService {
     throw notFound();
   }
 
-  /** Prisma `where` for students this user may list. Teachers get their classes in BE-2. */
+  /**
+   * Prisma `where` for students this user may list. Teachers: students enrolled this session
+   * in a class where they have an active teaching assignment or are the class teacher
+   * (BE-2.3). Callers must still return only the fields needed for score entry (ADR-0007).
+   */
   scopeStudentsForUser(user: PolicyUser): Prisma.StudentWhereInput {
     if (this.isAdmin(user)) return {};
     if (user.role === Role.STUDENT) return { userId: user.userId };
+    if (user.role === Role.TEACHER) {
+      const mine = {
+        teacher: { userId: user.userId },
+        endedAt: null,
+        session: { status: 'CURRENT' as const },
+      };
+      return {
+        enrollments: {
+          some: {
+            session: { status: 'CURRENT' },
+            schoolClass: {
+              OR: [
+                { teachingAssignments: { some: mine } },
+                { classTeacherAssignments: { some: mine } },
+              ],
+            },
+          },
+        },
+      };
+    }
     return { id: { in: [] } };
   }
 

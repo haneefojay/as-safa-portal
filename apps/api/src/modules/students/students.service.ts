@@ -5,6 +5,7 @@ import {
   AuditAction,
   AuditEntity,
   type CreateStudentRequest,
+  type Enrollment,
   ErrorCode,
   maskPhone,
   type OwnStudentProfile,
@@ -23,7 +24,9 @@ import { AppException } from '../../infra/http/app.exception';
 import { PrismaService, type Tx } from '../../infra/prisma/prisma.service';
 import { FileStorage } from '../../infra/file-storage/file-storage.service';
 import { type AuditActor, AuditService } from '../audit/audit.service';
+import { AcademicService } from '../academic/academic.service';
 import { notFound, PolicyService } from '../auth/policy.service';
+import { EnrollmentService, toEnrollment } from '../enrollments/enrollment.service';
 import { duplicateField, UserAccountsService } from '../users/user-accounts.service';
 import { detectImageType, normalisePhoto, type UploadedPhoto } from './photo';
 
@@ -33,7 +36,7 @@ const toDateString = (date: Date) => date.toISOString().slice(0, 10);
 const actorOf = (auth: AuthContext): AuditActor => ({ userId: auth.userId, role: auth.role });
 const ref = (id: string) => ({ entityType: AuditEntity.STUDENT, entityId: id });
 
-function toStudent(row: StudentWithUser): Student {
+function toStudent(row: StudentWithUser, enrollment: Enrollment | null = null): Student {
   const dateOfBirth = toDateString(row.dateOfBirth);
   return {
     id: row.id,
@@ -50,7 +53,7 @@ function toStudent(row: StudentWithUser): Student {
     residency: row.residency,
     status: row.status,
     hasPhoto: row.photoKey !== null,
-    currentEnrollment: null,
+    currentEnrollment: enrollment,
     account: {
       status: row.user.status,
       mustChangePassword: row.user.mustChangePassword,
@@ -61,7 +64,7 @@ function toStudent(row: StudentWithUser): Student {
   };
 }
 
-function toListItem(row: StudentRow): StudentListItem {
+function toListItem(row: StudentRow & { className: string | null }): StudentListItem {
   return {
     id: row.id,
     studentNumber: row.studentNumber,
@@ -71,7 +74,7 @@ function toListItem(row: StudentRow): StudentListItem {
     lastName: row.lastName,
     parentPhoneMasked: maskPhone(row.parentPhone),
     status: row.status,
-    className: null,
+    className: row.className,
   };
 }
 
@@ -103,6 +106,8 @@ export class StudentsService {
     private readonly audit: AuditService,
     private readonly policy: PolicyService,
     private readonly storage: FileStorage,
+    private readonly academic: AcademicService,
+    private readonly enrollments: EnrollmentService,
   ) {}
 
   /**
@@ -110,7 +115,12 @@ export class StudentsService {
    * the trigram index), or the whole query as a prefix of the Student ID or Admission Number.
    */
   async list(query: StudentListQuery): Promise<Paginated<StudentListItem>> {
+    const sessionId =
+      query.sessionId ?? (await this.academic.currentSession(this.prisma))?.id ?? null;
     const conditions: Prisma.Sql[] = [];
+    if (query.classId) conditions.push(Prisma.sql`e."classId" = ${query.classId}::uuid`);
+    if (query.departmentId)
+      conditions.push(Prisma.sql`e."departmentId" = ${query.departmentId}::uuid`);
     if (query.status) conditions.push(Prisma.sql`s."status" = ${query.status}::"StudentStatus"`);
     if (query.q) {
       const words = query.q.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 5);
@@ -130,18 +140,24 @@ export class StudentsService {
       conditions.length > 0 ? Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}` : Prisma.empty;
     const offset = (query.page - 1) * query.pageSize;
 
-    const rows = await this.prisma.$queryRaw<(StudentRow & { total: bigint })[]>`
-      SELECT s.*, count(*) OVER () AS total
+    const rows = await this.prisma.$queryRaw<
+      (StudentRow & { className: string | null; total: bigint })[]
+    >`
+      SELECT s.*, c."name" AS "className", count(*) OVER () AS total
       FROM "Student" s
+      LEFT JOIN "Enrollment" e ON e."studentId" = s."id" AND e."sessionId" = ${sessionId}::uuid
+      LEFT JOIN "SchoolClass" c ON c."id" = e."classId"
       ${where}
       ORDER BY s."lastName", s."firstName", s."admissionNumber"
       LIMIT ${query.pageSize} OFFSET ${offset}`;
-    const total = rows[0] ? Number(rows[0].total) : await this.countIfPastEnd(where, offset);
+    const total = rows[0]
+      ? Number(rows[0].total)
+      : await this.countIfPastEnd(where, offset, sessionId);
     return { items: rows.map(toListItem), page: query.page, pageSize: query.pageSize, total };
   }
 
   async get(id: string): Promise<Student> {
-    return toStudent(await this.findOrThrow(this.prisma, id));
+    return this.withEnrollment(await this.findOrThrow(this.prisma, id));
   }
 
   async getOwn(auth: AuthContext): Promise<OwnStudentProfile> {
@@ -150,7 +166,7 @@ export class StudentsService {
       include: { user: true },
     });
     if (!row) throw notFound();
-    const { account: _account, ...own } = toStudent(row);
+    const { account: _account, ...own } = await this.withEnrollment(row);
     return own;
   }
 
@@ -158,6 +174,7 @@ export class StudentsService {
     const { password, passwordHash } = await this.accounts.newTemporaryPassword();
     const row = await this.prisma.$transaction(async (tx) => {
       await this.assertIdentifiersFree(tx, input);
+      const session = await this.academic.requireCurrentSession(tx);
       const user = await tx.user.create({
         data: {
           role: Role.STUDENT,
@@ -195,9 +212,15 @@ export class StudentsService {
         }),
         meta: { userId: user.id, role: Role.STUDENT },
       });
+      await this.enrollments.createInTx(tx, actorOf(auth), {
+        studentId: student.id,
+        sessionId: session.id,
+        classId: input.classId,
+        departmentId: input.departmentId,
+      });
       return student;
     });
-    return { student: toStudent(row), temporaryPassword: password };
+    return { student: await this.withEnrollment(row), temporaryPassword: password };
   }
 
   /** Admission Number changes move the Login ID in the same transaction (ADR-0006). */
@@ -265,7 +288,7 @@ export class StudentsService {
       });
       return updated;
     });
-    return toStudent(row);
+    return this.withEnrollment(row);
   }
 
   async resetPassword(auth: AuthContext, id: string): Promise<string> {
@@ -282,7 +305,7 @@ export class StudentsService {
   async deactivate(auth: AuthContext, id: string): Promise<Student> {
     const row = await this.setActive(auth, id, false);
     await this.accounts.endAllSessions(row.userId);
-    return toStudent(row);
+    return this.withEnrollment(row);
   }
 
   /** Back to ACTIVE with a new generated password in the same step (Haneef, 3 Dec 2026). */
@@ -290,7 +313,7 @@ export class StudentsService {
     const { password, passwordHash } = await this.accounts.newTemporaryPassword();
     const row = await this.setActive(auth, id, true, passwordHash);
     await this.accounts.endAllSessions(row.userId);
-    return { student: toStudent(row), temporaryPassword: password };
+    return { student: await this.withEnrollment(row), temporaryPassword: password };
   }
 
   async setPhoto(auth: AuthContext, id: string, file: UploadedPhoto | undefined): Promise<Student> {
@@ -332,7 +355,7 @@ export class StudentsService {
       return updated;
     });
     if (before.photoKey) await this.storage.delete(before.photoKey);
-    return toStudent(row);
+    return this.withEnrollment(row);
   }
 
   async deletePhoto(auth: AuthContext, id: string): Promise<void> {
@@ -437,16 +460,32 @@ export class StudentsService {
     }
   }
 
+  /** Adds the enrollment in the current session. */
+  private async withEnrollment(row: StudentWithUser): Promise<Student> {
+    const enrollment = await this.prisma.enrollment.findFirst({
+      where: { studentId: row.id, session: { status: 'CURRENT' } },
+      include: { session: true, schoolClass: true, department: true },
+    });
+    return toStudent(row, enrollment ? toEnrollment(enrollment) : null);
+  }
+
   private async findOrThrow(tx: Tx | PrismaService, id: string): Promise<StudentWithUser> {
     const row = await tx.student.findUnique({ where: { id }, include: { user: true } });
     if (!row) throw notFound();
     return row;
   }
 
-  private async countIfPastEnd(where: Prisma.Sql, offset: number): Promise<number> {
+  private async countIfPastEnd(
+    where: Prisma.Sql,
+    offset: number,
+    sessionId: string | null,
+  ): Promise<number> {
     if (offset === 0) return 0;
     const [row] = await this.prisma.$queryRaw<{ total: bigint }[]>`
-      SELECT count(*) AS total FROM "Student" s ${where}`;
+      SELECT count(*) AS total
+      FROM "Student" s
+      LEFT JOIN "Enrollment" e ON e."studentId" = s."id" AND e."sessionId" = ${sessionId}::uuid
+      ${where}`;
     return Number(row?.total ?? 0);
   }
 }

@@ -21,6 +21,7 @@ import { AppException } from '../../infra/http/app.exception';
 import { PrismaService, type Tx } from '../../infra/prisma/prisma.service';
 import { type AuditActor, AuditService } from '../audit/audit.service';
 import { notFound } from '../auth/policy.service';
+import { AssignmentsService } from '../assignments/assignments.service';
 import { duplicateField, UserAccountsService } from '../users/user-accounts.service';
 
 type TeacherWithUser = TeacherRow & { user: User };
@@ -28,7 +29,10 @@ type TeacherWithUser = TeacherRow & { user: User };
 const actorOf = (auth: AuthContext): AuditActor => ({ userId: auth.userId, role: auth.role });
 const ref = (id: string) => ({ entityType: AuditEntity.TEACHER, entityId: id });
 
-function toTeacher(row: TeacherWithUser): Teacher {
+type TeacherRoles = Pick<Teacher, 'assignments' | 'classTeacherOf'>;
+const NO_ROLES: TeacherRoles = { assignments: [], classTeacherOf: [] };
+
+function toTeacher(row: TeacherWithUser, roles: TeacherRoles = NO_ROLES): Teacher {
   return {
     id: row.id,
     teacherNumber: row.user.loginId,
@@ -36,8 +40,8 @@ function toTeacher(row: TeacherWithUser): Teacher {
     lastName: row.lastName,
     phone: row.phone,
     status: row.status,
-    assignments: [],
-    classTeacherOf: null,
+    assignments: roles.assignments,
+    classTeacherOf: roles.classTeacherOf,
     account: {
       status: row.user.status,
       mustChangePassword: row.user.mustChangePassword,
@@ -70,6 +74,7 @@ export class TeachersService {
     private readonly prisma: PrismaService,
     private readonly accounts: UserAccountsService,
     private readonly audit: AuditService,
+    private readonly assignments: AssignmentsService,
   ) {}
 
   /** `q`: name words (trigram index), Teacher ID prefix, or a phone number in any format. */
@@ -122,7 +127,7 @@ export class TeachersService {
   }
 
   async get(id: string): Promise<Teacher> {
-    return toTeacher(await this.findOrThrow(this.prisma, id));
+    return this.withRoles(await this.findOrThrow(this.prisma, id));
   }
 
   async getOwn(auth: AuthContext): Promise<OwnTeacherProfile> {
@@ -131,7 +136,7 @@ export class TeachersService {
       include: { user: true },
     });
     if (!row) throw notFound();
-    const { account: _account, ...own } = toTeacher(row);
+    const { account: _account, ...own } = await this.withRoles(row);
     return own;
   }
 
@@ -219,7 +224,7 @@ export class TeachersService {
       });
       return updated;
     });
-    return toTeacher(row);
+    return this.withRoles(row);
   }
 
   async resetPassword(auth: AuthContext, id: string): Promise<string> {
@@ -234,12 +239,13 @@ export class TeachersService {
 
   /**
    * The teacher has left: status LEFT, login revoked, sessions ended now. Everything they
-   * entered stays. TODO(BE-2.3): end their active assignments in the same transaction.
+   * entered stays. Their active assignments and class-teacher roles end in the same
+   * transaction (BE-2.3).
    */
   async revoke(auth: AuthContext, id: string): Promise<Teacher> {
     const row = await this.setActive(auth, id, false);
     await this.accounts.endAllSessions(row.userId);
-    return toTeacher(row);
+    return this.withRoles(row);
   }
 
   /** Back to ACTIVE with a new generated password in the same step (Haneef, 3 Dec 2026). */
@@ -273,6 +279,7 @@ export class TeachersService {
         data: { status },
         include: { user: true },
       });
+      if (!active) await this.assignments.endAllForTeacher(tx, actorOf(auth), id);
       await this.audit.record(tx, {
         actor: actorOf(auth),
         action: active ? AuditAction.USER_RESTORED : AuditAction.USER_REVOKED,
@@ -315,6 +322,33 @@ export class TeachersService {
       });
       if (clash) throw duplicateField('phone', 'Another teacher already has this phone number.');
     }
+  }
+
+  /** Active assignments and class-teacher roles in the current session. */
+  private async withRoles(row: TeacherWithUser): Promise<Teacher> {
+    const where = { teacherId: row.id, endedAt: null, session: { status: 'CURRENT' as const } };
+    const [assignments, roles] = await Promise.all([
+      this.prisma.teachingAssignment.findMany({
+        where,
+        include: { schoolClass: true, subject: true },
+        orderBy: [{ schoolClass: { sortOrder: 'asc' } }, { subject: { name: 'asc' } }],
+      }),
+      this.prisma.classTeacherAssignment.findMany({
+        where,
+        include: { schoolClass: true },
+        orderBy: { schoolClass: { sortOrder: 'asc' } },
+      }),
+    ]);
+    return toTeacher(row, {
+      assignments: assignments.map((a) => ({
+        id: a.id,
+        classId: a.classId,
+        className: a.schoolClass.name,
+        subjectId: a.subjectId,
+        subjectName: a.subject.name,
+      })),
+      classTeacherOf: roles.map((r) => ({ classId: r.classId, className: r.schoolClass.name })),
+    });
   }
 
   private async findOrThrow(tx: Tx | PrismaService, id: string): Promise<TeacherWithUser> {

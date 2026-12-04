@@ -5,12 +5,22 @@ import request from 'supertest';
 import { type PrismaService } from '../src/infra/prisma/prisma.service';
 import { type RedisService } from '../src/infra/redis/redis.service';
 import { createTestApp } from './utils/create-test-app';
-import { createStudentUser, createTeacherUser, createUser } from './utils/fixtures';
+import {
+  addClassSubjects,
+  createClass,
+  createDepartment,
+  createSession,
+  createStudentUser,
+  createSubject,
+  createTeacherUser,
+  createUser,
+  enroll,
+} from './utils/fixtures';
 import { api, CSRF, sessionCookieFrom } from './utils/http';
 import { resetDatabase } from './utils/reset-database';
 
 /**
- * ADR-0017 access matrix: every protected BE-1 endpoint as every role. `ok` means the role
+ * ADR-0017 access matrix: every protected BE-1 and BE-2 endpoint as every role. `ok` means the role
  * got past authentication, authorisation and scope (any status but 401/403/404); `403` is a
  * role refusal; `404` is out of scope (never confirm existence); `401` is no session.
  */
@@ -23,6 +33,15 @@ interface Ids {
   victimStudent: string;
   victimTeacher: string;
   victimAdmin: string;
+  session: string;
+  term: string;
+  ssClass: string;
+  subject: string;
+  department: string;
+  enrollment: string;
+  assignment: string;
+  /** A well-formed id that matches nothing (for DELETE, so every role sees the same row). */
+  missing: string;
 }
 
 interface Row {
@@ -53,7 +72,17 @@ const placeholderIds: Ids = {
   victimStudent: ':student',
   victimTeacher: ':teacher',
   victimAdmin: ':admin',
+  session: ':session',
+  term: ':term',
+  ssClass: ':class',
+  subject: ':subject',
+  department: ':department',
+  enrollment: ':enrollment',
+  assignment: ':assignment',
+  missing: ':missing',
 };
+
+const MISSING_ID = '6f1c1e9e-8f7a-4b5c-9d2e-0a1b2c3d4e5f';
 
 const ROWS: Row[] = [
   { method: 'get', path: () => '/auth/me', expect: LOGGED_IN },
@@ -87,7 +116,12 @@ const ROWS: Row[] = [
   { method: 'post', path: (ids) => `/admins/${ids.victimAdmin}/restore`, expect: SUPER_ONLY },
 
   { method: 'get', path: () => '/students', expect: ADMINS_ONLY },
-  { method: 'post', path: () => '/students', body: studentBody(1), expect: ADMINS_ONLY },
+  {
+    method: 'post',
+    path: () => '/students',
+    body: { ...studentBody(1), classId: MISSING_ID },
+    expect: ADMINS_ONLY,
+  },
   { method: 'get', path: (ids) => `/students/${ids.victimStudent}`, expect: ADMINS_ONLY },
   {
     method: 'patch',
@@ -166,10 +200,178 @@ const ROWS: Row[] = [
   { method: 'post', path: (ids) => `/teachers/${ids.victimTeacher}/restore`, expect: ADMINS_ONLY },
   { method: 'get', path: () => '/me/teacher', expect: { teacher: 'ok', default: 403 } },
 
+  // BE-2.1 sessions and terms
+  { method: 'get', path: () => '/sessions', expect: ADMINS_ONLY },
+  {
+    method: 'post',
+    path: () => '/sessions',
+    body: { name: '2030/2031', startDate: '2030-09-01', endDate: '2031-07-31' },
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'patch',
+    path: (ids) => `/sessions/${ids.session}`,
+    body: { endDate: '2027-07-30' },
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'patch',
+    path: (ids) => `/terms/${ids.term}`,
+    body: { nextTermBegins: '2027-01-05' },
+    expect: ADMINS_ONLY,
+  },
+  { method: 'post', path: (ids) => `/terms/${ids.term}/activate`, expect: ADMINS_ONLY },
+  { method: 'get', path: () => '/academic-context', expect: LOGGED_IN },
+
+  // BE-2.2 classes, departments, subjects, groups
+  { method: 'get', path: () => '/classes', expect: ADMINS_ONLY },
+  {
+    method: 'post',
+    path: () => '/classes',
+    body: { name: 'Matrix Class', level: 'JSS', sortOrder: 99 },
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'patch',
+    path: (ids) => `/classes/${ids.ssClass}`,
+    body: { sortOrder: 31 },
+    expect: ADMINS_ONLY,
+  },
+  { method: 'get', path: () => '/departments', expect: ADMINS_ONLY },
+  { method: 'post', path: () => '/departments', body: { name: 'Matrix' }, expect: ADMINS_ONLY },
+  {
+    method: 'patch',
+    path: (ids) => `/departments/${ids.department}`,
+    body: { name: 'Science' },
+    expect: ADMINS_ONLY,
+  },
+  { method: 'get', path: () => '/subjects', expect: ADMINS_ONLY },
+  {
+    method: 'post',
+    path: () => '/subjects',
+    body: { name: 'Matrix Studies' },
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'patch',
+    path: (ids) => `/subjects/${ids.subject}`,
+    body: { name: 'Chemistry' },
+    expect: ADMINS_ONLY,
+  },
+  { method: 'get', path: (ids) => `/classes/${ids.ssClass}/subjects`, expect: ADMINS_ONLY },
+  {
+    method: 'put',
+    path: (ids) => `/classes/${ids.ssClass}/subjects`,
+    body: { sessionId: MISSING_ID, subjects: [] },
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'post',
+    path: (ids) => `/classes/${ids.ssClass}/subjects/copy-from`,
+    body: { fromSessionId: MISSING_ID, toSessionId: MISSING_ID.replace('6f', '7f') },
+    expect: ADMINS_ONLY,
+  },
+  { method: 'get', path: (ids) => `/classes/${ids.ssClass}/subject-groups`, expect: ADMINS_ONLY },
+  {
+    method: 'post',
+    path: (ids) => `/classes/${ids.ssClass}/subject-groups`,
+    body: { sessionId: MISSING_ID, name: 'G', subjectIds: [MISSING_ID] },
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'patch',
+    path: (ids) => `/subject-groups/${ids.missing}`,
+    body: { name: 'G' },
+    expect: { admin: 404, superAdmin: 404, default: 403 },
+  },
+  {
+    method: 'delete',
+    path: (ids) => `/subject-groups/${ids.missing}`,
+    expect: { admin: 404, superAdmin: 404, default: 403 },
+  },
+
+  // BE-2.3 assignments
+  { method: 'get', path: () => '/teaching-assignments', expect: ADMINS_ONLY },
+  {
+    method: 'post',
+    path: () => '/teaching-assignments',
+    body: {
+      teacherId: MISSING_ID,
+      classId: MISSING_ID,
+      subjectId: MISSING_ID,
+      sessionId: MISSING_ID,
+    },
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'post',
+    path: () => '/teaching-assignments/bulk',
+    body: {
+      teacherId: MISSING_ID,
+      sessionId: MISSING_ID,
+      items: [{ classId: MISSING_ID, subjectId: MISSING_ID }],
+    },
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'post',
+    path: (ids) => `/teaching-assignments/${ids.assignment}/end`,
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'put',
+    path: (ids) => `/classes/${ids.ssClass}/class-teacher`,
+    body: { teacherId: null, sessionId: MISSING_ID },
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'post',
+    path: (ids) => `/teachers/${ids.victimTeacher}/handover`,
+    body: { toTeacherId: MISSING_ID, sessionId: MISSING_ID },
+    expect: ADMINS_ONLY,
+  },
+  { method: 'get', path: () => '/me/assignments', expect: { teacher: 'ok', default: 403 } },
+  { method: 'get', path: () => '/me/class-teacher', expect: { teacher: 'ok', default: 403 } },
+
+  // BE-2.4 enrollments and SS subjects. Teachers cannot read any class's student list.
+  { method: 'get', path: (ids) => `/classes/${ids.ssClass}/students`, expect: ADMINS_ONLY },
+  {
+    method: 'post',
+    path: () => '/enrollments',
+    body: { studentId: MISSING_ID, sessionId: MISSING_ID, classId: MISSING_ID },
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'patch',
+    path: (ids) => `/enrollments/${ids.enrollment}`,
+    body: { departmentId: MISSING_ID },
+    expect: ADMINS_ONLY,
+  },
+  { method: 'get', path: (ids) => `/enrollments/${ids.enrollment}/subjects`, expect: ADMINS_ONLY },
+  {
+    method: 'put',
+    path: (ids) => `/enrollments/${ids.enrollment}/subjects`,
+    body: { subjectIds: [] },
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'post',
+    path: (ids) => `/enrollments/${ids.enrollment}/subjects/copy-previous`,
+    body: {},
+    expect: ADMINS_ONLY,
+  },
+  { method: 'get', path: (ids) => `/classes/${ids.ssClass}/subject-matrix`, expect: ADMINS_ONLY },
+  {
+    method: 'put',
+    path: (ids) => `/classes/${ids.ssClass}/subject-matrix`,
+    body: { sessionId: MISSING_ID, rows: [{ enrollmentId: MISSING_ID, subjectIds: [] }] },
+    expect: ADMINS_ONLY,
+  },
+
   { method: 'post', path: () => '/auth/logout', expect: LOGGED_IN },
 ];
 
-describe('access matrix (BE-1)', () => {
+describe('access matrix (BE-1, BE-2)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let redis: RedisService;
@@ -202,11 +404,38 @@ describe('access matrix (BE-1)', () => {
     ] as const) {
       credentials.set(actor, user);
     }
+    const session = await createSession(prisma, { current: true });
+    const ssClass = await createClass(prisma, { name: 'SS1', level: 'SSS', sortOrder: 31 });
+    const subject = await createSubject(prisma, 'Chemistry');
+    const department = await createDepartment(prisma, 'Science');
+    await addClassSubjects(prisma, ssClass.id, session.id, [subject.id]);
+    const enrollment = await enroll(prisma, {
+      studentId: victimStudent.studentId,
+      sessionId: session.id,
+      classId: ssClass.id,
+      departmentId: department.id,
+    });
+    const assignment = await prisma.teachingAssignment.create({
+      data: {
+        teacherId: victimTeacher.teacherId,
+        classId: ssClass.id,
+        subjectId: subject.id,
+        sessionId: session.id,
+      },
+    });
     ids = {
       ownStudent: student.studentId,
       victimStudent: victimStudent.studentId,
       victimTeacher: victimTeacher.teacherId,
       victimAdmin: victimAdmin.id,
+      session: session.id,
+      term: session.termIds[0],
+      ssClass: ssClass.id,
+      subject: subject.id,
+      department: department.id,
+      enrollment,
+      assignment: assignment.id,
+      missing: MISSING_ID,
     };
     const adminCookie = await loginAs('admin');
     await api(app, adminCookie)
@@ -260,8 +489,8 @@ describe('access matrix (BE-1)', () => {
     }
   });
 
-  it('every BE-1 route is in the matrix', () => {
+  it('every BE-1 and BE-2 route is in the matrix', () => {
     // Keep in step with app.routes.spec.ts: a new route must be added above.
-    expect(ROWS).toHaveLength(31);
+    expect(ROWS).toHaveLength(31 + 38);
   });
 });

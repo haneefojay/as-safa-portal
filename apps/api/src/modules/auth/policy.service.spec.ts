@@ -52,10 +52,26 @@ describe('PolicyService', () => {
     });
   });
 
-  it('scopes student lists: everything for Admins, self for students, nothing for teachers', () => {
+  it('scopes student lists: everything for Admins, self for students', () => {
     expect(policy.scopeStudentsForUser(user(Role.ADMIN))).toEqual({});
     expect(policy.scopeStudentsForUser(user(Role.STUDENT, 'me'))).toEqual({ userId: 'me' });
-    expect(policy.scopeStudentsForUser(user(Role.TEACHER))).toEqual({ id: { in: [] } });
+  });
+
+  it('scopes teachers to current-session classes they teach or are class teacher of', () => {
+    const mine = { teacher: { userId: 't1' }, endedAt: null, session: { status: 'CURRENT' } };
+    expect(policy.scopeStudentsForUser(user(Role.TEACHER, 't1'))).toEqual({
+      enrollments: {
+        some: {
+          session: { status: 'CURRENT' },
+          schoolClass: {
+            OR: [
+              { teachingAssignments: { some: mine } },
+              { classTeacherAssignments: { some: mine } },
+            ],
+          },
+        },
+      },
+    });
   });
 
   it('fails closed for checks whose bodies arrive in BE-4', async () => {

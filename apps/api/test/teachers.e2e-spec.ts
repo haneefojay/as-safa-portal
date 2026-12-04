@@ -49,7 +49,7 @@ describe('teachers (BE-1.5)', () => {
       phone: '+2348031234567',
       status: 'ACTIVE',
       assignments: [],
-      classTeacherOf: null,
+      classTeacherOf: [],
       account: { status: 'ACTIVE', mustChangePassword: true },
     });
     const password = res.body.temporaryPassword as string;

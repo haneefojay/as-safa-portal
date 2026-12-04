@@ -92,3 +92,110 @@ export async function createTeacherUser(
   });
   return { ...user, teacherId: teacher.id };
 }
+
+// ------------------------------------------------------------------ academic structure (BE-2)
+
+const day = (value: string) => new Date(`${value}T00:00:00Z`);
+
+/** A session with its three terms. `current: true` also makes First Term the active term. */
+export async function createSession(
+  prisma: PrismaService,
+  options: { name?: string; startYear?: number; current?: boolean } = {},
+): Promise<{ id: string; name: string; termIds: [string, string, string] }> {
+  const startYear = options.startYear ?? 2026;
+  const name = options.name ?? `${startYear}/${startYear + 1}`;
+  const session = await prisma.academicSession.create({
+    data: {
+      name,
+      startDate: day(`${startYear}-09-01`),
+      endDate: day(`${startYear + 1}-07-31`),
+      status: options.current ? 'CURRENT' : 'UPCOMING',
+      terms: {
+        create: [
+          {
+            number: 1,
+            name: 'First Term',
+            startDate: day(`${startYear}-09-07`),
+            endDate: day(`${startYear}-12-11`),
+            nextTermBegins: day(`${startYear + 1}-01-04`),
+            isActive: options.current ?? false,
+          },
+          { number: 2, name: 'Second Term' },
+          { number: 3, name: 'Third Term' },
+        ],
+      },
+    },
+    include: { terms: { orderBy: { number: 'asc' } } },
+  });
+  const [t1, t2, t3] = session.terms.map((t) => t.id);
+  return { id: session.id, name, termIds: [t1!, t2!, t3!] };
+}
+
+export async function createClass(
+  prisma: PrismaService,
+  options: {
+    name?: string;
+    level?: 'EARLY_YEARS' | 'PRIMARY' | 'JSS' | 'SSS';
+    sortOrder?: number;
+  } = {},
+): Promise<{ id: string; name: string }> {
+  const n = next();
+  const row = await prisma.schoolClass.create({
+    data: {
+      name: options.name ?? `Class ${n}`,
+      level: options.level ?? 'JSS',
+      sortOrder: options.sortOrder ?? n,
+    },
+  });
+  return { id: row.id, name: row.name };
+}
+
+export async function createSubject(
+  prisma: PrismaService,
+  name?: string,
+): Promise<{ id: string; name: string }> {
+  const row = await prisma.subject.create({ data: { name: name ?? `Subject ${next()}` } });
+  return { id: row.id, name: row.name };
+}
+
+export async function createDepartment(
+  prisma: PrismaService,
+  name?: string,
+): Promise<{ id: string; name: string }> {
+  const row = await prisma.department.create({ data: { name: name ?? `Department ${next()}` } });
+  return { id: row.id, name: row.name };
+}
+
+/** Attaches subjects to a class for a session, in the order given. */
+export async function addClassSubjects(
+  prisma: PrismaService,
+  classId: string,
+  sessionId: string,
+  subjectIds: string[],
+): Promise<void> {
+  await prisma.classSubject.createMany({
+    data: subjectIds.map((subjectId, index) => ({
+      classId,
+      sessionId,
+      subjectId,
+      sortOrder: index + 1,
+    })),
+  });
+}
+
+export async function enroll(
+  prisma: PrismaService,
+  options: { studentId: string; sessionId: string; classId: string; departmentId?: string },
+): Promise<string> {
+  const row = await prisma.enrollment.create({
+    data: { ...options, departmentId: options.departmentId ?? null },
+  });
+  return row.id;
+}
+
+/** The minimum for creating students: a current session and one JSS class. */
+export async function createSchoolBasics(prisma: PrismaService) {
+  const session = await createSession(prisma, { current: true });
+  const jss1 = await createClass(prisma, { name: 'JSS1', level: 'JSS', sortOrder: 10 });
+  return { session, jss1 };
+}

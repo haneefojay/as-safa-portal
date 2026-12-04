@@ -38,9 +38,18 @@ export const teacherSchema = z.object({
   lastName: z.string(),
   phone: z.string(),
   status: teacherStatusSchema,
-  // TODO(BE-2.3): current teaching assignments and class-teacher role.
-  assignments: z.array(z.never()),
-  classTeacherOf: z.null(),
+  /** Active teaching assignments in the current session. */
+  assignments: z.array(
+    z.object({
+      id: z.uuid(),
+      classId: z.uuid(),
+      className: z.string(),
+      subjectId: z.uuid(),
+      subjectName: z.string(),
+    }),
+  ),
+  /** Classes this teacher is class teacher of in the current session. */
+  classTeacherOf: z.array(z.object({ classId: z.uuid(), className: z.string() })),
   account: z.object({
     status: z.enum(['ACTIVE', 'REVOKED']),
     mustChangePassword: z.boolean(),
