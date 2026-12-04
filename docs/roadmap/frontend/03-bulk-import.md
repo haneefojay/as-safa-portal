@@ -18,6 +18,6 @@
 
 **States:** expired batch; already committed; network failure during commit (idempotency key reused on retry, so retry is safe; say so).
 
-**Tests:** Playwright flow 5 (import fixture with errors → download errors → re-upload corrected file → commit → credentials download once; second attempt shows "already downloaded").
+**Tests:** Playwright flow 5 (upload fixture with errors → download rows with errors → import the valid rows → download login details once; a second attempt shows "already downloaded" → fix the rows with errors → upload them → import). The valid rows are imported first because `errors.xlsx` holds only the invalid rows (Haneef, 4 Dec 2026).
 
 **Done when:** an Admin who has never seen the screen can import the fixture with errors without help (hallway test with anyone available).
