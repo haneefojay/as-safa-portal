@@ -50,6 +50,7 @@ export const AuditEntity = {
   TEACHING_ASSIGNMENT: 'TeachingAssignment',
   CLASS_TEACHER_ASSIGNMENT: 'ClassTeacherAssignment',
   ENROLLMENT: 'Enrollment',
+  IMPORT_BATCH: 'ImportBatch',
 } as const;
 
 export type AuditEntity = (typeof AuditEntity)[keyof typeof AuditEntity];

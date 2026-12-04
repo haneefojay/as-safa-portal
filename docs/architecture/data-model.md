@@ -56,9 +56,9 @@ Conventions: UUID primary keys (`id`), `createdAt` and `updatedAt` on every tabl
 | Table | Key columns | Notes |
 |---|---|---|
 | **PromotionDecision** | `enrollmentId` unique, `outcome` (PROMOTED, REPEATED, GRADUATED, WITHDRAWN), `nextClassId?`, `decidedById`, `appliedAt?` | |
-| **ImportBatch** | `type` (STUDENTS, TEACHERS), `status` (STAGED, COMMITTED, EXPIRED), `fileName`, `rows jsonb`, `summary jsonb`, `createdById`, `committedAt?`, `expiresAt` | |
+| **ImportBatch** | `type` (STUDENTS, TEACHERS), `status` (STAGED, COMMITTED, EXPIRED), `fileName`, `sheetName`, `rows jsonb?`, `summary jsonb`, `createdById`, `expiresAt`, `commitMode?`, `commitResult jsonb?`, `committedAt?`, `committedById?`, `credentialsAvailableUntil?`, `credentialsDownloadedAt?`, `credentialsDownloadedById?` | Index (status, expiresAt), (createdAt). `rows` holds personal data: set to null at `expiresAt` (24 h) for STAGED and COMMITTED batches (BE-3) |
 | **AuditLog** | `at`, `actorUserId?`, `actorRole?`, `action`, `entityType`, `entityId?`, `before jsonb?`, `after jsonb?`, `ip?`, `requestId?`, `meta jsonb?` | Append only (ADR-0009) |
-| **IdempotencyKey** | `key` unique, `userId`, `route`, `requestHash`, `responseStatus`, `responseBody jsonb`, `expiresAt` | 24 h |
+| **IdempotencyKey** | `key`, `userId`, `route`, `requestHash`, `responseStatus?`, `responseBody jsonb?`, `expiresAt` | Unique (userId, route, key). 24 h; deleted hourly by the maintenance job. Added in BE-3 |
 | **SchoolSetting** | `key` unique, `value jsonb`, `updatedById` | Typed keys in `packages/shared/src/settings.ts` |
 
 ## Website

@@ -40,6 +40,11 @@ model User {
   student      Student?
   teacher      Teacher?
 
+  importsCreated              ImportBatch[]    @relation("ImportCreatedBy")
+  importsCommitted            ImportBatch[]    @relation("ImportCommittedBy")
+  importCredentialsDownloaded ImportBatch[]    @relation("ImportCredentialsDownloadedBy")
+  idempotencyKeys             IdempotencyKey[]
+
   @@index([role, status])
 }
 
@@ -356,4 +361,69 @@ model ClassTeacherAssignment {
   session     AcademicSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
 
   @@index([teacherId, sessionId])
+}
+
+// ------------------------------------------------------------------ BE-3 bulk import
+
+enum ImportType {
+  STUDENTS
+  TEACHERS
+}
+
+enum ImportStatus {
+  STAGED
+  COMMITTED
+  EXPIRED
+}
+
+/// ADR-0012. `rows` holds the staged sheet (personal data): it is set to null by the hourly
+/// `imports.expire` job once `expiresAt` passes (24 h), for staged and committed batches.
+model ImportBatch {
+  id                        String       @id @default(uuid()) @db.Uuid
+  type                      ImportType
+  status                    ImportStatus @default(STAGED)
+  fileName                  String
+  sheetName                 String
+  /// `{ headers: string[], rows: StagedRow[] }`; see modules/imports/import.types.ts.
+  rows                      Json?
+  /// ImportSummary from @asafa/shared.
+  summary                   Json
+  createdById               String       @db.Uuid
+  createdAt                 DateTime     @default(now()) @db.Timestamptz(3)
+  expiresAt                 DateTime     @db.Timestamptz(3)
+  commitMode                String?
+  /// ImportCommitResult from @asafa/shared.
+  commitResult              Json?
+  committedAt               DateTime?    @db.Timestamptz(3)
+  committedById             String?      @db.Uuid
+  credentialsAvailableUntil DateTime?    @db.Timestamptz(3)
+  credentialsDownloadedAt   DateTime?    @db.Timestamptz(3)
+  credentialsDownloadedById String?      @db.Uuid
+  updatedAt                 DateTime     @updatedAt @db.Timestamptz(3)
+
+  createdBy               User  @relation("ImportCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  committedBy             User? @relation("ImportCommittedBy", fields: [committedById], references: [id], onDelete: Restrict)
+  credentialsDownloadedBy User? @relation("ImportCredentialsDownloadedBy", fields: [credentialsDownloadedById], references: [id], onDelete: Restrict)
+
+  @@index([createdAt])
+  @@index([status, expiresAt])
+}
+
+/// ADR-0004: a client-chosen key per (user, route). The response is replayed for 24 hours.
+/// `responseStatus` is null while the first request is still running.
+model IdempotencyKey {
+  id             String   @id @default(uuid()) @db.Uuid
+  key            String
+  userId         String   @db.Uuid
+  route          String
+  requestHash    String
+  responseStatus Int?
+  responseBody   Json?
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  expiresAt      DateTime @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, route, key])
+  @@index([expiresAt])
 }
