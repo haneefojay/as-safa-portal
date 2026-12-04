@@ -16,6 +16,7 @@
     "format:check": "prettier --check .",
     "db:migrate": "pnpm --filter @asafa/api db:migrate",
     "db:seed": "pnpm --filter @asafa/api db:seed",
+    "db:catalogue": "pnpm --filter @asafa/api db:catalogue",
     "prepare": "lefthook install || true"
   },
   "devDependencies": {

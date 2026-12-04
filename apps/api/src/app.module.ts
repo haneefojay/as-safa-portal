@@ -9,9 +9,13 @@ import { PrismaModule } from './infra/prisma/prisma.module';
 import { QueueModule } from './infra/queue/queue.module';
 import { RedisModule } from './infra/redis/redis.module';
 import { StorageModule } from './infra/file-storage/file-storage.service';
+import { AcademicModule } from './modules/academic/academic.module';
 import { AdminsModule } from './modules/admins/admins.module';
+import { AssignmentsModule } from './modules/assignments/assignments.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { ClassesModule } from './modules/classes/classes.module';
+import { EnrollmentsModule } from './modules/enrollments/enrollments.module';
 import { HealthModule } from './modules/health/health.module';
 import { MeModule } from './modules/me/me.module';
 import { StudentsModule } from './modules/students/students.module';
@@ -33,6 +37,10 @@ import { UsersModule } from './modules/users/users.module';
     AdminsModule,
     StudentsModule,
     TeachersModule,
+    AcademicModule,
+    ClassesModule,
+    AssignmentsModule,
+    EnrollmentsModule,
     MeModule,
   ],
   providers: [

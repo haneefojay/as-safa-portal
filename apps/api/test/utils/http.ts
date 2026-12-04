@@ -40,3 +40,8 @@ export function api(app: NestExpressApplication, cookie?: string) {
     delete: (path: string) => wrap(request(server).delete(`/api/v1${path}`)),
   };
 }
+
+/** One field from every item of a response list (response bodies are untyped). */
+export function pluck<T = string>(items: unknown, key: string): T[] {
+  return (items as Record<string, T>[]).map((item) => item[key]!);
+}

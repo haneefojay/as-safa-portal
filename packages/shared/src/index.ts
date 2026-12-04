@@ -16,3 +16,7 @@ export * from './schemas/admin.js';
 export * from './dates.js';
 export * from './schemas/student.js';
 export * from './schemas/teacher.js';
+export * from './academic.js';
+export * from './schemas/academic.js';
+export * from './schemas/assignments.js';
+export * from './schemas/enrollments.js';

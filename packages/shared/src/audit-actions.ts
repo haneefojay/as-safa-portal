@@ -1,6 +1,7 @@
 /**
  * Audit actions (ADR-0009). `admin.updated` was added for `PATCH /admins/:id` with Haneef's
- * approval (3 Dec 2026). Feature phases use only these strings.
+ * approval (3 Dec 2026); `term.activated`, `enrollment.changed` and `classSubjects.changed`
+ * for BE-2 (4 Dec 2026). Feature phases use only these strings.
  */
 export const AuditAction = {
   AUTH_LOGIN_SUCCESS: 'auth.login.success',
@@ -20,6 +21,9 @@ export const AuditAction = {
   ASSIGNMENT_CREATED: 'assignment.created',
   ASSIGNMENT_ENDED: 'assignment.ended',
   CLASS_TEACHER_CHANGED: 'classTeacher.changed',
+  TERM_ACTIVATED: 'term.activated',
+  CLASS_SUBJECTS_CHANGED: 'classSubjects.changed',
+  ENROLLMENT_CHANGED: 'enrollment.changed',
   ENROLLMENT_SUBJECTS_CHANGED: 'enrollment.subjects.changed',
   SCORE_CHANGED: 'score.changed',
   COMMENT_CHANGED: 'comment.changed',
@@ -41,6 +45,11 @@ export const AuditEntity = {
   USER: 'User',
   STUDENT: 'Student',
   TEACHER: 'Teacher',
+  TERM: 'Term',
+  SCHOOL_CLASS: 'SchoolClass',
+  TEACHING_ASSIGNMENT: 'TeachingAssignment',
+  CLASS_TEACHER_ASSIGNMENT: 'ClassTeacherAssignment',
+  ENROLLMENT: 'Enrollment',
 } as const;
 
 export type AuditEntity = (typeof AuditEntity)[keyof typeof AuditEntity];

@@ -43,11 +43,59 @@ export class PolicyService {
     throw notFound();
   }
 
-  /** Prisma `where` for students this user may list. Teachers get their classes in BE-2. */
+  /**
+   * Prisma `where` for students this user may list. Teachers: students enrolled this session
+   * in a class where they have an active teaching assignment or are the class teacher
+   * (BE-2.3). Callers must still return only the fields needed for score entry (ADR-0007).
+   */
   scopeStudentsForUser(user: PolicyUser): Prisma.StudentWhereInput {
     if (this.isAdmin(user)) return {};
     if (user.role === Role.STUDENT) return { userId: user.userId };
+    if (user.role === Role.TEACHER) {
+      const mine = {
+        teacher: { userId: user.userId },
+        endedAt: null,
+        session: { status: 'CURRENT' as const },
+      };
+      return {
+        enrollments: {
+          some: {
+            session: { status: 'CURRENT' },
+            schoolClass: {
+              OR: [
+                { teachingAssignments: { some: mine } },
+                { classTeacherAssignments: { some: mine } },
+              ],
+            },
+          },
+        },
+      };
+    }
     return { id: { in: [] } };
+  }
+
+  /**
+   * A teacher may read a class list (names and Admission Numbers) only for a class where they
+   * have an active teaching assignment or are the active class teacher in that session.
+   */
+  async assertCanViewClassList(
+    user: PolicyUser,
+    scope: { classId: string; sessionId: string },
+  ): Promise<void> {
+    if (user.role === Role.TEACHER) {
+      const mine = {
+        classId: scope.classId,
+        sessionId: scope.sessionId,
+        endedAt: null,
+        teacher: { userId: user.userId },
+      };
+      const [teaches, classTeacher] = await Promise.all([
+        this.prisma.teachingAssignment.count({ where: mine }),
+        this.prisma.classTeacherAssignment.count({ where: mine }),
+      ]);
+      if (teaches + classTeacher > 0) return;
+    }
+    throw notFound();
   }
 
   /** BE-4.2: active assignment for (class, subject, session), active term, not published. */

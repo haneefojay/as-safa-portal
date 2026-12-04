@@ -65,10 +65,11 @@
 | POST | `/teachers/:id/handover` | ADMIN, SUPER_ADMIN | `{ toTeacherId, sessionId }`: moves all active assignments and class-teacher role to the new teacher (one transaction, audited) |
 | GET | `/me/assignments` | TEACHER | Own active assignments for the current session with class, subject, student count, and score completion for the active term (completion filled in BE-4) |
 | GET | `/me/class-teacher` | TEACHER | Classes where the user is class teacher (current session) |
+| GET | `/me/classes/:classId/students` | TEACHER | Read-only class list for FE-2.5 (current session): student ID, names and Admission Number only. Only for a class where the user has an active assignment or is class teacher; any other class → 404 (`PolicyService.assertCanViewClassList`) |
 
 **Rules:** subject must be in the class's subject list for that session; teacher must be ACTIVE. `POST /teachers/:id/revoke` (BE-1.5) now ends all active assignments in the same transaction.
 
-**Tests:** the brief's example: one teacher, class teacher of SS1, Chemistry in SS1/SS2/SS3 → `/me/assignments` returns exactly those three; second teacher on SS2 Chemistry → 409; handover moves everything; revoked teacher has no active assignments.
+**Tests:** a teacher reads the list of a class they teach or are class teacher of, gets 404 for any other class, and sees no phone, address or date of birth; the brief's example: one teacher, class teacher of SS1, Chemistry in SS1/SS2/SS3 → `/me/assignments` returns exactly those three; second teacher on SS2 Chemistry → 409; handover moves everything; revoked teacher has no active assignments.
 
 ## BE-2.4 Enrollments and SS subject selection
 
@@ -96,7 +97,9 @@
 
 ## BE-2.5 Seed data
 
-Update `prisma/seed.ts` with the realistic dataset described in `docs/testing/testing-strategy.md` (classes Nursery 1 to SS3, subjects, departments, groups, teachers with assignments incl. the multi-class Chemistry teacher, students with enrollments and SS subject lists).
+Update the seed (`apps/api/src/scripts/seed.ts`, school data in `seed-school.ts`) with the realistic dataset described in `docs/testing/testing-strategy.md` (classes Nursery 1 to SS3, subjects, departments, groups, teachers with assignments incl. the multi-class Chemistry teacher, students with enrollments and SS subject lists).
+
+The subjects and departments live in `apps/api/src/scripts/starter-catalogue.ts`, which `pnpm db:catalogue` also loads on its own at go-live (BE-9.5): a list to pick from, attached to no class.
 
 ---
 

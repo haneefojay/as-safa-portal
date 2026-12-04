@@ -2,7 +2,7 @@ import { type NestExpressApplication } from '@nestjs/platform-express';
 import { type PrismaService } from '../src/infra/prisma/prisma.service';
 import { type RedisService } from '../src/infra/redis/redis.service';
 import { createTestApp } from './utils/create-test-app';
-import { createUser } from './utils/fixtures';
+import { createSchoolBasics, createUser } from './utils/fixtures';
 import { api, login, sessionCookieFrom } from './utils/http';
 import { resetDatabase } from './utils/reset-database';
 
@@ -48,6 +48,7 @@ describe('BE-1 exit flow', () => {
   it('works end to end', async () => {
     const superAdmin = await createUser(prisma, { role: 'SUPER_ADMIN', loginId: 'superadmin' });
     const superCookie = await login(app, 'superadmin', superAdmin.password);
+    const { jss1 } = await createSchoolBasics(prisma);
 
     const adminRes = await api(app, superCookie)
       .post('/admins')
@@ -71,6 +72,7 @@ describe('BE-1 exit flow', () => {
         parentPhone: '0803 123 4567',
         homeAddress: '12 Lagos-Badagry Expressway, Agbara',
         stateOfOrigin: 'Ogun',
+        classId: jss1.id,
       })
       .expect(201);
     const student = await firstLogin(

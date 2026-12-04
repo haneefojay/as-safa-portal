@@ -9,7 +9,7 @@ const scores: [string, ReportCardRow['test1'], ReportCardRow['test2'], ReportCar
   ['Basic Technology', 12, 13, 38],
   ['Social Studies', 17, 16, 50],
   ['Civic Education', 15, 'ABS', 44],
-  ['Christian Religious Studies', 13, 14, 39],
+  ['Islamic Religious Studies', 13, 14, 39],
   ['Yoruba', 11, 12, 30],
   ['Computer Studies', 19, 18, 57],
   ['Agricultural Science', 16, 15, 46],

@@ -13,7 +13,7 @@ The brief requires an audit log for result edits, publishing, password resets an
 
 - Table `AuditLog(id, at, actorUserId?, actorRole, action, entityType, entityId, before jsonb?, after jsonb?, ip?, requestId, meta jsonb?)`. Append only: the API has no update or delete path for it; the DB user is granted only `INSERT, SELECT` on this table in production (migration sets this when `AUDIT_STRICT_GRANTS=true`).
 - Written by `AuditService.record(tx, entry)` **inside the same transaction** as the change, so there is never a change without its audit row.
-- Actions (constants in `packages/shared/src/audit-actions.ts`): `auth.login.success`, `auth.login.failed`, `auth.lockout.cleared`, `user.created`, `user.password.reset`, `user.password.changed`, `user.revoked`, `user.restored`, `admin.created`, `admin.revoked`, `student.updated`, `student.loginId.changed`, `teacher.updated`, `assignment.created`, `assignment.ended`, `classTeacher.changed`, `enrollment.subjects.changed`, `score.changed` (one row per student-subject with before/after of the three components), `comment.changed`, `results.published`, `results.unpublished`, `promotion.recorded`, `announcement.sent`, `import.committed`, `export.downloaded`, `settings.changed`.
+- Actions (constants in `packages/shared/src/audit-actions.ts`): `auth.login.success`, `auth.login.failed`, `auth.lockout.cleared`, `user.created`, `user.password.reset`, `user.password.changed`, `user.revoked`, `user.restored`, `admin.created`, `admin.revoked`, `student.updated`, `student.loginId.changed`, `teacher.updated`, `assignment.created`, `assignment.ended`, `classTeacher.changed`, `term.activated`, `enrollment.changed` (class or department change), `classSubjects.changed` (a class's subject list replaced or copied), `enrollment.subjects.changed`, `score.changed` (one row per student-subject with before/after of the three components), `comment.changed`, `results.published`, `results.unpublished`, `promotion.recorded`, `announcement.sent`, `import.committed`, `export.downloaded`, `settings.changed`.
 - Never store password hashes, passwords, tokens or session IDs in `before`/`after`. Phone numbers are stored masked.
 - `auth.login.failed` is written to the log only (pino), not to the table, to avoid unbounded growth; successful logins go to the table.
 - Retention: keep for the life of the system (small volume). Admin view: filter by actor, action, entity, date.
@@ -22,3 +22,7 @@ The brief requires an audit log for result edits, publishing, password resets an
 
 - Good: every result change is traceable to a person and a time.
 - Bad: score saves write extra rows; batch them with `createMany` inside the save transaction.
+
+## Amendments
+
+- 2026-12-04 (approved by Haneef, BE-2): added `term.activated`, `enrollment.changed` and `classSubjects.changed`. A teacher handover is recorded as `assignment.ended` + `assignment.created` (and `classTeacher.changed`) rows with `meta.handover`.

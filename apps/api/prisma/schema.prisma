@@ -78,7 +78,8 @@ model Student {
   createdAt       DateTime      @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime      @updatedAt @db.Timestamptz(3)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user        User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  enrollments Enrollment[]
 
   @@index([status])
   @@index([lastName, firstName])
@@ -101,7 +102,9 @@ model Teacher {
   createdAt DateTime      @default(now()) @db.Timestamptz(3)
   updatedAt DateTime      @updatedAt @db.Timestamptz(3)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user                    User                     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  teachingAssignments     TeachingAssignment[]
+  classTeacherAssignments ClassTeacherAssignment[]
 
   @@index([status])
   @@index([lastName, firstName])
@@ -128,4 +131,229 @@ model AuditLog {
   @@index([actorUserId, at])
   @@index([entityType, entityId])
   @@index([action, at])
+}
+
+// ---------------------------------------------------------------------------------------------
+// Academic structure (BE-2, ADR-0008). Everything academic is keyed by session.
+// Partial unique indexes are in the migration SQL (Prisma cannot express them).
+// ---------------------------------------------------------------------------------------------
+
+enum SessionStatus {
+  UPCOMING
+  CURRENT
+  CLOSED
+}
+
+/// "2026/2027". At most one CURRENT (partial unique index in the migration).
+model AcademicSession {
+  id        String        @id @default(uuid()) @db.Uuid
+  name      String        @unique
+  startDate DateTime      @db.Date
+  endDate   DateTime      @db.Date
+  status    SessionStatus @default(UPCOMING)
+  createdAt DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime      @updatedAt @db.Timestamptz(3)
+
+  terms                   Term[]
+  classSubjects           ClassSubject[]
+  subjectGroups           SubjectGroup[]
+  enrollments             Enrollment[]
+  teachingAssignments     TeachingAssignment[]
+  classTeacherAssignments ClassTeacherAssignment[]
+}
+
+/// Three per session, created with the session. Exactly one active term in the school
+/// (partial unique index on isActive WHERE isActive).
+model Term {
+  id             String    @id @default(uuid()) @db.Uuid
+  sessionId      String    @db.Uuid
+  number         Int
+  name           String
+  startDate      DateTime? @db.Date
+  endDate        DateTime? @db.Date
+  nextTermBegins DateTime? @db.Date
+  isActive       Boolean   @default(false)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(3)
+
+  session AcademicSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+
+  @@unique([sessionId, number])
+}
+
+enum ClassLevel {
+  EARLY_YEARS
+  PRIMARY
+  JSS
+  SSS
+}
+
+/// Arms are separate classes (Q23).
+model SchoolClass {
+  id        String     @id @default(uuid()) @db.Uuid
+  name      String     @unique
+  level     ClassLevel
+  sortOrder Int
+  isActive  Boolean    @default(true)
+  createdAt DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime   @updatedAt @db.Timestamptz(3)
+
+  classSubjects           ClassSubject[]
+  subjectGroups           SubjectGroup[]
+  enrollments             Enrollment[]
+  teachingAssignments     TeachingAssignment[]
+  classTeacherAssignments ClassTeacherAssignment[]
+
+  @@index([sortOrder])
+}
+
+/// Science, Business, Humanities (starter catalogue). Stored on the enrollment; does not drive subjects.
+model Department {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @unique
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  enrollments Enrollment[]
+}
+
+/// Global catalogue.
+model Subject {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @unique
+  code      String?  @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  classSubjects       ClassSubject[]
+  groupMemberships    SubjectGroupMember[]
+  studentSubjects     StudentSubject[]
+  teachingAssignments TeachingAssignment[]
+}
+
+/// Subjects of a class in a session. Non-SS: every student offers all of them. SSS: the
+/// subjects available to choose from. sortOrder is the report card order.
+model ClassSubject {
+  id        String   @id @default(uuid()) @db.Uuid
+  classId   String   @db.Uuid
+  sessionId String   @db.Uuid
+  subjectId String   @db.Uuid
+  sortOrder Int
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  schoolClass SchoolClass     @relation(fields: [classId], references: [id], onDelete: Restrict)
+  session     AcademicSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  subject     Subject         @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+
+  @@unique([classId, sessionId, subjectId])
+}
+
+/// SSS only: a student offers at most one subject of a group (Q3).
+model SubjectGroup {
+  id        String   @id @default(uuid()) @db.Uuid
+  classId   String   @db.Uuid
+  sessionId String   @db.Uuid
+  name      String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  schoolClass SchoolClass          @relation(fields: [classId], references: [id], onDelete: Restrict)
+  session     AcademicSession      @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  members     SubjectGroupMember[]
+
+  @@unique([classId, sessionId, name])
+}
+
+model SubjectGroupMember {
+  id        String   @id @default(uuid()) @db.Uuid
+  groupId   String   @db.Uuid
+  subjectId String   @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  group   SubjectGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  subject Subject      @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+
+  @@unique([groupId, subjectId])
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  COMPLETED
+}
+
+/// One student in one class for one session: the anchor for results (ADR-0008).
+model Enrollment {
+  id           String           @id @default(uuid()) @db.Uuid
+  studentId    String           @db.Uuid
+  sessionId    String           @db.Uuid
+  classId      String           @db.Uuid
+  departmentId String?          @db.Uuid
+  status       EnrollmentStatus @default(ACTIVE)
+  createdAt    DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime         @updatedAt @db.Timestamptz(3)
+
+  student     Student          @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  session     AcademicSession  @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  schoolClass SchoolClass      @relation(fields: [classId], references: [id], onDelete: Restrict)
+  department  Department?      @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  subjects    StudentSubject[]
+
+  @@unique([studentId, sessionId])
+  @@index([sessionId, classId])
+}
+
+/// SSS only: the subjects a student offers.
+model StudentSubject {
+  id           String   @id @default(uuid()) @db.Uuid
+  enrollmentId String   @db.Uuid
+  subjectId    String   @db.Uuid
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  subject    Subject    @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+
+  @@unique([enrollmentId, subjectId])
+}
+
+/// At most one active (endedAt null) row per (class, subject, session): partial unique index.
+model TeachingAssignment {
+  id        String    @id @default(uuid()) @db.Uuid
+  teacherId String    @db.Uuid
+  classId   String    @db.Uuid
+  subjectId String    @db.Uuid
+  sessionId String    @db.Uuid
+  startedAt DateTime  @default(now()) @db.Timestamptz(3)
+  endedAt   DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(3)
+
+  teacher     Teacher         @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  schoolClass SchoolClass     @relation(fields: [classId], references: [id], onDelete: Restrict)
+  subject     Subject         @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  session     AcademicSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+
+  @@index([teacherId, sessionId])
+  @@index([classId, sessionId])
+}
+
+/// At most one active row per (class, session): partial unique index.
+model ClassTeacherAssignment {
+  id        String    @id @default(uuid()) @db.Uuid
+  teacherId String    @db.Uuid
+  classId   String    @db.Uuid
+  sessionId String    @db.Uuid
+  startedAt DateTime  @default(now()) @db.Timestamptz(3)
+  endedAt   DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(3)
+
+  teacher     Teacher         @relation(fields: [teacherId], references: [id], onDelete: Restrict)
+  schoolClass SchoolClass     @relation(fields: [classId], references: [id], onDelete: Restrict)
+  session     AcademicSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+
+  @@index([teacherId, sessionId])
 }

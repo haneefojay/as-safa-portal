@@ -2,10 +2,13 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { normaliseLoginId, Role } from '@asafa/shared';
 import { PrismaClient } from '../generated/prisma/client';
 import { hashPassword } from '../modules/auth/password-hashing';
+import { seedSchool } from './seed-school';
 
 /**
- * `pnpm db:seed`. BE-1.1: one Super Admin (Login ID `superadmin`, password from
- * SEED_SUPERADMIN_PASSWORD, must change it at first login). BE-2.5 adds realistic school data.
+ * `pnpm db:seed`. One Super Admin (Login ID `superadmin`, password from
+ * SEED_SUPERADMIN_PASSWORD, must change it at first login) and, from BE-2.5, realistic made-up
+ * school data (seed-school.ts). Development only: seeded teachers and students log in with the
+ * same password and are not asked to change it, so demos can start straight away.
  * Safe to run twice: existing rows are left alone.
  */
 export const SEED_SUPERADMIN_LOGIN_ID = normaliseLoginId('superadmin');
@@ -25,21 +28,23 @@ async function main(): Promise<void> {
 
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
   try {
+    const passwordHash = await hashPassword(password);
     const existing = await prisma.user.findUnique({ where: { loginId: SEED_SUPERADMIN_LOGIN_ID } });
     if (existing) {
-      process.stdout.write('Super Admin already exists; nothing to do.\n');
-      return;
+      process.stdout.write('Super Admin already exists.\n');
+    } else {
+      await prisma.user.create({
+        data: {
+          role: Role.SUPER_ADMIN,
+          loginId: SEED_SUPERADMIN_LOGIN_ID,
+          passwordHash,
+          mustChangePassword: true,
+          displayName: 'Super Admin',
+        },
+      });
+      process.stdout.write(`Created Super Admin (Login ID: superadmin).\n`);
     }
-    await prisma.user.create({
-      data: {
-        role: Role.SUPER_ADMIN,
-        loginId: SEED_SUPERADMIN_LOGIN_ID,
-        passwordHash: await hashPassword(password),
-        mustChangePassword: true,
-        displayName: 'Super Admin',
-      },
-    });
-    process.stdout.write(`Created Super Admin (Login ID: superadmin).\n`);
+    process.stdout.write(`${await seedSchool(prisma, passwordHash)}\n`);
   } finally {
     await prisma.$disconnect();
   }
