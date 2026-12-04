@@ -120,7 +120,6 @@ jobs:
       WEB_INTERNAL_URL: http://127.0.0.1:3100
       API_PORT: '4000'
       CREDENTIALS_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
-      STORAGE_DIR: ${{ runner.temp }}/storage
       SMS_PROVIDER: fake
       SMS_SENDER_ID: ASAFA
       SMS_RATE_PER_SECOND: '5'
@@ -153,6 +152,8 @@ jobs:
         env:
           # `test`: plain-HTTP session cookies (no TLS here) and no .env file.
           NODE_ENV: test
+          # Step level: the `runner` context is not available in job-level env.
+          STORAGE_DIR: ${{ runner.temp }}/storage
         run: |
           nohup node --enable-source-maps dist/main.js > "$RUNNER_TEMP/api.log" 2>&1 &
           for attempt in $(seq 1 30); do
