@@ -7,6 +7,10 @@ import { z } from 'zod';
  */
 const text = (max: number) => z.string().trim().min(1).max(max);
 
+/** Suggested comments (`comments.bank`): at most this many lines, each at most this long. */
+export const COMMENT_BANK_MAX_LINES = 30;
+export const COMMENT_BANK_LINE_MAX = 200;
+
 export const settingSchemas = {
   'reportCard.showPosition': z.boolean(),
   'reportCard.showClassAverage': z.boolean(),
@@ -20,7 +24,7 @@ export const settingSchemas = {
   'school.phone': z.string().trim().max(40).nullable(),
   /** `{firstName}`, `{term}` and `{link}` are filled in by BE-6. */
   'sms.resultsTemplate': text(320),
-  'comments.bank': z.array(text(200)).max(30),
+  'comments.bank': z.array(text(COMMENT_BANK_LINE_MAX)).max(COMMENT_BANK_MAX_LINES),
 } as const;
 
 export type SettingKey = keyof typeof settingSchemas;

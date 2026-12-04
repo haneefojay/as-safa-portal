@@ -1,5 +1,5 @@
 import 'server-only';
-import { type AcademicContext, type MeResponse, type Role } from '@asafa/shared';
+import { type AcademicContext, type MeResponse, type PublicSchool, type Role } from '@asafa/shared';
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
@@ -74,3 +74,15 @@ export async function requireRole(...roles: Role[]): Promise<MeResponse> {
 export const getAcademicContext = cache((): Promise<AcademicContext> =>
   apiServer<AcademicContext>('/academic-context'),
 );
+
+/**
+ * School name, motto, address and logo (`GET /public/school`, FE-4.5), cached per request.
+ * Null when the API cannot be reached, so the login page still renders with the built-in name.
+ */
+export const getPublicSchool = cache(async (): Promise<PublicSchool | null> => {
+  try {
+    return await apiServer<PublicSchool>('/public/school');
+  } catch {
+    return null;
+  }
+});

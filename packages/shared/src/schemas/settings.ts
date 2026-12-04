@@ -28,9 +28,15 @@ export type GradeBandListQuery = z.infer<typeof gradeBandListQuerySchema>;
 export const gradeBandListSchema = z.object({ items: z.array(gradeBandSetSchema) });
 export type GradeBandList = z.infer<typeof gradeBandListSchema>;
 
+/** Most bands one level can have. */
+export const GRADE_BANDS_MAX = 12;
+
 /** `PUT /grade-bands`: replaces one level's bands. They must cover 0–100 exactly once. */
 export const replaceGradeBandsRequestSchema = z
-  .object({ level: gradeBandLevelSchema, bands: z.array(gradeBandSchema).min(1).max(12) })
+  .object({
+    level: gradeBandLevelSchema,
+    bands: z.array(gradeBandSchema).min(1).max(GRADE_BANDS_MAX),
+  })
   .superRefine((body, ctx) => {
     for (const problem of validateBands(body.bands)) {
       ctx.addIssue({
