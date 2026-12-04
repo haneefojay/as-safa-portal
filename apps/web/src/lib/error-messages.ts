@@ -43,6 +43,12 @@ const MESSAGES: Record<ErrorCode | ClientErrorCode, string> = {
     'The login details were already downloaded and can be downloaded only once. Reset a password from the person’s page.',
   CREDENTIALS_EXPIRED:
     'The login details are no longer available. Reset passwords from each person’s page.',
+  RESULTS_LOCKED: 'These results are locked and cannot be changed right now.',
+  STALE_ROW:
+    'Someone changed some of these rows since you opened the page. Reload them and try again.',
+  RESULTS_INCOMPLETE: 'Some scores or comments are still missing.',
+  ALREADY_PUBLISHED: 'These results are already published.',
+  NOT_PUBLISHED: 'These results are not published.',
   IDEMPOTENCY_KEY_REQUIRED: 'Something went wrong on our side. Refresh the page and try again.',
   IDEMPOTENCY_KEY_REUSED: 'This page is out of date. Refresh it and try again.',
   NETWORK_ERROR: 'Could not reach the server. Check your internet connection and try again.',
@@ -68,6 +74,10 @@ const PREFER_API_MESSAGE = new Set<string>([
   'SUBJECT_HAS_RESULTS',
   'IMPORT_NOTHING_TO_COMMIT',
   'CREDENTIALS_ALREADY_DOWNLOADED',
+  // BE-4: the API says why (published or term closed) and how many students are incomplete.
+  'RESULTS_LOCKED',
+  'RESULTS_INCOMPLETE',
+  'ALREADY_PUBLISHED',
 ]);
 
 const FALLBACK = MESSAGES.INTERNAL_ERROR;
