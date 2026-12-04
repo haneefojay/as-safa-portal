@@ -38,6 +38,8 @@ const textPairs: Array<[foreground: string, background: string]> = [
   ['danger-600', 'danger-50'],
   ['danger-600', 'paper'], // field errors
   ['info-600', 'info-50'],
+  ['brand-100', 'brand-900'], // website footer text
+  ['paper', 'brand-900'],
 ];
 
 const nonTextPairs: Array<[foreground: string, background: string]> = [

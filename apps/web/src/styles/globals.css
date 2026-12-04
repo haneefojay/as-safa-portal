@@ -35,16 +35,18 @@
   --text-micro--line-height: 1rem;
   --text-micro--font-weight: 600;
 
-  --font-ui:
-    var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-display: var(--font-fraunces), Georgia, 'Times New Roman', serif;
   --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 
   --breakpoint-sm: 40rem; /* 640px: tables switch from cards to rows */
   --breakpoint-lg: 64rem; /* 1024px: sidebar appears */
 }
 
+/* `inline`: next/font sets --font-jakarta / --font-fraunces on an element below :root, so the
+   utilities must reference them directly rather than through a :root variable. */
 @theme inline {
+  --font-ui:
+    var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: var(--font-fraunces), Georgia, 'Times New Roman', serif;
   --color-brand-50: var(--brand-50);
   --color-brand-100: var(--brand-100);
   --color-brand-200: var(--brand-200);

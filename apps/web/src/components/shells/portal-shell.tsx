@@ -1,0 +1,197 @@
+'use client';
+
+import { Menu } from 'lucide-react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import * as React from 'react';
+import { useAuth } from '@/components/providers/auth-provider';
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { type NavGroup, isActive, navigationFor, roleHome, usesTabBar } from '@/config/navigation';
+import { cn } from '@/lib/utils';
+import { Crest, SCHOOL_NAME } from './crest';
+import { UserMenu } from './user-menu';
+
+function Brand({ href }: { href: string }) {
+  return (
+    <Link href={href} className="flex min-h-11 items-center gap-2.5 rounded-md text-ink-900">
+      <Crest className="h-9" />
+      <span className="grid leading-tight">
+        <span className="text-small font-bold">{SCHOOL_NAME}</span>
+        <span className="text-micro font-normal text-ink-600">School portal</span>
+      </span>
+    </Link>
+  );
+}
+
+function NavList({
+  groups,
+  pathname,
+  onNavigate,
+  dense = false,
+}: {
+  groups: NavGroup[];
+  pathname: string;
+  onNavigate?: () => void;
+  /** Desktop sidebar (mouse): 36 px rows so the whole Admin list fits; touch sheet keeps 44 px. */
+  dense?: boolean;
+}) {
+  return (
+    <nav aria-label="Portal" className={cn('grid', dense ? 'gap-4' : 'gap-5')}>
+      {groups.map((group, index) => (
+        <div key={group.label ?? index} className="grid gap-0.5">
+          {group.label ? <p className="px-3 pb-1 text-micro text-ink-600">{group.label}</p> : null}
+          <ul className="grid gap-0.5">
+            {group.items.map((item) => {
+              const active = isActive(item, pathname);
+              const Icon = item.icon;
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    onClick={onNavigate}
+                    aria-current={active ? 'page' : undefined}
+                    className={cn(
+                      'relative flex items-center gap-3 rounded-md px-3 transition-colors duration-150',
+                      dense ? 'min-h-9 text-[0.875rem]' : 'min-h-11 text-body',
+                      active
+                        ? 'bg-brand-50 font-semibold text-brand-700 before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-brand-500'
+                        : 'text-ink-600 hover:bg-subtle hover:text-ink-900',
+                    )}
+                  >
+                    <Icon
+                      className={cn(
+                        'size-[18px] shrink-0',
+                        active ? 'text-brand-700' : 'text-ink-400',
+                      )}
+                      aria-hidden="true"
+                    />
+                    {item.label}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+function TabBar({ groups, pathname }: { groups: NavGroup[]; pathname: string }) {
+  const items = groups.flatMap((group) => group.items).slice(0, 4);
+  return (
+    <nav
+      aria-label="Portal"
+      data-print-hide
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper pb-[env(safe-area-inset-bottom)] lg:hidden"
+    >
+      <ul
+        className="mx-auto grid max-w-md"
+        style={{ gridTemplateColumns: `repeat(${items.length}, 1fr)` }}
+      >
+        {items.map((item) => {
+          const active = isActive(item, pathname);
+          const Icon = item.icon;
+          return (
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-micro',
+                  active
+                    ? 'text-brand-700 before:absolute before:inset-x-6 before:top-0 before:h-[3px] before:rounded-b-full before:bg-brand-500'
+                    : 'font-normal text-ink-600',
+                )}
+              >
+                <Icon className="size-5" aria-hidden="true" />
+                {item.label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+/**
+ * Logged-in layout. Desktop (≥ 1024 px): white sidebar with grouped navigation. Smaller screens:
+ * a top bar; Admins open navigation in a sheet, teachers and students get a bottom tab bar.
+ */
+export function PortalShell({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
+  const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = React.useState(false);
+  const groups = navigationFor(user.role);
+  const tabBar = usesTabBar(user.role);
+  const home = roleHome(user.role);
+
+  return (
+    <div className="min-h-dvh border-t-2 border-brand-500 bg-canvas">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-paper focus:px-4 focus:py-2 focus:shadow-2"
+      >
+        Skip to content
+      </a>
+
+      {/* Sidebar (desktop) */}
+      <aside
+        data-print-hide
+        className="fixed inset-y-0 top-0.5 left-0 hidden w-[var(--sidebar-width)] flex-col border-r border-line bg-paper lg:flex"
+      >
+        <div className="px-4 pt-4 pb-5">
+          <Brand href={home} />
+        </div>
+        <div className="flex-1 overflow-y-auto px-3 pb-4">
+          <NavList groups={groups} pathname={pathname} dense />
+        </div>
+        <div className="border-t border-line p-2">
+          <UserMenu />
+        </div>
+      </aside>
+
+      {/* Top bar (phones and tablets) */}
+      <header
+        data-print-hide
+        className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-paper/95 px-2 backdrop-blur-sm lg:hidden"
+      >
+        {tabBar ? null : (
+          <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+            <SheetTrigger className="inline-flex size-11 items-center justify-center rounded-md text-ink-900 hover:bg-subtle">
+              <Menu className="size-5" aria-hidden="true" />
+              <span className="sr-only">Open menu</span>
+            </SheetTrigger>
+            <SheetContent side="left" className="px-3 pt-4 pb-6">
+              <SheetTitle className="sr-only">Menu</SheetTitle>
+              <div className="mb-5 px-1">
+                <Brand href={home} />
+              </div>
+              <NavList groups={groups} pathname={pathname} onNavigate={() => setMenuOpen(false)} />
+            </SheetContent>
+          </Sheet>
+        )}
+        <div className={cn('min-w-0 flex-1', tabBar && 'pl-2')}>
+          <Brand href={home} />
+        </div>
+        <UserMenu compact />
+      </header>
+
+      <div className="lg:pl-[var(--sidebar-width)]">
+        <main
+          id="main"
+          tabIndex={-1}
+          className={cn(
+            'mx-auto w-full max-w-[var(--content-max)] px-4 py-6 outline-none sm:px-6 lg:px-10 lg:py-10',
+            tabBar && 'pb-24 lg:pb-10',
+          )}
+        >
+          {children}
+        </main>
+      </div>
+
+      {tabBar ? <TabBar groups={groups} pathname={pathname} /> : null}
+    </div>
+  );
+}
