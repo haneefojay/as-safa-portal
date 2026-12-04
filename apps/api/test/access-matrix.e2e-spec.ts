@@ -40,6 +40,7 @@ interface Ids {
   department: string;
   enrollment: string;
   assignment: string;
+  importBatch: string;
   /** A well-formed id that matches nothing (for DELETE, so every role sees the same row). */
   missing: string;
 }
@@ -79,6 +80,7 @@ const placeholderIds: Ids = {
   department: ':department',
   enrollment: ':enrollment',
   assignment: ':assignment',
+  importBatch: ':import',
   missing: ':missing',
 };
 
@@ -374,10 +376,36 @@ const ROWS: Row[] = [
     expect: ADMINS_ONLY,
   },
 
+  // BE-3 imports. Uploads send no file (400 for admins); commit sends no Idempotency-Key (400),
+  // so nothing is staged or written. The batch is created directly in beforeAll.
+  { method: 'get', path: () => '/imports/templates/students.xlsx', expect: ADMINS_ONLY },
+  { method: 'get', path: () => '/imports/templates/teachers.xlsx', expect: ADMINS_ONLY },
+  { method: 'post', path: () => '/imports/students', expect: ADMINS_ONLY },
+  { method: 'post', path: () => '/imports/teachers', expect: ADMINS_ONLY },
+  { method: 'get', path: () => '/imports', expect: ADMINS_ONLY },
+  { method: 'get', path: (ids) => `/imports/${ids.importBatch}`, expect: ADMINS_ONLY },
+  { method: 'get', path: (ids) => `/imports/${ids.importBatch}/errors.xlsx`, expect: ADMINS_ONLY },
+  {
+    method: 'delete',
+    path: (ids) => `/imports/${ids.missing}`,
+    expect: { admin: 404, superAdmin: 404, default: 403 },
+  },
+  {
+    method: 'post',
+    path: (ids) => `/imports/${ids.importBatch}/commit`,
+    body: { mode: 'create-only' },
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'get',
+    path: (ids) => `/imports/${ids.importBatch}/credentials.zip`,
+    expect: ADMINS_ONLY,
+  },
+
   { method: 'post', path: () => '/auth/logout', expect: LOGGED_IN },
 ];
 
-describe('access matrix (BE-1, BE-2)', () => {
+describe('access matrix (BE-1, BE-2, BE-3)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let redis: RedisService;
@@ -429,6 +457,17 @@ describe('access matrix (BE-1, BE-2)', () => {
         sessionId: session.id,
       },
     });
+    const importBatch = await prisma.importBatch.create({
+      data: {
+        type: 'STUDENTS',
+        fileName: 'matrix.xlsx',
+        sheetName: 'Students',
+        rows: { headers: [], fields: [], rows: [] },
+        summary: { total: 0, valid: 0, invalid: 0, duplicates: 0, updates: 0, creates: 0 },
+        createdById: admin.id,
+        expiresAt: new Date(Date.now() + 24 * 3600 * 1000),
+      },
+    });
     ids = {
       ownStudent: student.studentId,
       victimStudent: victimStudent.studentId,
@@ -441,6 +480,7 @@ describe('access matrix (BE-1, BE-2)', () => {
       department: department.id,
       enrollment,
       assignment: assignment.id,
+      importBatch: importBatch.id,
       missing: MISSING_ID,
     };
     const adminCookie = await loginAs('admin');
@@ -495,8 +535,8 @@ describe('access matrix (BE-1, BE-2)', () => {
     }
   });
 
-  it('every BE-1 and BE-2 route is in the matrix', () => {
+  it('every BE-1, BE-2 and BE-3 route is in the matrix', () => {
     // Keep in step with app.routes.spec.ts: a new route must be added above.
-    expect(ROWS).toHaveLength(31 + 39);
+    expect(ROWS).toHaveLength(31 + 39 + 10);
   });
 });

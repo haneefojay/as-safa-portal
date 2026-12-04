@@ -24,7 +24,7 @@
 
 ## BE-3.2 Upload, parse, validate, stage
 
-**Data model:** `ImportBatch`.
+**Data model:** `ImportBatch`; `IdempotencyKey` (generic, first used by commit in BE-3.3).
 
 | Method | Path | Roles | Purpose |
 |---|---|---|---|
@@ -37,9 +37,9 @@
 
 **Rules**
 - Only `.xlsx` (check magic bytes `PK`), ≤ 5 MB, ≤ 3,000 data rows, first worksheet unless a sheet named "Students"/"Teachers" exists.
-- Normalise: trim, collapse spaces, title-case names (keep `Mc`, `O'` as typed if already mixed case), phone → E.164, dates from Excel serial numbers, `DD/MM/YYYY`, `D/M/YYYY`, `YYYY-MM-DD`. Reject ambiguous dates where day ≤ 12 only if the column format says US (log it).
+- Normalise: trim, collapse spaces, title-case names (keep `Mc`, `O'` as typed if already mixed case), phone → E.164, dates from Excel serial numbers, `DD/MM/YYYY`, `D/M/YYYY`, `YYYY-MM-DD`. Text dates are always read day first. (The earlier "reject ambiguous dates if the column format says US" rule was dropped in BE-3: a real date cell is an unambiguous serial whatever its display format.)
 - Validate each row with the shared Zod schema. Collect all errors per row (not just the first), each with column name.
-- Duplicates: within the file (same Student ID / Admission Number / Teacher ID / teacher phone) → all but the first marked duplicate; against DB → `update` candidate if every identifier matches the same record, else `conflict` (invalid).
+- Duplicates: within the file (same Student ID / Admission Number / Teacher ID / teacher phone) → all but the first marked duplicate; against DB → `update` candidate if every identifier matches the same record, else invalid, with an error naming the clashing column (there is no separate `conflict` status).
 - Summary: `{ total, valid, invalid, duplicates, updates, creates }`.
 
 **Tests:** fixtures in `apps/api/test/fixtures/imports/`: clean file (all valid), file with 5 bad rows (each error type), file with in-file duplicates, file with DB conflicts, file with Excel date serials and mixed phone formats, a `.csv` renamed to `.xlsx` (rejected), an oversized file (rejected).
@@ -57,7 +57,7 @@
 - Credentials: encrypted with AES-256-GCM (`CREDENTIALS_ENCRYPTION_KEY`) into Redis key `import-creds:<batchId>` with TTL 1 h. The zip download reads and deletes the key atomically (`GETDEL`), so it works exactly once. Both files come in one zip so the Admin cannot lose one format by downloading the other. Audited as `export.downloaded`.
 - `update` mode updates profile fields only, never passwords.
 
-**Jobs:** maintenance job `imports.expire` (hourly): set STAGED batches past `expiresAt` to EXPIRED and null out `rows`.
+**Jobs:** maintenance job `imports.expire` (hourly): set STAGED batches past `expiresAt` to EXPIRED and null out `rows`; also null out `rows` of COMMITTED batches past `expiresAt` (24 h retention of personal data; summary and commit result stay). The same job deletes expired `IdempotencyKey` rows.
 
 **Tests:** commit creates the right counts and enrollments; second download → 410 `CREDENTIALS_ALREADY_DOWNLOADED`; after TTL → 410; credentials never appear in logs (assert logger mock); update mode does not touch passwords.
 

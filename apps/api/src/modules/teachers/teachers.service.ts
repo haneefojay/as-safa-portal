@@ -24,7 +24,7 @@ import { notFound } from '../auth/policy.service';
 import { AssignmentsService } from '../assignments/assignments.service';
 import { duplicateField, UserAccountsService } from '../users/user-accounts.service';
 
-type TeacherWithUser = TeacherRow & { user: User };
+export type TeacherWithUser = TeacherRow & { user: User };
 
 const actorOf = (auth: AuthContext): AuditActor => ({ userId: auth.userId, role: auth.role });
 const ref = (id: string) => ({ entityType: AuditEntity.TEACHER, entityId: id });
@@ -142,89 +142,109 @@ export class TeachersService {
 
   async create(auth: AuthContext, input: CreateTeacherRequest): Promise<TeacherWithPassword> {
     const { password, passwordHash } = await this.accounts.newTemporaryPassword();
-    const row = await this.prisma.$transaction(async (tx) => {
-      await this.assertIdentifiersFree(tx, input);
-      const user = await tx.user.create({
-        data: {
-          role: Role.TEACHER,
-          loginId: input.teacherNumber,
-          displayName: `${input.firstName} ${input.lastName}`,
-          passwordHash,
-          mustChangePassword: true,
-        },
-      });
-      const teacher = await tx.teacher.create({
-        data: {
-          userId: user.id,
-          firstName: input.firstName,
-          lastName: input.lastName,
-          phone: input.phone,
-        },
-        include: { user: true },
-      });
-      await this.audit.record(tx, {
-        actor: actorOf(auth),
-        action: AuditAction.USER_CREATED,
-        ...ref(teacher.id),
-        after: {
-          teacherNumber: input.teacherNumber,
-          firstName: input.firstName,
-          lastName: input.lastName,
-          phone: maskPhone(input.phone),
-        },
-        meta: { userId: user.id, role: Role.TEACHER },
-      });
-      return teacher;
-    });
+    const row = await this.prisma.$transaction((tx) =>
+      this.createInTx(tx, actorOf(auth), input, passwordHash),
+    );
     return { teacher: toTeacher(row), temporaryPassword: password };
+  }
+
+  /** User + Teacher, audited, inside the caller's transaction (also used by BE-3.3 import). */
+  async createInTx(
+    tx: Tx,
+    actor: AuditActor,
+    input: CreateTeacherRequest,
+    passwordHash: string,
+  ): Promise<TeacherWithUser> {
+    await this.assertIdentifiersFree(tx, input);
+    const user = await tx.user.create({
+      data: {
+        role: Role.TEACHER,
+        loginId: input.teacherNumber,
+        displayName: `${input.firstName} ${input.lastName}`,
+        passwordHash,
+        mustChangePassword: true,
+      },
+    });
+    const teacher = await tx.teacher.create({
+      data: {
+        userId: user.id,
+        firstName: input.firstName,
+        lastName: input.lastName,
+        phone: input.phone,
+      },
+      include: { user: true },
+    });
+    await this.audit.record(tx, {
+      actor,
+      action: AuditAction.USER_CREATED,
+      ...ref(teacher.id),
+      after: {
+        teacherNumber: input.teacherNumber,
+        firstName: input.firstName,
+        lastName: input.lastName,
+        phone: maskPhone(input.phone),
+      },
+      meta: { userId: user.id, role: Role.TEACHER },
+    });
+    return teacher;
   }
 
   /** A Teacher ID change moves the Login ID; a phone change does not (ADR-0006). */
   async update(auth: AuthContext, id: string, input: UpdateTeacherRequest): Promise<Teacher> {
-    const row = await this.prisma.$transaction(async (tx) => {
-      const before = await this.findOrThrow(tx, id);
-      const current = {
-        teacherNumber: before.user.loginId,
-        firstName: before.firstName,
-        lastName: before.lastName,
-        phone: before.phone,
-      };
-      const changedBefore: Record<string, string> = {};
-      const changedAfter: Record<string, string> = {};
-      for (const key of ['teacherNumber', 'firstName', 'lastName', 'phone'] as const) {
-        const value = input[key];
-        if (value === undefined || value === current[key]) continue;
-        changedBefore[key] = key === 'phone' ? maskPhone(current[key]) : current[key];
-        changedAfter[key] = key === 'phone' ? maskPhone(value) : value;
-      }
-      if (Object.keys(changedAfter).length === 0) return before;
-
-      await this.assertIdentifiersFree(tx, input, before);
-      const firstName = input.firstName ?? before.firstName;
-      const lastName = input.lastName ?? before.lastName;
-      await tx.user.update({
-        where: { id: before.userId },
-        data: {
-          ...(changedAfter.teacherNumber ? { loginId: input.teacherNumber } : {}),
-          displayName: `${firstName} ${lastName}`,
-        },
-      });
-      const updated = await tx.teacher.update({
-        where: { id },
-        data: { firstName, lastName, phone: input.phone ?? before.phone },
-        include: { user: true },
-      });
-      await this.audit.record(tx, {
-        actor: actorOf(auth),
-        action: AuditAction.TEACHER_UPDATED,
-        ...ref(id),
-        before: changedBefore,
-        after: changedAfter,
-        ...(changedAfter.teacherNumber ? { meta: { loginIdChanged: true } } : {}),
-      });
-      return updated;
-    });
+    const { row } = await this.prisma.$transaction((tx) =>
+      this.updateInTx(tx, actorOf(auth), id, input),
+    );
     return this.withRoles(row);
+  }
+
+  /** Inside the caller's transaction; `changed` is false when nothing differed. */
+  async updateInTx(
+    tx: Tx,
+    actor: AuditActor,
+    id: string,
+    input: UpdateTeacherRequest,
+  ): Promise<{ row: TeacherWithUser; changed: boolean }> {
+    const before = await this.findOrThrow(tx, id);
+    const current = {
+      teacherNumber: before.user.loginId,
+      firstName: before.firstName,
+      lastName: before.lastName,
+      phone: before.phone,
+    };
+    const changedBefore: Record<string, string> = {};
+    const changedAfter: Record<string, string> = {};
+    for (const key of ['teacherNumber', 'firstName', 'lastName', 'phone'] as const) {
+      const value = input[key];
+      if (value === undefined || value === current[key]) continue;
+      changedBefore[key] = key === 'phone' ? maskPhone(current[key]) : current[key];
+      changedAfter[key] = key === 'phone' ? maskPhone(value) : value;
+    }
+    if (Object.keys(changedAfter).length === 0) return { row: before, changed: false };
+
+    await this.assertIdentifiersFree(tx, input, before);
+    const firstName = input.firstName ?? before.firstName;
+    const lastName = input.lastName ?? before.lastName;
+    await tx.user.update({
+      where: { id: before.userId },
+      data: {
+        ...(changedAfter.teacherNumber ? { loginId: input.teacherNumber } : {}),
+        displayName: `${firstName} ${lastName}`,
+      },
+    });
+    const updated = await tx.teacher.update({
+      where: { id },
+      data: { firstName, lastName, phone: input.phone ?? before.phone },
+      include: { user: true },
+    });
+    await this.audit.record(tx, {
+      actor,
+      action: AuditAction.TEACHER_UPDATED,
+      ...ref(id),
+      before: changedBefore,
+      after: changedAfter,
+      ...(changedAfter.teacherNumber ? { meta: { loginIdChanged: true } } : {}),
+    });
+    return { row: updated, changed: true };
   }
 
   async resetPassword(auth: AuthContext, id: string): Promise<string> {

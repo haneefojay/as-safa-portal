@@ -7,6 +7,7 @@ import { AllExceptionsFilter } from './infra/http/all-exceptions.filter';
 import { LoggingModule } from './infra/logging/logging.module';
 import { PrismaModule } from './infra/prisma/prisma.module';
 import { QueueModule } from './infra/queue/queue.module';
+import { IdempotencyModule } from './infra/idempotency/idempotency.service';
 import { RedisModule } from './infra/redis/redis.module';
 import { StorageModule } from './infra/file-storage/file-storage.service';
 import { AcademicModule } from './modules/academic/academic.module';
@@ -17,6 +18,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { ClassesModule } from './modules/classes/classes.module';
 import { EnrollmentsModule } from './modules/enrollments/enrollments.module';
 import { HealthModule } from './modules/health/health.module';
+import { ImportsModule } from './modules/imports/imports.module';
 import { MeModule } from './modules/me/me.module';
 import { StudentsModule } from './modules/students/students.module';
 import { TeachersModule } from './modules/teachers/teachers.module';
@@ -30,6 +32,7 @@ import { UsersModule } from './modules/users/users.module';
     RedisModule,
     QueueModule,
     StorageModule,
+    IdempotencyModule,
     AuditModule,
     AuthModule,
     UsersModule,
@@ -42,6 +45,7 @@ import { UsersModule } from './modules/users/users.module';
     AssignmentsModule,
     EnrollmentsModule,
     MeModule,
+    ImportsModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },
