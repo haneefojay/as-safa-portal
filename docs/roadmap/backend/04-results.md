@@ -69,10 +69,10 @@
 |---|---|---|---|
 | GET | `/classes/:classId/terms/:termId/comments` | TEACHER (class teacher), ADMIN, SUPER_ADMIN | Students with comment, plus each student's term average and subject completeness (helps the teacher write) |
 | PUT | `/classes/:classId/terms/:termId/comments` | TEACHER (class teacher) | `{ rows: [{ enrollmentId, classTeacherComment, updatedAt? }] }` |
-| PUT | `/classes/:classId/terms/:termId/principal-comments` | ADMIN, SUPER_ADMIN | `{ rows: [{ enrollmentId, principalComment }] }` (only meaningful when the setting is on) |
+| PUT | `/classes/:classId/terms/:termId/principal-comments` | ADMIN, SUPER_ADMIN | `{ rows: [{ enrollmentId, principalComment, updatedAt? }] }` (only meaningful when the setting is on). Locked only by publishing, not by the term closing |
 | GET | `/comment-bank` | TEACHER, ADMIN, SUPER_ADMIN | Short list of suggested comments (seeded, editable later via settings) to speed typing on phones |
 
-**Rules:** `assertCanEditComments`; max 500 chars; trimmed; same lock and stale-row rules as scores; audited `comment.changed`.
+**Rules:** `assertCanEditComments`; max 500 chars; trimmed (empty = no comment); same lock and stale-row rules as scores (`updatedAt` is the comment's `classTeacherCommentAt` / `principalCommentAt` from the GET); audited `comment.changed` with `meta.kind` `classTeacher` or `principal`. The GET's average is the mean of the student's complete subjects so far.
 
 **Tests:** non-class-teacher → 404; teacher of a subject in the class but not class teacher → 404 on PUT; locked → 423.
 

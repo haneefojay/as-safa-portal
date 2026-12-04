@@ -427,6 +427,30 @@ const ROWS: Row[] = [
     expect: { teacher: 'ok', default: 403 },
   },
 
+  // BE-4.3 comments. The matrix teacher is not a class teacher: 404.
+  {
+    method: 'get',
+    path: (ids) => `/classes/${ids.ssClass}/terms/${ids.term}/comments`,
+    expect: { teacher: 404, admin: 'ok', superAdmin: 'ok', default: 403 },
+  },
+  {
+    method: 'put',
+    path: (ids) => `/classes/${ids.ssClass}/terms/${ids.term}/comments`,
+    body: { rows: [{ enrollmentId: MISSING_ID, classTeacherComment: 'x' }] },
+    expect: { teacher: 404, default: 403 },
+  },
+  {
+    method: 'put',
+    path: (ids) => `/classes/${ids.ssClass}/terms/${ids.term}/principal-comments`,
+    body: { rows: [] },
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'get',
+    path: () => '/comment-bank',
+    expect: { teacher: 'ok', admin: 'ok', superAdmin: 'ok', default: 403 },
+  },
+
   { method: 'post', path: () => '/auth/logout', expect: LOGGED_IN },
 ];
 
@@ -562,6 +586,6 @@ describe('access matrix (BE-1 to BE-4)', () => {
 
   it('every BE-1 to BE-4 route is in the matrix', () => {
     // Keep in step with app.routes.spec.ts: a new route must be added above.
-    expect(ROWS).toHaveLength(31 + 39 + 10 + 5 + 2);
+    expect(ROWS).toHaveLength(31 + 39 + 10 + 5 + 2 + 4);
   });
 });

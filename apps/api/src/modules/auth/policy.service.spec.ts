@@ -21,11 +21,12 @@ describe('PolicyService', () => {
   const teachingCount = jest.fn();
   const classTeacherCount = jest.fn();
   const termFindUnique = jest.fn();
+  const classTeacherFindFirst = jest.fn();
   const policy = new PolicyService({
     student: { findFirst },
     term: { findUnique: termFindUnique },
     teachingAssignment: { count: teachingCount },
-    classTeacherAssignment: { count: classTeacherCount },
+    classTeacherAssignment: { count: classTeacherCount, findFirst: classTeacherFindFirst },
   } as unknown as PrismaService);
 
   beforeEach(() => {
@@ -33,6 +34,7 @@ describe('PolicyService', () => {
     teachingCount.mockReset().mockResolvedValue(0);
     classTeacherCount.mockReset().mockResolvedValue(0);
     termFindUnique.mockReset().mockResolvedValue(activeTerm);
+    classTeacherFindFirst.mockReset().mockResolvedValue(null);
   });
 
   describe('assertCanViewClassList', () => {
@@ -207,13 +209,57 @@ describe('PolicyService', () => {
     });
   });
 
-  it('fails closed for checks whose bodies arrive later in BE-4', async () => {
-    const teacher = user(Role.TEACHER);
-    await expect(
-      policy.assertCanEditComments(teacher, { classId: 'c', termId: 't' }),
-    ).rejects.toMatchObject({
-      status: 404,
+  describe('comments (BE-4.3)', () => {
+    const scope = { classId: 'c', termId: 't' };
+
+    it("lets the active class teacher of the term's session edit, returning their teacher id", async () => {
+      classTeacherFindFirst.mockResolvedValue({ teacherId: 'teacher-9' });
+      await expect(
+        policy.assertCanEditComments(user(Role.TEACHER, 't1'), scope),
+      ).resolves.toMatchObject({
+        teacherId: 'teacher-9',
+        term: { id: 't' },
+      });
+      expect(classTeacherFindFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { classId: 'c', sessionId: 's1', endedAt: null, teacher: { userId: 't1' } },
+        }),
+      );
     });
+
+    it('is 404 for a teacher who only teaches a subject in the class, and for every other role', async () => {
+      teachingCount.mockResolvedValue(1);
+      for (const role of [Role.TEACHER, Role.ADMIN, Role.SUPER_ADMIN, Role.STUDENT]) {
+        await expect(policy.assertCanEditComments(user(role), scope)).rejects.toMatchObject({
+          status: 404,
+        });
+      }
+    });
+
+    it('is 423 when the term is not active', async () => {
+      classTeacherFindFirst.mockResolvedValue({ teacherId: 'teacher-9' });
+      termFindUnique.mockResolvedValue({ ...activeTerm, isActive: false });
+      await expect(policy.assertCanEditComments(user(Role.TEACHER), scope)).rejects.toMatchObject({
+        status: 423,
+      });
+    });
+
+    it('lets Admins and the class teacher read comments; others get 404', async () => {
+      await expect(policy.assertCanViewComments(user(Role.ADMIN), scope)).resolves.toMatchObject({
+        id: 't',
+      });
+      await expect(policy.assertCanViewComments(user(Role.TEACHER), scope)).rejects.toMatchObject({
+        status: 404,
+      });
+      await expect(policy.assertCanViewComments(user(Role.STUDENT), scope)).rejects.toMatchObject({
+        status: 404,
+      });
+      classTeacherFindFirst.mockResolvedValue({ teacherId: 'teacher-9' });
+      await expect(policy.assertCanViewComments(user(Role.TEACHER), scope)).resolves.toBeDefined();
+    });
+  });
+
+  it('fails closed for checks whose bodies arrive later in BE-4', async () => {
     await expect(
       policy.assertCanViewStudentResults(user(Role.STUDENT), {
         studentId: STUDENT_ID,

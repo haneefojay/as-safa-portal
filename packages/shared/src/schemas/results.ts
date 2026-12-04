@@ -52,6 +52,14 @@ export const scoreSheetRowSchema = scoreComponentsSchema.extend({
 });
 export type ScoreSheetRow = z.infer<typeof scoreSheetRowSchema>;
 
+export const resultsTermSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  sessionName: z.string(),
+  isActive: z.boolean(),
+});
+export type ResultsTerm = z.infer<typeof resultsTermSchema>;
+
 export const scoreSheetSchema = z.object({
   classId: z.uuid(),
   className: z.string(),
@@ -119,3 +127,87 @@ export const saveScoreSheetResponseSchema = z.object({
   rows: z.array(scoreSheetRowSchema),
 });
 export type SaveScoreSheetResponse = z.infer<typeof saveScoreSheetResponseSchema>;
+
+// ---------------------------------------------------------------- BE-4.3 comments
+
+/** Trimmed, at most 500 characters; empty means "no comment" and is stored as null. */
+export const commentTextSchema = z.string().trim().max(500, 'At most 500 characters.').nullable();
+
+export const classTermParamsSchema = z.object({ classId: z.uuid(), termId: z.uuid() });
+
+export const commentRowSchema = z.object({
+  enrollmentId: z.uuid(),
+  admissionNumber: z.string(),
+  firstName: z.string(),
+  middleName: z.string().nullable(),
+  lastName: z.string(),
+  classTeacherComment: z.string().nullable(),
+  /** Concurrency token for the class teacher comment (null = never written). */
+  classTeacherCommentAt: z.string().nullable(),
+  principalComment: z.string().nullable(),
+  principalCommentAt: z.string().nullable(),
+  /** Average of complete subjects so far (helps the teacher write). */
+  average: z.number().nullable(),
+  subjects: z.object({ complete: z.number().int(), total: z.number().int() }),
+});
+export type CommentRow = z.infer<typeof commentRowSchema>;
+
+export const classCommentsSchema = z.object({
+  classId: z.uuid(),
+  className: z.string(),
+  term: resultsTermSchema,
+  locked: z.boolean(),
+  lockedReason: resultsLockReasonSchema.nullable(),
+  /** Class teacher, while unlocked. */
+  canEdit: z.boolean(),
+  /** Admins, while not published. */
+  canEditPrincipal: z.boolean(),
+  /** `reportCard.showPrincipalComment` (Q9). */
+  showPrincipalComment: z.boolean(),
+  completion: z.object({ comments: z.number().int(), total: z.number().int() }),
+  rows: z.array(commentRowSchema),
+});
+export type ClassComments = z.infer<typeof classCommentsSchema>;
+
+const uniqueRows = <T extends { enrollmentId: string }>(rows: T[]) =>
+  new Set(rows.map((r) => r.enrollmentId)).size === rows.length;
+
+/** `updatedAt`: the comment's `...CommentAt` from the GET; when sent, a changed comment → 409. */
+export const saveCommentsRequestSchema = z.object({
+  rows: z
+    .array(
+      z.object({
+        enrollmentId: z.uuid(),
+        classTeacherComment: commentTextSchema,
+        updatedAt: z.string().nullable().optional(),
+      }),
+    )
+    .min(1)
+    .max(200)
+    .refine(uniqueRows, 'Each student only once.'),
+});
+export type SaveCommentsRequest = z.infer<typeof saveCommentsRequestSchema>;
+
+export const savePrincipalCommentsRequestSchema = z.object({
+  rows: z
+    .array(
+      z.object({
+        enrollmentId: z.uuid(),
+        principalComment: commentTextSchema,
+        updatedAt: z.string().nullable().optional(),
+      }),
+    )
+    .min(1)
+    .max(200)
+    .refine(uniqueRows, 'Each student only once.'),
+});
+export type SavePrincipalCommentsRequest = z.infer<typeof savePrincipalCommentsRequestSchema>;
+
+export const saveCommentsResponseSchema = z.object({
+  changed: z.number().int(),
+  rows: z.array(commentRowSchema),
+});
+export type SaveCommentsResponse = z.infer<typeof saveCommentsResponseSchema>;
+
+export const commentBankSchema = z.object({ items: z.array(z.string()) });
+export type CommentBank = z.infer<typeof commentBankSchema>;

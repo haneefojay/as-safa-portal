@@ -167,3 +167,39 @@ export const COMPLETE_RESULT = {
     { OR: [{ exam: { not: null } }, { examAbsent: true }] },
   ],
 };
+
+/** Live (not soft-deleted) results of the roster's students for a term. */
+export async function loadClassResults(
+  db: Db,
+  roster: ClassRoster,
+  termId: string,
+): Promise<
+  {
+    enrollmentId: string;
+    subjectId: string;
+    test1: number | null;
+    test2: number | null;
+    exam: number | null;
+    test1Absent: boolean;
+    test2Absent: boolean;
+    examAbsent: boolean;
+  }[]
+> {
+  return db.result.findMany({
+    where: {
+      termId,
+      deletedAt: null,
+      enrollmentId: { in: roster.students.map((s) => s.enrollmentId) },
+    },
+    select: {
+      enrollmentId: true,
+      subjectId: true,
+      test1: true,
+      test2: true,
+      exam: true,
+      test1Absent: true,
+      test2Absent: true,
+      examAbsent: true,
+    },
+  });
+}

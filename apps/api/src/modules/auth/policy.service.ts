@@ -155,13 +155,58 @@ export class PolicyService {
     return count > 0;
   }
 
-  /** BE-4.3: active class teacher of the class for the term's session; not published. */
-  // eslint-disable-next-line @typescript-eslint/require-await -- body arrives in BE-4.3
-  async assertCanEditComments(
-    _user: PolicyUser,
-    _scope: { classId: string; termId: string },
-  ): Promise<void> {
+  /** Comments read (BE-4.3): Admins, or the active class teacher for the term's session. */
+  async assertCanViewComments(
+    user: PolicyUser,
+    scope: { classId: string; termId: string },
+    db: Db = this.prisma,
+  ): Promise<TermScope> {
+    const term = await loadTerm(db, scope.termId);
+    if (this.isAdmin(user)) return term;
+    if (
+      user.role === Role.TEACHER &&
+      (await this.activeClassTeacher(user, scope.classId, term, db))
+    ) {
+      return term;
+    }
     throw notFound();
+  }
+
+  /**
+   * BE-4.3 (ADR-0007): the active class teacher of the class for the term's session → else
+   * 404 (a subject teacher of the class is not enough); unlocked → else 423. Returns the term
+   * and the teacher's id. Call inside the save transaction after `lockClassTerm`.
+   */
+  async assertCanEditComments(
+    user: PolicyUser,
+    scope: { classId: string; termId: string },
+    db: Db = this.prisma,
+  ): Promise<{ term: TermScope; teacherId: string }> {
+    if (user.role !== Role.TEACHER) throw notFound();
+    const term = await loadTerm(db, scope.termId);
+    const teacherId = await this.activeClassTeacher(user, scope.classId, term, db);
+    if (!teacherId) throw notFound();
+    const lock = lockState(term);
+    if (lock.locked && lock.reason) throw resultsLocked(lock.reason);
+    return { term, teacherId };
+  }
+
+  private async activeClassTeacher(
+    user: PolicyUser,
+    classId: string,
+    term: TermScope,
+    db: Db,
+  ): Promise<string | null> {
+    const row = await db.classTeacherAssignment.findFirst({
+      where: {
+        classId,
+        sessionId: term.sessionId,
+        endedAt: null,
+        teacher: { userId: user.userId },
+      },
+      select: { teacherId: true },
+    });
+    return row?.teacherId ?? null;
   }
 
   /** BE-4.6: Admin, or the student themself once the class and term are published. */

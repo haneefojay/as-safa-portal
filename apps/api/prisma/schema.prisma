@@ -47,6 +47,7 @@ model User {
   settingsUpdated             SchoolSetting[]  @relation("SchoolSettingUpdatedBy")
   resultsEntered              Result[]         @relation("ResultEnteredBy")
   resultsUpdated              Result[]         @relation("ResultUpdatedBy")
+  principalComments           TermComment[]    @relation("PrincipalCommentBy")
 
   @@index([role, status])
 }
@@ -113,6 +114,7 @@ model Teacher {
   user                    User                     @relation(fields: [userId], references: [id], onDelete: Restrict)
   teachingAssignments     TeachingAssignment[]
   classTeacherAssignments ClassTeacherAssignment[]
+  termComments            TermComment[]
 
   @@index([status])
   @@index([lastName, firstName])
@@ -184,8 +186,9 @@ model Term {
   createdAt      DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt      DateTime  @updatedAt @db.Timestamptz(3)
 
-  session AcademicSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
-  results Result[]
+  session  AcademicSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  results  Result[]
+  comments TermComment[]
 
   @@unique([sessionId, number])
 }
@@ -311,6 +314,7 @@ model Enrollment {
   department  Department?      @relation(fields: [departmentId], references: [id], onDelete: Restrict)
   subjects    StudentSubject[]
   results     Result[]
+  comments    TermComment[]
 
   @@unique([studentId, sessionId])
   @@index([sessionId, classId])
@@ -495,4 +499,29 @@ model Result {
 
   @@unique([enrollmentId, subjectId, termId])
   @@index([termId, subjectId])
+}
+
+/// One class teacher comment and one optional principal's comment per student per term (Q9).
+/// Each comment has its own timestamp, used as its optimistic-concurrency token. Length
+/// CHECKs (500) are in the migration.
+model TermComment {
+  id                    String    @id @default(uuid()) @db.Uuid
+  enrollmentId          String    @db.Uuid
+  termId                String    @db.Uuid
+  classTeacherComment   String?
+  classTeacherId        String?   @db.Uuid
+  classTeacherCommentAt DateTime? @db.Timestamptz(3)
+  principalComment      String?
+  principalCommentById  String?   @db.Uuid
+  principalCommentAt    DateTime? @db.Timestamptz(3)
+  createdAt             DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime  @updatedAt @db.Timestamptz(3)
+
+  enrollment         Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Restrict)
+  term               Term       @relation(fields: [termId], references: [id], onDelete: Restrict)
+  classTeacher       Teacher?   @relation(fields: [classTeacherId], references: [id], onDelete: Restrict)
+  principalCommentBy User?      @relation("PrincipalCommentBy", fields: [principalCommentById], references: [id], onDelete: Restrict)
+
+  @@unique([enrollmentId, termId])
+  @@index([termId])
 }
