@@ -1,6 +1,6 @@
 'use client';
 
-import { Menu } from 'lucide-react';
+import { CalendarRange, Menu } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import * as React from 'react';
@@ -28,6 +28,17 @@ function Brand({ href }: { href: string }) {
         <span className="text-micro font-normal text-ink-600">School portal</span>
       </span>
     </Link>
+  );
+}
+
+/** The active term, under the crest in the sidebar: every screen works within it. */
+function TermLine({ term }: { term: string }) {
+  return (
+    <p className="flex items-center gap-2 rounded-md bg-subtle px-3 py-2 text-small text-ink-600">
+      <CalendarRange className="size-4 shrink-0 text-brand-500" aria-hidden="true" />
+      <span className="sr-only">Current term: </span>
+      <span className="truncate font-semibold text-ink-900">{term}</span>
+    </p>
   );
 }
 
@@ -132,7 +143,14 @@ function TabBar({ groups, pathname }: { groups: NavGroup[]; pathname: string }) 
  * Smaller screens: a slim top bar (crest, role, account); Admins open navigation from the menu
  * button on the right, teachers and students get a bottom tab bar.
  */
-export function PortalShell({ children }: { children: React.ReactNode }) {
+export function PortalShell({
+  children,
+  term = null,
+}: {
+  children: React.ReactNode;
+  /** The active term ("First Term, 2026/2027" or "No active term"); null if it could not load. */
+  term?: string | null;
+}) {
   const { user } = useAuth();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = React.useState(false);
@@ -154,8 +172,9 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
         data-print-hide
         className="fixed inset-y-0 left-0 hidden w-[var(--sidebar-width)] flex-col border-r border-line bg-paper lg:flex"
       >
-        <div className="px-4 pt-4 pb-5">
+        <div className="grid gap-3 px-4 pt-4 pb-5">
           <Brand href={home} />
+          {term ? <TermLine term={term} /> : null}
         </div>
         <div className="flex-1 overflow-y-auto px-3 pb-4">
           <NavList groups={groups} pathname={pathname} dense />
@@ -179,10 +198,16 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
             {SCHOOL_NAME}
           </span>
         </Link>
-        <Badge tone="brand" className="ml-1.5">
+        <Badge tone="brand" className="ml-1.5 shrink-0">
           {ROLE_LABEL[user.role]}
         </Badge>
-        <div className="ml-auto flex items-center">
+        {term ? (
+          <p className="ml-2 min-w-0 truncate text-small text-ink-600" title={term}>
+            <span className="sr-only">Current term: </span>
+            {term}
+          </p>
+        ) : null}
+        <div className="ml-auto flex shrink-0 items-center">
           <UserMenu compact />
           {tabBar ? null : (
             <Sheet open={menuOpen} onOpenChange={setMenuOpen}>

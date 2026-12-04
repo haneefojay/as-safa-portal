@@ -1,8 +1,8 @@
-import type { AcademicContext, Teacher } from '@asafa/shared';
+import type { Teacher } from '@asafa/shared';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { isApiError } from '@/lib/api-client';
-import { apiServer } from '@/lib/api-server';
+import { apiServer, getAcademicContext } from '@/lib/api-server';
 import { TeacherProfile } from './teacher-profile';
 
 export const metadata: Metadata = { title: 'Teacher' };
@@ -18,9 +18,6 @@ async function loadTeacher(id: string): Promise<Teacher> {
 
 export default async function TeacherPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [teacher, context] = await Promise.all([
-    loadTeacher(id),
-    apiServer<AcademicContext>('/academic-context'),
-  ]);
+  const [teacher, context] = await Promise.all([loadTeacher(id), getAcademicContext()]);
   return <TeacherProfile initialTeacher={teacher} sessionId={context.activeSession?.id ?? null} />;
 }

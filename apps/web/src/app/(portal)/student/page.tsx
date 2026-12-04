@@ -1,11 +1,11 @@
-import type { AcademicContext, OwnStudentProfile } from '@asafa/shared';
+import type { OwnStudentProfile } from '@asafa/shared';
 import { ClipboardList } from 'lucide-react';
 import type { Metadata } from 'next';
 import { EmptyState } from '@/components/empty-state';
 import { PageHeader } from '@/components/page-header';
 import { Card, CardContent } from '@/components/ui/card';
 import { termLabel } from '@/lib/academic';
-import { apiServer } from '@/lib/api-server';
+import { apiServer, getAcademicContext } from '@/lib/api-server';
 import { fullName } from '@/lib/names';
 
 export const metadata: Metadata = { title: 'Student home' };
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: 'Student home' };
 export default async function StudentHomePage() {
   const [student, context] = await Promise.all([
     apiServer<OwnStudentProfile>('/me/student'),
-    apiServer<AcademicContext>('/academic-context'),
+    getAcademicContext(),
   ]);
   const enrollment = student.currentEnrollment;
 

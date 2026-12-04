@@ -379,7 +379,7 @@ export function ShellsPreview({ shell, role }: { shell: string; role: string }) 
   return (
     <AuthProvider me={SAMPLE_USERS[safeRole]}>
       <Switcher shell="portal" role={safeRole} />
-      <PortalShell>
+      <PortalShell term="First Term, 2026/2027">
         <PortalSample role={safeRole} />
       </PortalShell>
       <Toaster />
