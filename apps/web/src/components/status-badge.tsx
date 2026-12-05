@@ -1,5 +1,7 @@
 import {
+  Ban,
   Check,
+  Clock,
   CheckCheck,
   Circle,
   CircleDashed,
@@ -18,9 +20,12 @@ export const STATUSES = [
   'READY',
   'PUBLISHED',
   'UNPUBLISHED',
+  'PENDING',
+  'QUEUED',
   'SENT',
   'DELIVERED',
   'FAILED',
+  'UNDELIVERABLE',
 ] as const;
 
 export type Status = (typeof STATUSES)[number];
@@ -37,9 +42,13 @@ const statusStyle: Record<
   READY: { label: 'Ready', tone: 'brand', Icon: Circle },
   PUBLISHED: { label: 'Published', tone: 'success', Icon: Check },
   UNPUBLISHED: { label: 'Unpublished', tone: 'neutral', Icon: Undo2 },
+  // SMS (FE-6.2): an Admin sees one "Waiting" state until the text reaches the network.
+  PENDING: { label: 'Waiting', tone: 'neutral', Icon: Clock },
+  QUEUED: { label: 'Waiting', tone: 'neutral', Icon: Clock },
   SENT: { label: 'Sent', tone: 'brand', Icon: Send },
   DELIVERED: { label: 'Delivered', tone: 'success', Icon: CheckCheck },
   FAILED: { label: 'Failed', tone: 'danger', Icon: TriangleAlert },
+  UNDELIVERABLE: { label: 'Undeliverable', tone: 'danger', Icon: Ban },
 };
 
 export function StatusBadge({ status, className }: { status: Status; className?: string }) {

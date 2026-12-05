@@ -12,6 +12,7 @@ import { isApiError } from '@/lib/api-client';
 import { apiServer, getAcademicContext } from '@/lib/api-server';
 import { fullName } from '@/lib/names';
 import { resolveTermId, termQuery } from '../../../term';
+import { ResendLinkButton } from './resend-link-button';
 
 type Props = {
   params: Promise<{ classId: string; enrollmentId: string }>;
@@ -49,6 +50,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
  * FE-4.3 report card preview: the card as students and parents will see it, with a DRAFT ribbon
  * until published, and Previous/Next to page through the class in the review's order.
  * FE-5: Download PDF (BE-5.1; watermarked "DRAFT" until published) and Print.
+ * FE-6.2: Resend results link, once published.
  */
 export default async function ReportCardPreviewPage({ params, searchParams }: Props) {
   const { classId, enrollmentId } = await params;
@@ -102,10 +104,19 @@ export default async function ReportCardPreviewPage({ params, searchParams }: Pr
           ) : null}
         </div>
       </nav>
-      <ReportCardActions
-        pdfPath={`/report-cards/${encodeURIComponent(enrollmentId)}/${encodeURIComponent(termId)}/pdf`}
-        fallbackName={reportCardFileName(card)}
-      />
+      <div className="flex flex-wrap items-start justify-between gap-3" data-print-hide>
+        <ReportCardActions
+          pdfPath={`/report-cards/${encodeURIComponent(enrollmentId)}/${encodeURIComponent(termId)}/pdf`}
+          fallbackName={reportCardFileName(card)}
+        />
+        {card.status === 'PUBLISHED' ? (
+          <ResendLinkButton
+            enrollmentId={enrollmentId}
+            termId={termId}
+            childName={`${card.student.otherNames} ${card.student.surname}`}
+          />
+        ) : null}
+      </div>
       <ReportCard card={card} />
     </div>
   );

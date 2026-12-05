@@ -22,6 +22,7 @@ import { cn } from '@/lib/utils';
 import { PublishClassDialog, UnpublishDialog } from '../publish-dialogs';
 import { EditWindowCard } from './edit-window-card';
 import { ReportCardsCard } from './report-cards-card';
+import { SmsCard } from './sms-card';
 import type { ReviewData } from './page';
 
 /** Parent texts of the current version (BE-6.3), linking to the class SMS panel. */
@@ -183,6 +184,8 @@ export function ClassReview({
           studentCount={review.students.length}
           broadsheetHref={`/admin/results/${review.classId}/broadsheet${termQuery}`}
         />
+
+        <SmsCard publication={publication} classId={review.classId} termId={review.term.id} />
 
         {!review.term.isActive && !published ? (
           <EditWindowCard
