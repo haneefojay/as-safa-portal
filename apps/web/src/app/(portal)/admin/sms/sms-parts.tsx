@@ -40,8 +40,17 @@ export function SmsStatusCell({ item }: { item: SmsLogItem }) {
   );
 }
 
-/** Retry for a FAILED text; for a refused results text, the way to resend it. */
-export function SmsRowAction({ item }: { item: SmsLogItem }) {
+/**
+ * Retry for a FAILED text; for a refused results text, the way to resend it. Announcement texts
+ * are retried by the Super Admin only (Q11), so Admins get no button for them.
+ */
+export function SmsRowAction({
+  item,
+  canSendAnnouncements = false,
+}: {
+  item: SmsLogItem;
+  canSendAnnouncements?: boolean;
+}) {
   const queryClient = useQueryClient();
   const retry = useMutation({
     mutationFn: () => apiClient.post<SmsLogItem>(`/sms-logs/${item.id}/retry`),
@@ -52,7 +61,7 @@ export function SmsRowAction({ item }: { item: SmsLogItem }) {
     onError: (error) => toast.error(friendlyMessage(error)),
   });
 
-  if (item.status === 'FAILED') {
+  if (item.status === 'FAILED' && (item.kind === 'RESULTS_LINK' || canSendAnnouncements)) {
     return (
       <Button
         variant="secondary"

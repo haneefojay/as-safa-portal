@@ -263,6 +263,37 @@ describe('SMS core (BE-6.1)', () => {
   });
 
   describe('retry', () => {
+    it('announcement texts are retried by the Super Admin only (Q11)', async () => {
+      const sourceId = randomUUID();
+      const [id] = await write([
+        {
+          kind: 'ANNOUNCEMENT',
+          sourceId,
+          enrollmentId: null,
+          dedupeKey: `announcement:${sourceId}:${PHONE}`,
+          phone: PHONE,
+          message: 'PTA meeting on Saturday at 10am.',
+        },
+      ]);
+      await prisma.smsLog.update({ where: { id }, data: { status: 'FAILED', attempts: 5 } });
+
+      const refused = await api(app, adminCookie).post(`/sms-logs/${id}/retry`).expect(403);
+      expect(refused.body.error.message).toBe('Only the Super Admin can send announcements.');
+      await api(app, adminCookie)
+        .post('/sms-logs/retry-failed')
+        .send({ kind: 'ANNOUNCEMENT', sourceId })
+        .expect(403);
+      expect((await prisma.smsLog.findUniqueOrThrow({ where: { id } })).status).toBe('FAILED');
+
+      const superAdmin = await createUser(prisma, { role: 'SUPER_ADMIN' });
+      const superCookie = await login(app, superAdmin.loginId, superAdmin.password);
+      await api(app, superCookie)
+        .post('/sms-logs/retry-failed')
+        .send({ kind: 'ANNOUNCEMENT', sourceId })
+        .expect(200, { requeued: 1 });
+      await waitForStatus(id!, 'SENT');
+    });
+
     it('re-queues a FAILED row and sends it', async () => {
       const [id] = await write([resultsRow()]);
       await prisma.smsLog.update({

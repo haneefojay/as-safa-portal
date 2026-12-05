@@ -11,7 +11,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-function renderHistory(items: ReturnType<typeof announcement>[]) {
+function renderHistory(items: ReturnType<typeof announcement>[], canSend = true) {
   vi.spyOn(apiClient, 'get').mockImplementation((path: string) =>
     path === '/announcements'
       ? Promise.resolve({ items, page: 1, pageSize: 25, total: items.length })
@@ -20,7 +20,7 @@ function renderHistory(items: ReturnType<typeof announcement>[]) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <AnnouncementHistory />
+      <AnnouncementHistory canSend={canSend} />
     </QueryClientProvider>,
   );
 }
@@ -64,5 +64,13 @@ describe('AnnouncementHistory', () => {
       'href',
       '/admin/announcements/new',
     );
+  });
+
+  it('offers no New announcement to an Admin, who cannot send (Q11)', async () => {
+    renderHistory([], false);
+    expect(
+      await screen.findByText('Announcements the Super Admin sends to parents appear here.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'New announcement' })).toBeNull();
   });
 });

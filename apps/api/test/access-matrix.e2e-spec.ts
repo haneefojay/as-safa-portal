@@ -554,7 +554,8 @@ const ROWS: Row[] = [
     expect: ADMINS_ONLY,
   },
 
-  // BE-6 SMS, parent links and announcements. Q11 default: Admins only. Public routes (parent
+  // BE-6 SMS, parent links and announcements. Q11 (Haneef, 5 Dec 2026): Admins read the SMS log
+  // and announcement history; only the Super Admin sends or retries announcements. Public routes (parent
   // results page, delivery webhook) are tested in parent-links and sms e2e.
   { method: 'get', path: () => '/sms-logs', expect: ADMINS_ONLY },
   {
@@ -566,6 +567,12 @@ const ROWS: Row[] = [
     method: 'post',
     path: () => '/sms-logs/retry-failed',
     body: { kind: 'ANNOUNCEMENT', sourceId: MISSING_ID },
+    expect: SUPER_ONLY,
+  },
+  {
+    method: 'post',
+    path: () => '/sms-logs/retry-failed',
+    body: { kind: 'RESULTS_LINK', sourceId: MISSING_ID },
     expect: ADMINS_ONLY,
   },
   {
@@ -588,14 +595,14 @@ const ROWS: Row[] = [
     method: 'post',
     path: () => '/announcements/preview',
     body: { message: 'Matrix check', audience: { type: 'ALL' } },
-    expect: ADMINS_ONLY,
+    expect: SUPER_ONLY,
   },
-  // No Idempotency-Key: Admins get 400, so nothing is sent.
+  // No Idempotency-Key: the Super Admin gets 400, so nothing is sent.
   {
     method: 'post',
     path: () => '/announcements',
     body: { message: 'Matrix check', audience: { type: 'ALL' }, confirmRecipients: 0 },
-    expect: ADMINS_ONLY,
+    expect: SUPER_ONLY,
   },
   { method: 'get', path: () => '/announcements', expect: ADMINS_ONLY },
   {
@@ -740,7 +747,8 @@ describe('access matrix (BE-1 to BE-6)', () => {
   it('every BE-1 to BE-6 route is in the matrix', () => {
     // Keep in step with app.routes.spec.ts: a new route must be added above.
     // BE-5: 2 report card PDFs, 3 job routes, 3 broadsheet routes.
-    // BE-6: 5 SMS log routes, resend, publish SMS preview, 4 announcement routes.
-    expect(ROWS).toHaveLength(31 + 40 + 10 + 5 + 2 + 4 + 3 + 5 + 2 + 2 + 3 + 3 + 11);
+    // BE-6: 5 SMS log routes (retry-failed twice: announcements and results texts differ),
+    // resend, publish SMS preview, 4 announcement routes.
+    expect(ROWS).toHaveLength(31 + 40 + 10 + 5 + 2 + 4 + 3 + 5 + 2 + 2 + 3 + 3 + 12);
   });
 });

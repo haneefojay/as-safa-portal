@@ -44,7 +44,7 @@
 | GET | `/sms-logs` | ADMIN, SUPER_ADMIN | Filter by `kind`, `sourceId`, `status`, date; phone masked; message masked for RESULTS_LINK (token replaced with `•••`) |
 | GET | `/sms-logs/summary?kind=&sourceId=` | ADMIN, SUPER_ADMIN | Counts by status |
 | POST | `/sms-logs/:id/retry` | ADMIN, SUPER_ADMIN | Re-queue a FAILED row (not UNDELIVERABLE unless phone was corrected) |
-| POST | `/sms-logs/retry-failed` | ADMIN, SUPER_ADMIN | `{ kind, sourceId }` re-queue all FAILED for a publish or announcement |
+| POST | `/sms-logs/retry-failed` | ADMIN, SUPER_ADMIN | `{ kind, sourceId }` re-queue all FAILED for a publish or announcement. `kind: ANNOUNCEMENT` is SUPER_ADMIN only (Q11, 5 Dec 2026); so is `POST /sms-logs/:id/retry` on an announcement text |
 | GET | `/sms/balance` | ADMIN, SUPER_ADMIN | Provider balance if supported, else `null` |
 | POST | `/public/sms/delivery/:provider/:secret` | Public (secret) | Delivery reports → DELIVERED / UNDELIVERABLE |
 
@@ -96,8 +96,8 @@ Skip students whose parent phone is invalid (should not exist after validation) 
 
 | Method | Path | Roles | Purpose |
 |---|---|---|---|
-| POST | `/announcements/preview` | ADMIN, SUPER_ADMIN | `{ message, audience }` → `{ gsmSafeMessage, characters, encoding, segments, recipients, estimatedUnits, replacedCharacters[] }` |
-| POST | `/announcements` | ADMIN, SUPER_ADMIN | `{ message, audience, confirmRecipients }` + `Idempotency-Key` → creates and queues |
+| POST | `/announcements/preview` | SUPER_ADMIN (Q11, 5 Dec 2026) | `{ message, audience }` → `{ gsmSafeMessage, characters, encoding, segments, recipients, estimatedUnits, replacedCharacters[] }` |
+| POST | `/announcements` | SUPER_ADMIN (Q11, 5 Dec 2026) | `{ message, audience, confirmRecipients }` + `Idempotency-Key` → creates and queues |
 | GET | `/announcements` | ADMIN, SUPER_ADMIN | History with status counts |
 | GET | `/announcements/:id` | ADMIN, SUPER_ADMIN | Detail + SMS summary |
 
