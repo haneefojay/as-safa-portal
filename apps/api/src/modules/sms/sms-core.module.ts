@@ -6,10 +6,13 @@ import { SmsSendService } from './sms-send.service';
 import { SmsService } from './sms.service';
 
 /** The provider chosen by env `SMS_PROVIDER` (the real one is added once Q12 is answered). */
-export function createSmsProvider(name: string): SmsProvider {
+export function createSmsProvider(
+  name: string,
+  options: { fakeOutboxFile?: string } = {},
+): SmsProvider {
   switch (name) {
     case 'fake':
-      return new FakeSmsProvider();
+      return new FakeSmsProvider(options.fakeOutboxFile);
     default:
       throw new Error(`Unknown SMS_PROVIDER: ${name}`);
   }
@@ -21,7 +24,10 @@ export function createSmsProvider(name: string): SmsProvider {
     {
       provide: SMS_PROVIDER,
       inject: [EnvService],
-      useFactory: (env: EnvService) => createSmsProvider(env.get('SMS_PROVIDER')),
+      useFactory: (env: EnvService) =>
+        createSmsProvider(env.get('SMS_PROVIDER'), {
+          fakeOutboxFile: env.get('FAKE_SMS_OUTBOX_FILE'),
+        }),
     },
     SmsService,
     SmsSendService,

@@ -214,6 +214,7 @@ describe('SMS core (BE-6.1)', () => {
         phone: '+234803****567',
         message: "Amina's First Term results are ready: http://localhost:3000/r/•••",
         studentName: 'Yusuf Amina',
+        enrollmentId,
         status: 'PENDING',
       });
       const announcement = (res.body.items as { kind: string }[]).find(
@@ -222,6 +223,7 @@ describe('SMS core (BE-6.1)', () => {
       expect(announcement).toMatchObject({
         message: 'PTA meeting on Friday at 4pm.',
         studentName: null,
+        enrollmentId: null,
       });
 
       const filtered = await api(app, adminCookie)

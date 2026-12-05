@@ -163,12 +163,27 @@ jobs:
           cat "$RUNNER_TEMP/api.log"
           exit 1
 
+      - name: Start worker
+        # Sends the texts (Fake provider) so flow 3 can open the parent link from the SMS.
+        working-directory: apps/api
+        env:
+          NODE_ENV: test
+          STORAGE_DIR: ${{ runner.temp }}/storage
+          FAKE_SMS_OUTBOX_FILE: ${{ runner.temp }}/sms-outbox.jsonl
+        run: nohup node --enable-source-maps dist/worker.js > "$RUNNER_TEMP/worker.log" 2>&1 &
+
       - name: Install Chromium
         run: pnpm --filter @asafa/web exec playwright install --with-deps chromium
 
       - name: Playwright
+        env:
+          FAKE_SMS_OUTBOX_FILE: ${{ runner.temp }}/sms-outbox.jsonl
         run: pnpm --filter @asafa/web test:pw
 
       - name: API log
         if: failure()
         run: cat "$RUNNER_TEMP/api.log"
+
+      - name: Worker log
+        if: failure()
+        run: cat "$RUNNER_TEMP/worker.log"

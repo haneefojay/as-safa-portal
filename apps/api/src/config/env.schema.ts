@@ -37,6 +37,11 @@ export const envSchema = z
     SMS_SENDER_ID: z.string().min(1).max(11),
     SMS_RATE_PER_SECOND: z.coerce.number().int().min(1).max(100),
     SMS_WEBHOOK_SECRET: z.string().min(16),
+    /**
+     * Fake provider only, never production: also append each text it sends to this file, one
+     * JSON line `{ to, message, at }`, so Playwright can open the link in a results text (FE-6).
+     */
+    FAKE_SMS_OUTBOX_FILE: z.string().min(1).optional(),
     ENABLE_API_DOCS: booleanString,
     SEED_SUPERADMIN_PASSWORD: z.string().min(8).optional(),
   })
@@ -46,6 +51,14 @@ export const envSchema = z
         code: 'custom',
         path: ['CREDENTIALS_ENCRYPTION_KEY'],
         message: 'The development placeholder key cannot be used in production',
+      });
+    }
+    if (env.FAKE_SMS_OUTBOX_FILE !== undefined && env.NODE_ENV === 'production') {
+      // The file holds parent link tokens in plain text (ADR-0014).
+      ctx.addIssue({
+        code: 'custom',
+        path: ['FAKE_SMS_OUTBOX_FILE'],
+        message: 'Cannot be set in production',
       });
     }
   });

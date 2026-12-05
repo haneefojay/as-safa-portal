@@ -73,6 +73,7 @@ export function toSmsLogItem(row: LogRow): SmsLogItem {
     kind: row.kind,
     sourceId: row.sourceId,
     studentName: student ? `${student.lastName} ${student.firstName}` : null,
+    enrollmentId: row.enrollmentId,
     phone: maskPhone(row.phone),
     message: maskSmsMessage(row.kind, row.message),
     segments: row.segments,

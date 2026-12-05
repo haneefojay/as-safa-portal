@@ -45,6 +45,8 @@ export const smsLogItemSchema = z.object({
   sourceId: z.uuid(),
   /** RESULTS_LINK only: the student the link is for ("Surname Firstname"). */
   studentName: z.string().nullable(),
+  /** RESULTS_LINK only: their enrollment, to resend the link after the phone is corrected (FE-6.2). */
+  enrollmentId: z.uuid().nullable(),
   /** Masked: `+234803****567`. */
   phone: z.string(),
   /** RESULTS_LINK: the token is replaced with `•••`. */

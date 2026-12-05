@@ -82,6 +82,7 @@ export class PublishService {
         })
       : 0;
     return {
+      id: row?.id ?? null,
       classId: scope.classId,
       className,
       term: {

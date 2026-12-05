@@ -58,4 +58,19 @@ describe('parseEnv', () => {
   it('rejects a sender ID longer than 11 characters', () => {
     expect(() => parseEnv({ ...valid, SMS_SENDER_ID: 'ASSAFAACADEMY' })).toThrow(/SMS_SENDER_ID/);
   });
+
+  it('allows the Fake provider outbox file outside production only', () => {
+    expect(parseEnv({ ...valid, FAKE_SMS_OUTBOX_FILE: '/tmp/outbox.jsonl' })).toMatchObject({
+      FAKE_SMS_OUTBOX_FILE: '/tmp/outbox.jsonl',
+    });
+    expect(parseEnv(valid).FAKE_SMS_OUTBOX_FILE).toBeUndefined();
+    expect(() =>
+      parseEnv({
+        ...valid,
+        NODE_ENV: 'production',
+        CREDENTIALS_ENCRYPTION_KEY: Buffer.alloc(32, 9).toString('base64'),
+        FAKE_SMS_OUTBOX_FILE: '/tmp/outbox.jsonl',
+      }),
+    ).toThrow(/FAKE_SMS_OUTBOX_FILE: Cannot be set in production/);
+  });
 });
