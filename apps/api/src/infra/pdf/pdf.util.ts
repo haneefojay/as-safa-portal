@@ -32,6 +32,28 @@ export const PDF_COLOR = {
 /** A4 in PDF points (1/72 inch). */
 export const A4 = { width: 595.28, height: 841.89 } as const;
 
+/**
+ * Fits `value` on one line of `width`: shrinks the font down to `minSize`, then cuts it with
+ * "…". Sets the font size on `doc` and returns the text to write (PDFKit would wrap instead).
+ */
+export function fitLine(
+  doc: PDFKit.PDFDocument,
+  value: string,
+  width: number,
+  size: number,
+  minSize: number,
+): string {
+  let fontSize = size;
+  while (fontSize > minSize && doc.fontSize(fontSize).widthOfString(value) > width) {
+    fontSize = Math.max(minSize, fontSize - 0.5);
+  }
+  doc.fontSize(fontSize);
+  if (doc.widthOfString(value) <= width) return value;
+  let cut = value;
+  while (cut.length > 1 && doc.widthOfString(`${cut}…`) > width) cut = cut.slice(0, -1);
+  return `${cut.trimEnd()}…`;
+}
+
 /** Builds a PDF in memory: `draw` writes the pages; resolves with the bytes. */
 export function renderPdf(
   options: PDFKit.PDFDocumentOptions,

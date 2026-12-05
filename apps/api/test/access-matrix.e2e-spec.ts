@@ -537,6 +537,23 @@ const ROWS: Row[] = [
     expect: { admin: 404, superAdmin: 404, default: 403 },
   },
 
+  // BE-5.3 broadsheet. Q11 default: Admins only.
+  {
+    method: 'get',
+    path: (ids) => `/classes/${ids.ssClass}/terms/${ids.term}/broadsheet`,
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'get',
+    path: (ids) => `/classes/${ids.ssClass}/terms/${ids.term}/broadsheet.xlsx`,
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'get',
+    path: (ids) => `/classes/${ids.ssClass}/terms/${ids.term}/broadsheet.pdf`,
+    expect: ADMINS_ONLY,
+  },
+
   { method: 'post', path: () => '/auth/logout', expect: LOGGED_IN },
 ];
 
@@ -672,7 +689,7 @@ describe('access matrix (BE-1 to BE-5)', () => {
 
   it('every BE-1 to BE-5 route is in the matrix', () => {
     // Keep in step with app.routes.spec.ts: a new route must be added above.
-    // BE-5: 2 report card PDFs, 3 job routes.
-    expect(ROWS).toHaveLength(31 + 40 + 10 + 5 + 2 + 4 + 3 + 5 + 2 + 2 + 3);
+    // BE-5: 2 report card PDFs, 3 job routes, 3 broadsheet routes.
+    expect(ROWS).toHaveLength(31 + 40 + 10 + 5 + 2 + 4 + 3 + 5 + 2 + 2 + 3 + 3);
   });
 });

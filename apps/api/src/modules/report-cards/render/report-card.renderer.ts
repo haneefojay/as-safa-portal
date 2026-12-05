@@ -7,7 +7,7 @@ import {
   SCORE_LIMITS,
   todayInLagos,
 } from '@asafa/shared';
-import { A4, PDF_COLOR, PDF_FONTS, renderPdf } from '../../../infra/pdf/pdf.util';
+import { A4, fitLine, PDF_COLOR, PDF_FONTS, renderPdf } from '../../../infra/pdf/pdf.util';
 
 // ---------------------------------------------------------------------------------------------
 // Layout constants (ADR-0011: keep them here so the layout can follow the school's template, Q7).
@@ -256,28 +256,6 @@ function drawContinuationHeader(doc: Doc, card: ReportCard): number {
   const y = doc.y + 8;
   rule(doc, y, 1);
   return y + 12;
-}
-
-/**
- * Fits `value` on one line of `width`: shrinks the font down to `minSize`, then cuts it with
- * "…". Sets the font size on `doc` and returns the text to write (PDFKit would wrap instead).
- */
-export function fitLine(
-  doc: Doc,
-  value: string,
-  width: number,
-  size: number,
-  minSize: number,
-): string {
-  let fontSize = size;
-  while (fontSize > minSize && doc.fontSize(fontSize).widthOfString(value) > width) {
-    fontSize = Math.max(minSize, fontSize - 0.5);
-  }
-  doc.fontSize(fontSize);
-  if (doc.widthOfString(value) <= width) return value;
-  let cut = value;
-  while (cut.length > 1 && doc.widthOfString(`${cut}…`) > width) cut = cut.slice(0, -1);
-  return `${cut.trimEnd()}…`;
 }
 
 /** Writes `value` on one line, shrinking the font (to `minSize`) before truncating. */

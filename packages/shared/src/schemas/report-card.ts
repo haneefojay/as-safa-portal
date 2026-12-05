@@ -105,3 +105,83 @@ export const myResultsSchema = z.object({
   ),
 });
 export type MyResults = z.infer<typeof myResultsSchema>;
+
+// ------------------------------------------------- BE-5.3 broadsheet
+
+/** `?detail=totals` (default) or `components` (Test 1, Test 2 and Exam as well as the total). */
+export const broadsheetDetailSchema = z.enum(['totals', 'components']);
+export type BroadsheetDetail = z.infer<typeof broadsheetDetailSchema>;
+
+export const broadsheetQuerySchema = z.object({
+  detail: broadsheetDetailSchema.default('totals'),
+});
+
+export const broadsheetCellSchema = z.object({
+  /** Null until the subject is complete (shows "—"). */
+  total: z.number().int().nullable(),
+  /** Null until complete. Always present here: the show settings apply to report cards only. */
+  grade: z.string().nullable(),
+  /** Null when `detail` is `totals`. */
+  components: z
+    .object({
+      test1: componentScoreSchema,
+      test2: componentScoreSchema,
+      exam: componentScoreSchema,
+    })
+    .nullable(),
+});
+export type BroadsheetCell = z.infer<typeof broadsheetCellSchema>;
+
+/**
+ * `GET /classes/:classId/terms/:termId/broadsheet` (BE-5.3). Computed live from the same class
+ * computation as the report cards, so the numbers match them. Admins only (Q11).
+ */
+export const broadsheetSchema = z.object({
+  school: z.object({ name: z.string() }),
+  class: z.object({ id: z.uuid(), name: z.string(), level: classLevelSchema }),
+  term: z.object({ id: z.uuid(), name: z.string(), sessionName: z.string() }),
+  detail: broadsheetDetailSchema,
+  /** The class's results for the term are published. */
+  published: z.boolean(),
+  /** Columns, in report card order. */
+  subjects: z.array(
+    z.object({
+      subjectId: z.uuid(),
+      name: z.string(),
+      /** Mean of complete totals (2 dp); null if nobody is complete. */
+      classAverage: z.number().nullable(),
+      highest: z.number().int().nullable(),
+      lowest: z.number().int().nullable(),
+      /** Students offering the subject (fewer than the class in SS). */
+      offeredBy: z.number().int(),
+    }),
+  ),
+  /** Rows, surname order. */
+  students: z.array(
+    z.object({
+      enrollmentId: z.uuid(),
+      admissionNumber: z.string(),
+      surname: z.string(),
+      otherNames: z.string(),
+      /** One per subject, same order as `subjects`; null = not offered (SS), an empty cell. */
+      cells: z.array(broadsheetCellSchema.nullable()),
+      subjectsOffered: z.number().int(),
+      subjectsComplete: z.number().int(),
+      /** Sum of complete subject totals. */
+      totalObtained: z.number().int(),
+      /** Mean of complete subject totals over subjects offered (2 dp). */
+      average: z.number().nullable(),
+      /** Null while any offered subject is incomplete. */
+      position: z.number().int().nullable(),
+      complete: z.boolean(),
+    }),
+  ),
+  summary: z.object({
+    students: z.number().int(),
+    /** Students with a position (every subject complete). */
+    ranked: z.number().int(),
+    /** Mean of the students' averages (2 dp); null if nobody has one. */
+    classAverage: z.number().nullable(),
+  }),
+});
+export type Broadsheet = z.infer<typeof broadsheetSchema>;
