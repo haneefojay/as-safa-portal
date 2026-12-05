@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   countSegments,
   normaliseNigerianPhone,
+  PARENT_TOKEN_LENGTH,
   type PublishSmsPreview,
   type PublishSmsReason,
   type ReportCard,
@@ -18,8 +19,8 @@ import { changedReportCards } from './report-card-diff';
 
 type Db = PrismaService | Tx;
 
-/** A real-looking token for previews: the link has its real length. */
-const SAMPLE_TOKEN = 'Ab3dE5gH7jK9mN1pQ3sT5v';
+/** A placeholder token for previews, so the sample link has its real length. */
+const SAMPLE_TOKEN = 'x'.repeat(PARENT_TOKEN_LENGTH);
 
 /** `READY`: the first results text for this class and term; `UPDATED`: results changed. */
 export type ResultsTemplateKind = 'READY' | 'UPDATED';
