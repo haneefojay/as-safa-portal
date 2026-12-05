@@ -124,9 +124,9 @@ Tick when merged to `main`.
 | BE-4.5 Publish | [x] | | FE-4.5 Settings | [x] |
 | BE-4.6 Student results | [x] | | | |
 | BE-5.1 Report card PDF | [x] | | FE-5.1 Report card component | [x] |
-| BE-5.2 Class PDF job | [x] | | FE-5.2 Student results | [ ] |
-| BE-5.3 Broadsheet | [x] | | FE-5.3 Bulk print | [ ] |
-| | | | FE-5.4 Broadsheet | [ ] |
+| BE-5.2 Class PDF job | [x] | | FE-5.2 Student results | [x] |
+| BE-5.3 Broadsheet | [x] | | FE-5.3 Bulk print | [x] |
+| | | | FE-5.4 Broadsheet | [x] |
 | BE-6.1 SMS core | [ ] | | FE-6.1 Parent page | [ ] |
 | BE-6.2 Parent links | [ ] | | FE-6.2 SMS log | [ ] |
 | BE-6.3 Publish SMS | [ ] | | FE-6.3 Announcements | [ ] |
