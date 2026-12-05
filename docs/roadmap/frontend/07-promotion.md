@@ -21,6 +21,11 @@
 
 **Build:** choose target session (create it first if missing, link to FE-2.1); preview (counts per next class, students without decisions blocking the run, conflicts); "Apply" with ConfirmDialog (type the session name); result summary; reminders of next steps: "Choose SS subjects for the new session", "Copy teacher assignments" (button calling the copy endpoint), "Activate First Term".
 
+**Added while building (Haneef, 5 Dec 2026):**
+- "Mark all as graduated" for the last class (its suggestion is Graduated). It only fills the screen, and Save sends it with `PUT /sessions/:id/promotion`, because mark-all accepts only PROMOTED.
+- The next steps start with "Copy class subjects": a button that calls `POST /classes/:id/subjects/copy-from` for each active class in turn. It comes first because copying teacher assignments skips any subject a class does not have in the new session yet.
+- A "Set departments in SS classes" step for students moving from JSS3 to SS1 (BE-7.2 `needsDepartment`).
+
 ---
 
 ## Phase exit criteria
