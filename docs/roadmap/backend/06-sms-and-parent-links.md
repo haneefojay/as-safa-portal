@@ -6,6 +6,18 @@
 - **Read first:** ADR-0013, ADR-0014, ADR-0010.
 - **Open questions:** Q11 (who sends announcements), Q12 (provider), Q19 (second check on parent link).
 - **Pairs with:** FE-6.
+- **Notes from the build (5 Dec 2026):**
+  - Retry (`POST /sms-logs/:id/retry`, `/sms-logs/retry-failed`) re-queues `FAILED` rows only. An `UNDELIVERABLE` row returns 409 `SMS_NOT_RETRYABLE`: correct the phone, then use "Resend results link" (Haneef, 5 Dec).
+  - Parent page (Haneef, 5 Dec): the JSON (`publicReportCardSchema`) has no ids and no Admission Number; the PDF is the normal published PDF, which prints it.
+  - Resend is audited as `parentLink.resent`, with the phone masked (approved 5 Dec).
+  - The verify cookie (`asafa_plv`, 30 min) is an opaque random value stored in Redis and mapped to the link, not a signed value: there is no signing secret in env (ADR-0005 uses opaque values too).
+  - The delivery webhook is the only route with `@SkipCsrf()`: a provider cannot send `X-Requested-With`. The secret in the path protects it, and request logs mask it, as they mask parent tokens (`safeLogUrl`). Nginx access logs for `/r/` are a BE-9 item.
+  - Data model: `SmsLog.enrollmentId` (RESULTS_LINK rows) makes the ADR-0020 "never texted" check and the student name in the log simple queries. `Announcement` has no `status` column: `SENDING`/`DONE` comes from its SMS counts, so the worker never updates it.
+  - SMS log rows include `studentName` (RESULTS_LINK only; Admins only) for the class SMS panel.
+  - Students skipped for an invalid parent phone: names in the publish preview (`skipped`), count in `publication.sms.skipped` and in the audit meta (`smsSkipped`). There is no separate `smsSkipped` list in the publish response.
+  - Announcements: the message must be 1–640 characters **and** at most 4 SMS units after GSM cleaning (4 GSM units are 612 characters, so both limits apply). Recipients leave out phones that are not valid Nigerian mobile numbers.
+  - The real provider adapter waits for Q12; only `FakeSmsProvider` exists. See `docs/ops/sms.md`.
+  - For FE-6: the Fake provider's inbox is in the worker's memory, so a Playwright test cannot read it. Read the link from the database or the SMS log (the log masks the token), or add an opt-in `FAKE_SMS_OUTBOX_FILE` (refused in production by env validation) in FE-6. That is new env, so ask Haneef first.
 
 ---
 
