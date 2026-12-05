@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { classLevelSchema } from './academic.js';
 import { gradeBandSchema } from './settings.js';
+import { publicationSmsSchema } from './sms.js';
 import { SCORE_LIMITS, type ScoreComponent } from '../scoring.js';
 
 // ---------------------------------------------------------------- BE-4.2 score sheets
@@ -327,8 +328,8 @@ export const publicationSchema = z.object({
   /** Report cards stored for the current version. */
   snapshots: z.number().int(),
   editableUntil: z.iso.datetime().nullable(),
-  /** Parent SMS summary: arrives with BE-6. */
-  sms: z.null(),
+  /** Parent texts of the current version (BE-6.3); null before the first publish. */
+  sms: publicationSmsSchema.nullable(),
 });
 export type Publication = z.infer<typeof publicationSchema>;
 

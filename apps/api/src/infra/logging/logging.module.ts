@@ -3,6 +3,7 @@ import { type IncomingMessage, type ServerResponse } from 'node:http';
 import { Module } from '@nestjs/common';
 import { LoggerModule } from 'nestjs-pino';
 import { EnvService } from '../../config/env.service';
+import { safeLogUrl } from './safe-log-url';
 
 /**
  * Never log passwords, hashes, tokens, session IDs or cookies (ADR-0003, security doc).
@@ -48,7 +49,7 @@ export function requestIdFor(req: IncomingMessage, res: ServerResponse): string 
             req: (req: { id: unknown; method: unknown; url: unknown }) => ({
               id: req.id,
               method: req.method,
-              url: req.url,
+              url: safeLogUrl(req.url),
             }),
             res: (res: { statusCode: unknown }) => ({ statusCode: res.statusCode }),
           },

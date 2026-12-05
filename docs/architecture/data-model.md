@@ -42,14 +42,14 @@ Conventions: UUID primary keys (`id`), `createdAt` and `updatedAt` on every tabl
 | **GradeBand** | `level`, `minScore`, `maxScore`, `grade`, `remark`, `sortOrder` | unique (level, grade). Admin editable per level, validated for gaps and overlaps (`validateBands`). A level with no rows uses the Q8 defaults |
 | **ResultPublication** | `classId`, `termId`, `status` (UNPUBLISHED, PUBLISHED), `version` (0 until first publish), `publishedById?`, `publishedAt?`, `unpublishedById?`, `unpublishedAt?`, `unpublishReason?`, `forced`, `forceReason?`, `editableUntil?` | unique (classId, termId), index (termId). No row = never published. An edit window on a never-published class creates the row with version 0. Publishing clears `editableUntil` |
 | **ReportCardSnapshot** | `publicationId`, `version`, `enrollmentId`, `termId`, `payload jsonb` | unique (publicationId, version, enrollmentId), index (enrollmentId, termId). `payload` is `reportCardSchema` with status PUBLISHED. Only snapshots of the publication's current version are served, and only while PUBLISHED; older ones are kept for history |
-| **ParentLink** | `enrollmentId`, `termId`, `tokenHash` unique, `revokedAt?`, `lastViewedAt?`, `viewCount` | |
+| **ParentLink** | `enrollmentId`, `termId`, `tokenHash` unique (sha256 hex), `revokedAt?`, `lastViewedAt?`, `viewCount` | Index (enrollmentId, termId); partial unique index on (enrollmentId, termId) where `revokedAt` is null, so one active link per student per term (migration SQL). The plain token is never stored (ADR-0014). Added in BE-6 |
 
 ## Messaging
 
 | Table | Key columns | Notes |
 |---|---|---|
-| **Announcement** | `message`, `segments`, `recipientCount`, `createdById`, `idempotencyKey` unique, `status` (QUEUED, SENDING, DONE) | |
-| **SmsLog** | `kind` (RESULTS_LINK, ANNOUNCEMENT), `sourceId`, `dedupeKey` unique, `phone`, `message`, `segments`, `status` (PENDING, QUEUED, SENT, DELIVERED, FAILED, UNDELIVERABLE), `attempts`, `providerMessageId?`, `lastError?`, `queuedAt?`, `sentAt?`, `deliveredAt?`, `failedAt?` | Index (status, createdAt). `message` is sensitive for RESULTS_LINK |
+| **Announcement** | `message` (GSM-safe text as sent), `audience jsonb` (`{ type: "ALL" }`), `segments`, `recipientCount`, `createdById`, `idempotencyKey` unique | Index (createdAt). No status column: SENDING / DONE is worked out from its SmsLog rows. Added in BE-6 |
+| **SmsLog** | `kind` (RESULTS_LINK, ANNOUNCEMENT), `sourceId` (publication or announcement id), `enrollmentId?` (RESULTS_LINK only), `dedupeKey` unique, `phone` (E.164), `message`, `segments`, `status` (PENDING, QUEUED, SENT, DELIVERED, FAILED, UNDELIVERABLE), `attempts`, `providerMessageId?`, `lastError?`, `queuedAt?`, `sentAt?`, `deliveredAt?`, `failedAt?`, `createdAt` | Index (status, createdAt), (kind, sourceId), (providerMessageId), (enrollmentId). `message` is sensitive for RESULTS_LINK (holds the token): Admin views mask it. Dedupe keys: `results:<publicationId>:<version>:<enrollmentId>`, a resend adds `:resend:<parentLinkId>`; `announcement:<announcementId>:<phone>` (ADR-0013). Added in BE-6 |
 
 ## Lifecycle and operations
 

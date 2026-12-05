@@ -24,6 +24,8 @@ export const settingSchemas = {
   'school.phone': z.string().trim().max(40).nullable(),
   /** `{firstName}`, `{term}` and `{link}` are filled in by BE-6. */
   'sms.resultsTemplate': text(320),
+  /** Republish (ADR-0020): parents of students whose results changed. Same placeholders. */
+  'sms.resultsUpdatedTemplate': text(320),
   'comments.bank': z.array(text(COMMENT_BANK_LINE_MAX)).max(COMMENT_BANK_MAX_LINES),
 } as const;
 
@@ -51,6 +53,7 @@ export const SETTING_DEFAULTS: Settings = {
   'school.motto': null, // TODO(content): the school's motto
   'school.phone': null,
   'sms.resultsTemplate': "{firstName}'s {term} results are ready: {link}",
+  'sms.resultsUpdatedTemplate': "{firstName}'s {term} results have been updated: {link}",
   'comments.bank': [
     'An excellent result. Keep it up.',
     'A very good term. Well done.',

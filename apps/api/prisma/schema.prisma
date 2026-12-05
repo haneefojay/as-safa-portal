@@ -50,6 +50,7 @@ model User {
   principalComments           TermComment[]       @relation("PrincipalCommentBy")
   publicationsPublished       ResultPublication[] @relation("PublicationPublishedBy")
   publicationsUnpublished     ResultPublication[] @relation("PublicationUnpublishedBy")
+  announcements               Announcement[]
 
   @@index([role, status])
 }
@@ -193,6 +194,7 @@ model Term {
   comments     TermComment[]
   publications ResultPublication[]
   snapshots    ReportCardSnapshot[]
+  parentLinks  ParentLink[]
 
   @@unique([sessionId, number])
 }
@@ -321,6 +323,8 @@ model Enrollment {
   results     Result[]
   comments    TermComment[]
   snapshots   ReportCardSnapshot[]
+  parentLinks ParentLink[]
+  smsLogs     SmsLog[]
 
   @@unique([studentId, sessionId])
   @@index([sessionId, classId])
@@ -584,4 +588,88 @@ model ReportCardSnapshot {
 
   @@unique([publicationId, version, enrollmentId])
   @@index([enrollmentId, termId])
+}
+
+/// One parent results link per (enrollment, term) at a time (ADR-0014). Only the sha256 of the
+/// token is stored; the plain token exists only in the SMS text. A partial unique index in the
+/// migration allows one row with revokedAt null per (enrollmentId, termId).
+model ParentLink {
+  id           String    @id @default(uuid()) @db.Uuid
+  enrollmentId String    @db.Uuid
+  termId       String    @db.Uuid
+  /// sha256 of the token, hex.
+  tokenHash    String    @unique
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  revokedAt    DateTime? @db.Timestamptz(3)
+  lastViewedAt DateTime? @db.Timestamptz(3)
+  viewCount    Int       @default(0)
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Restrict)
+  term       Term       @relation(fields: [termId], references: [id], onDelete: Restrict)
+
+  @@index([enrollmentId, termId])
+}
+
+enum SmsKind {
+  RESULTS_LINK
+  ANNOUNCEMENT
+}
+
+enum SmsStatus {
+  PENDING
+  QUEUED
+  SENT
+  DELIVERED
+  FAILED
+  UNDELIVERABLE
+}
+
+/// SMS outbox (ADR-0013): written in the business transaction, sent by the worker.
+/// `message` is sensitive for RESULTS_LINK (it holds the parent link token): never listed as is.
+model SmsLog {
+  id                String    @id @default(uuid()) @db.Uuid
+  kind              SmsKind
+  /// ResultPublication id (RESULTS_LINK) or Announcement id (ANNOUNCEMENT).
+  sourceId          String    @db.Uuid
+  /// RESULTS_LINK only: whose results the link is for.
+  enrollmentId      String?   @db.Uuid
+  dedupeKey         String    @unique
+  /// E.164
+  phone             String
+  message           String
+  segments          Int
+  status            SmsStatus @default(PENDING)
+  attempts          Int       @default(0)
+  providerMessageId String?
+  lastError         String?
+  queuedAt          DateTime? @db.Timestamptz(3)
+  sentAt            DateTime? @db.Timestamptz(3)
+  deliveredAt       DateTime? @db.Timestamptz(3)
+  failedAt          DateTime? @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+
+  enrollment Enrollment? @relation(fields: [enrollmentId], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@index([kind, sourceId])
+  @@index([providerMessageId])
+  @@index([enrollmentId])
+}
+
+/// An announcement SMS to every parent (brief §5.10, BE-6.4). Its status is worked out from its
+/// SmsLog rows. `audience` is `{ type: "ALL" }` (Q25 may add classes).
+model Announcement {
+  id             String   @id @default(uuid()) @db.Uuid
+  /// The GSM-safe text that was sent.
+  message        String
+  audience       Json
+  segments       Int
+  recipientCount Int
+  createdById    String   @db.Uuid
+  idempotencyKey String   @unique
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+
+  createdBy User @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([createdAt])
 }

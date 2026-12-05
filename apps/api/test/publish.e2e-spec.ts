@@ -172,7 +172,8 @@ describe('publish and unpublish (BE-4.5)', () => {
       publishedBy: { name: expect.any(String) as string },
       forced: false,
       snapshots: 2,
-      sms: null,
+      // BE-6.3: one text per student, queued (no worker runs in this file).
+      sms: { pending: 2, sent: 0, delivered: 0, failed: 0, undeliverable: 0, skipped: 0 },
     });
     const snapshots = await prisma.reportCardSnapshot.findMany();
     expect(snapshots).toHaveLength(2);
@@ -186,7 +187,15 @@ describe('publish and unpublish (BE-4.5)', () => {
     expect(audit[0]).toMatchObject({
       entityType: 'ResultPublication',
       after: { status: 'PUBLISHED', version: 1 },
-      meta: { students: 2, forced: false, notifyParents: true, classId: ctx.classId },
+      meta: {
+        students: 2,
+        forced: false,
+        notifyParents: true,
+        classId: ctx.classId,
+        firstTime: 2,
+        updated: 0,
+        positionOnly: 0,
+      },
     });
 
     const overview = await api(app, adminCookie)

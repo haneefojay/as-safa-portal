@@ -20,7 +20,7 @@ import { api, CSRF, sessionCookieFrom } from './utils/http';
 import { resetDatabase } from './utils/reset-database';
 
 /**
- * ADR-0017 access matrix: every protected BE-1 to BE-5 endpoint as every role. `ok` means the role
+ * ADR-0017 access matrix: every protected BE-1 to BE-6 endpoint as every role. `ok` means the role
  * got past authentication, authorisation and scope (any status but 401/403/404); `403` is a
  * role refusal; `404` is out of scope (never confirm existence); `401` is no session.
  */
@@ -554,10 +554,60 @@ const ROWS: Row[] = [
     expect: ADMINS_ONLY,
   },
 
+  // BE-6 SMS, parent links and announcements. Q11 default: Admins only. Public routes (parent
+  // results page, delivery webhook) are tested in parent-links and sms e2e.
+  { method: 'get', path: () => '/sms-logs', expect: ADMINS_ONLY },
+  {
+    method: 'get',
+    path: (ids) => `/sms-logs/summary?kind=ANNOUNCEMENT&sourceId=${ids.missing}`,
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'post',
+    path: () => '/sms-logs/retry-failed',
+    body: { kind: 'ANNOUNCEMENT', sourceId: MISSING_ID },
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'post',
+    path: (ids) => `/sms-logs/${ids.missing}/retry`,
+    expect: { admin: 404, superAdmin: 404, default: 403 },
+  },
+  { method: 'get', path: () => '/sms/balance', expect: ADMINS_ONLY },
+  {
+    method: 'post',
+    path: (ids) => `/enrollments/${ids.enrollment}/terms/${ids.term}/parent-link/resend`,
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'get',
+    path: (ids) => `/classes/${ids.ssClass}/terms/${ids.term}/publication/sms-preview`,
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'post',
+    path: () => '/announcements/preview',
+    body: { message: 'Matrix check', audience: { type: 'ALL' } },
+    expect: ADMINS_ONLY,
+  },
+  // No Idempotency-Key: Admins get 400, so nothing is sent.
+  {
+    method: 'post',
+    path: () => '/announcements',
+    body: { message: 'Matrix check', audience: { type: 'ALL' }, confirmRecipients: 0 },
+    expect: ADMINS_ONLY,
+  },
+  { method: 'get', path: () => '/announcements', expect: ADMINS_ONLY },
+  {
+    method: 'get',
+    path: (ids) => `/announcements/${ids.missing}`,
+    expect: { admin: 404, superAdmin: 404, default: 403 },
+  },
+
   { method: 'post', path: () => '/auth/logout', expect: LOGGED_IN },
 ];
 
-describe('access matrix (BE-1 to BE-5)', () => {
+describe('access matrix (BE-1 to BE-6)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let redis: RedisService;
@@ -687,9 +737,10 @@ describe('access matrix (BE-1 to BE-5)', () => {
     }
   });
 
-  it('every BE-1 to BE-5 route is in the matrix', () => {
+  it('every BE-1 to BE-6 route is in the matrix', () => {
     // Keep in step with app.routes.spec.ts: a new route must be added above.
     // BE-5: 2 report card PDFs, 3 job routes, 3 broadsheet routes.
-    expect(ROWS).toHaveLength(31 + 40 + 10 + 5 + 2 + 4 + 3 + 5 + 2 + 2 + 3 + 3);
+    // BE-6: 5 SMS log routes, resend, publish SMS preview, 4 announcement routes.
+    expect(ROWS).toHaveLength(31 + 40 + 10 + 5 + 2 + 4 + 3 + 5 + 2 + 2 + 3 + 3 + 11);
   });
 });

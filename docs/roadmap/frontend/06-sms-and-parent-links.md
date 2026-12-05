@@ -4,6 +4,7 @@
 - **Target:** 14–17 Dec 2026. Part of **M2**.
 - **Backend:** BE-6.
 - **Read first:** ADR-0013, ADR-0014, ADR-0016 (performance rules for `/r/[token]`).
+- **Carried over from BE-6 (5 Dec 2026):** the Fake provider's inbox lives in the worker's memory, so the Playwright tests below cannot read it directly. See the last note in the BE-6 phase file header (`FAKE_SMS_OUTBOX_FILE` proposal; new env, ask Haneef).
 
 ---
 

@@ -44,7 +44,14 @@ export async function createUser(
 /** A student user with its profile (BE-1.4 fields). */
 export async function createStudentUser(
   prisma: PrismaService,
-  overrides: { admissionNumber?: string; firstName?: string; lastName?: string } = {},
+  overrides: {
+    admissionNumber?: string;
+    firstName?: string;
+    lastName?: string;
+    /** E.164; default `+2348031234567` (every student shares it unless given). */
+    parentPhone?: string;
+    status?: 'ACTIVE' | 'GRADUATED' | 'WITHDRAWN';
+  } = {},
 ): Promise<TestUser & { studentId: string }> {
   const n = next();
   const admissionNumber = normaliseLoginId(overrides.admissionNumber ?? `ASA/T/${n}`);
@@ -63,7 +70,8 @@ export async function createStudentUser(
       firstName,
       lastName,
       dateOfBirth: new Date('2014-05-01'),
-      parentPhone: '+2348031234567',
+      parentPhone: overrides.parentPhone ?? '+2348031234567',
+      status: overrides.status ?? 'ACTIVE',
       homeAddress: '12 Lagos-Badagry Expressway, Agbara',
       stateOfOrigin: 'Ogun',
     },

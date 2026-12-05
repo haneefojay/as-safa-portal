@@ -16,9 +16,11 @@ import {
   publishReadyRequestSchema,
   publishReadyResponseSchema,
   publishRequestSchema,
+  publishSmsPreviewSchema,
   unpublishRequestSchema,
 } from '@asafa/shared';
 import { type AuthContext, CurrentUser, Roles } from '../../common/decorators/auth.decorators';
+import { PublishSmsService } from './publish-sms.service';
 import { PublishService } from './publish.service';
 
 class PublicationDto extends createZodDto(publicationSchema) {}
@@ -27,6 +29,7 @@ class UnpublishRequestDto extends createZodDto(unpublishRequestSchema) {}
 class EditWindowRequestDto extends createZodDto(editWindowRequestSchema) {}
 class PublishReadyRequestDto extends createZodDto(publishReadyRequestSchema) {}
 class PublishReadyResponseDto extends createZodDto(publishReadyResponseSchema) {}
+class PublishSmsPreviewDto extends createZodDto(publishSmsPreviewSchema) {}
 
 const uuid = new ParseUUIDPipe({ version: '4' });
 const IDEMPOTENCY_HEADER = {
@@ -35,12 +38,18 @@ const IDEMPOTENCY_HEADER = {
   description: 'A UUID; reuse it on retry',
 };
 
-/** BE-4.5: publish per class per term (ADR-0010). Admins only: teachers cannot publish. */
+/**
+ * BE-4.5: publish per class per term (ADR-0010). Admins only: teachers cannot publish.
+ * BE-6.3: publishing texts parents; the SMS preview shows who and what first.
+ */
 @ApiTags('results')
 @Roles('ADMIN', 'SUPER_ADMIN')
 @Controller()
 export class PublicationController {
-  constructor(private readonly publishing: PublishService) {}
+  constructor(
+    private readonly publishing: PublishService,
+    private readonly publishSms: PublishSmsService,
+  ) {}
 
   @Get('classes/:classId/terms/:termId/publication')
   @ApiOperation({ summary: 'Publication status, version, who and when' })
@@ -50,6 +59,18 @@ export class PublicationController {
     @Param('termId', uuid) termId: string,
   ): Promise<PublicationDto> {
     return this.publishing.get({ classId, termId });
+  }
+
+  @Get('classes/:classId/terms/:termId/publication/sms-preview')
+  @ApiOperation({
+    summary: 'Who publishing now would text (ADR-0020), with the message and estimated units',
+  })
+  @ZodResponse({ type: PublishSmsPreviewDto })
+  smsPreview(
+    @Param('classId', uuid) classId: string,
+    @Param('termId', uuid) termId: string,
+  ): Promise<PublishSmsPreviewDto> {
+    return this.publishSms.preview(classId, termId);
   }
 
   @Post('classes/:classId/terms/:termId/publish')

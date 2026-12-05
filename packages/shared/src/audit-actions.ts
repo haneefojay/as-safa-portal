@@ -1,7 +1,8 @@
 /**
  * Audit actions (ADR-0009). `admin.updated` was added for `PATCH /admins/:id` with Haneef's
  * approval (3 Dec 2026); `term.activated`, `enrollment.changed` and `classSubjects.changed`
- * for BE-2 (4 Dec 2026); `results.editWindow.granted` for BE-4.5 (4 Dec 2026). Feature phases
+ * for BE-2 (4 Dec 2026); `results.editWindow.granted` for BE-4.5 (4 Dec 2026);
+ * `parentLink.resent` for BE-6.2 (5 Dec 2026). Feature phases
  * use only these strings.
  */
 export const AuditAction = {
@@ -33,6 +34,7 @@ export const AuditAction = {
   RESULTS_EDIT_WINDOW_GRANTED: 'results.editWindow.granted',
   PROMOTION_RECORDED: 'promotion.recorded',
   ANNOUNCEMENT_SENT: 'announcement.sent',
+  PARENT_LINK_RESENT: 'parentLink.resent',
   IMPORT_COMMITTED: 'import.committed',
   EXPORT_DOWNLOADED: 'export.downloaded',
   SETTINGS_CHANGED: 'settings.changed',
@@ -58,6 +60,8 @@ export const AuditEntity = {
   RESULT: 'Result',
   TERM_COMMENT: 'TermComment',
   RESULT_PUBLICATION: 'ResultPublication',
+  PARENT_LINK: 'ParentLink',
+  ANNOUNCEMENT: 'Announcement',
 } as const;
 
 export type AuditEntity = (typeof AuditEntity)[keyof typeof AuditEntity];

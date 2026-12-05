@@ -5,7 +5,9 @@ import {
   type EditWindowRequest,
   ErrorCode,
   MAX_EDIT_WINDOW_DAYS,
+  normaliseNigerianPhone,
   type Publication,
+  type PublicationSms,
   type PublishReadyRequest,
   type PublishReadyResponse,
   type PublishRequest,
@@ -21,7 +23,9 @@ import { actorOf } from '../academic/academic.util';
 import { AuditService } from '../audit/audit.service';
 import { notFound } from '../auth/policy.service';
 import { ReportCardService } from '../report-cards/report-card.service';
+import { SmsService, toStatusCounts } from '../sms/sms.service';
 import { classCompleteness } from './class-results';
+import { type PublishSmsCounts, PublishSmsService } from './publish-sms.service';
 import { loadTerm, lockClassTerm, type TermScope } from './results-scope';
 import { ReviewService } from './review.service';
 
@@ -62,6 +66,8 @@ export class PublishService {
     private readonly idempotency: IdempotencyService,
     private readonly reportCards: ReportCardService,
     private readonly review: ReviewService,
+    private readonly publishSms: PublishSmsService,
+    private readonly sms: SmsService,
   ) {}
 
   async get(scope: Scope, db: Db = this.prisma): Promise<Publication> {
@@ -95,7 +101,7 @@ export class PublishService {
       forceReason: row?.forceReason ?? null,
       snapshots,
       editableUntil: iso(row?.editableUntil ?? null),
-      sms: null,
+      sms: row && row.version > 0 ? await this.smsSummary(db, row.id, row.version) : null,
     };
   }
 
@@ -127,7 +133,7 @@ export class PublishService {
     scope: Scope,
     body: PublishRequest,
   ): Promise<Publication> {
-    await this.prisma.$transaction(
+    const smsIds = await this.prisma.$transaction(
       async (tx) => {
         await lockClassTerm(tx, scope, 'exclusive');
         const data = await this.reportCards.buildClassViewModels(scope.classId, scope.termId, tx);
@@ -194,6 +200,11 @@ export class PublishService {
             payload: snapshotOf(card, version, now),
           })),
         });
+        const texts = await this.afterPublishInTx(tx, published, {
+          notifyParents: body.notifyParents,
+          termName: data.term.name,
+          cards: data.cards,
+        });
         await this.audit.record(tx, {
           actor: actorOf(auth),
           action: AuditAction.RESULTS_PUBLISHED,
@@ -209,26 +220,71 @@ export class PublishService {
             forced,
             ...(forced ? { forceReason: body.forceReason ?? null } : {}),
             notifyParents: body.notifyParents,
+            // Texts written (ADR-0020 §7); no names or phone numbers.
+            updated: texts.counts.updated,
+            positionOnly: texts.counts.positionOnly,
+            firstTime: texts.counts.firstTime,
+            smsSkipped: texts.counts.skipped,
           },
         });
-        await this.afterPublishInTx(tx, published, { notifyParents: body.notifyParents });
+        return texts.ids;
       },
       { timeout: PUBLISH_TX_TIMEOUT_MS },
     );
+    await this.sms.enqueueAfterCommit(smsIds);
     return this.get(scope);
   }
 
   /**
-   * Extension point for BE-6.3: create or rotate parent link tokens and write pending SmsLog
-   * rows here, inside the publish transaction (ADR-0013, ADR-0014). SMS jobs are enqueued after
-   * the commit. Does nothing in BE-4.
+   * BE-6.3, inside the publish transaction: when `notifyParents`, rotate the parent links of the
+   * students to text (ADR-0020) and write their PENDING SmsLog rows (ADR-0013, ADR-0014). The
+   * caller enqueues the returned ids after the commit.
    */
   protected async afterPublishInTx(
-    _tx: Tx,
-    _publication: PublishedPublication,
-    _options: { notifyParents: boolean },
-  ): Promise<void> {
-    // BE-6.3.
+    tx: Tx,
+    publication: PublishedPublication,
+    options: { notifyParents: boolean; termName: string; cards: ReadonlyMap<string, ReportCard> },
+  ): Promise<{ ids: string[]; counts: PublishSmsCounts }> {
+    if (!options.notifyParents) {
+      return { ids: [], counts: { updated: 0, positionOnly: 0, firstTime: 0, skipped: 0 } };
+    }
+    return this.publishSms.writeInTx(tx, publication, options.termName, options.cards);
+  }
+
+  /**
+   * Parent texts of the current version (BE-6.3): its results texts, resends included. `skipped`
+   * counts this version's students whose parent phone is not a valid mobile number.
+   */
+  private async smsSummary(
+    db: Db,
+    publicationId: string,
+    version: number,
+  ): Promise<PublicationSms> {
+    const [groups, snapshots] = await Promise.all([
+      db.smsLog.groupBy({
+        by: ['status'],
+        where: {
+          kind: 'RESULTS_LINK',
+          sourceId: publicationId,
+          dedupeKey: { startsWith: `results:${publicationId}:${version}:` },
+        },
+        _count: { _all: true },
+      }),
+      db.reportCardSnapshot.findMany({
+        where: { publicationId, version },
+        select: { enrollment: { select: { student: { select: { parentPhone: true } } } } },
+      }),
+    ]);
+    const counts = toStatusCounts(groups);
+    return {
+      pending: counts.pending + counts.queued,
+      sent: counts.sent,
+      delivered: counts.delivered,
+      failed: counts.failed,
+      undeliverable: counts.undeliverable,
+      skipped: snapshots.filter((s) => !normaliseNigerianPhone(s.enrollment.student.parentPhone))
+        .length,
+    };
   }
 
   /** Unpublish (reason required): snapshots stay for history but are no longer served. */
