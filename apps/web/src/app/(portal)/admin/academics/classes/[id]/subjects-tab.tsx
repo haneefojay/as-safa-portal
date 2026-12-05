@@ -26,7 +26,7 @@ import { friendlyMessage } from '@/lib/error-messages';
 import { SubjectForm } from '../../subjects/subject-form';
 import type { ClassContext } from './class-detail';
 import { classQueries, pickerQueries } from './queries';
-import { SaveBar } from './save-bar';
+import { SaveBar } from '@/components/save-bar';
 
 type Item = Pick<ClassSubject, 'subjectId' | 'name' | 'code' | 'isActive'>;
 
