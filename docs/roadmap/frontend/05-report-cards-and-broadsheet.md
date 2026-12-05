@@ -13,7 +13,7 @@
 ## FE-5.1 Report card component
 
 **Build:** `ReportCard` (server-component friendly, no client JS needed) in `src/components/report-card/` taking the view model:
-- Header with crest, school name (Fraunces), motto; "First Term Report, 2026/2027".
+- Header with crest, school name (Geist bold; Fraunces was dropped in design system v0.4), motto; "First Term Report, 2026/2027".
 - Student block; subject table (Test 1, Test 2, Exam, Total, Grade, Remark; ABS shown as "ABS"; not offered never appears); summary (total, average, position if present); comments; next term date.
 - **Mobile layout:** subject rows become compact cards (subject name, then T1 · T2 · Exam · **Total** · Grade on one line). No horizontal scrolling on 360 px.
 - **Print CSS:** A4, matches the PDF closely, navy lines only.

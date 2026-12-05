@@ -16,7 +16,7 @@ Do not ship:
 - Purple/indigo gradients, glassmorphism, neon glows, random blobs, emoji in UI.
 - Default shadcn look unchanged (grey-on-white with `slate` and 8 px radius everywhere).
 - Inter/Roboto/Arial as the brand typeface.
-- Cream backgrounds with a serif display and a clay accent; all-caps eyebrow labels above headings; `→` appended to buttons; middle-dot meta strings everywhere. (These are listed in the `frontend-design` skill as tells of generated design.) Fraunces is used **only** for the website headings and the report card title, never in the portal UI.
+- Cream backgrounds with a serif display and a clay accent; all-caps eyebrow labels above headings; `→` appended to buttons; middle-dot meta strings everywhere. (These are listed in the `frontend-design` skill as tells of generated design.) There is no serif anywhere since v0.4: Geist is used for the portal, the website and the report card, including its title (see Typography).
 - Centered-everything hero sections with three identical feature cards.
 - Dashboard "stat cards" that show numbers nobody acts on.
 - Lorem ipsum. Use realistic Nigerian names, classes and subjects in placeholders and seeds (e.g. "Aisha Bello, JSS2 A, Basic Science").
