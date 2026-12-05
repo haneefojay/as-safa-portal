@@ -36,6 +36,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   [A.RESULTS_EDIT_WINDOW_GRANTED]: 'Past-term corrections allowed',
   [A.PROMOTION_RECORDED]: 'Promotion recorded',
   [A.ANNOUNCEMENT_SENT]: 'Announcement sent',
+  [A.PARENT_LINK_RESENT]: 'Results link resent',
   [A.IMPORT_COMMITTED]: 'Import completed',
   [A.EXPORT_DOWNLOADED]: 'Export downloaded',
   [A.SETTINGS_CHANGED]: 'Settings changed',
@@ -148,6 +149,7 @@ const ENTITY_LABELS: Record<string, string> = {
   [E.RESULT]: 'Score',
   [E.TERM_COMMENT]: 'Report comment',
   [E.RESULT_PUBLICATION]: 'Class results',
+  [E.PARENT_LINK]: 'Parent results link',
 };
 
 /**

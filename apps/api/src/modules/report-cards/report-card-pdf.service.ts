@@ -65,6 +65,11 @@ export class ReportCardPdfService {
     return this.pdfFor(await this.studentResults.getPublished(auth, termId));
   }
 
+  /** Parent results link (BE-6.2): the published card the link resolved to. */
+  async forParent(sourced: SourcedReportCard): Promise<PdfFile> {
+    return this.pdfFor(sourced);
+  }
+
   /** The school's logo bytes, or null (placeholder crest). */
   logo(): Promise<Buffer | null> {
     return schoolLogo(this.settings, this.storage);

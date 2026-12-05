@@ -177,6 +177,24 @@ export async function auditEntityLabels(
     }
   });
 
+  when(AuditEntity.PARENT_LINK, async (in_) => {
+    const links = await prisma.parentLink.findMany({
+      where: { id: { in: in_ } },
+      select: {
+        id: true,
+        enrollment: { select: enrollmentSelect },
+        term: { select: { name: true, session: { select: { name: true } } } },
+      },
+    });
+    for (const l of links) {
+      put(
+        AuditEntity.PARENT_LINK,
+        l.id,
+        `${person(l.enrollment.student)}, ${l.enrollment.schoolClass.name}, ${term(l.term)}`,
+      );
+    }
+  });
+
   when(AuditEntity.IMPORT_BATCH, async (in_) => {
     const batches = await prisma.importBatch.findMany({
       where: { id: { in: in_ } },

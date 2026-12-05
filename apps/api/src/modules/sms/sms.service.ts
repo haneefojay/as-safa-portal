@@ -60,11 +60,11 @@ export function maskSmsMessage(kind: SmsKind, message: string): string {
 
 const iso = (date: Date | null) => (date ? date.toISOString() : null);
 
-const LOG_INCLUDE = {
+export const SMS_LOG_INCLUDE = {
   enrollment: { select: { student: { select: { firstName: true, lastName: true } } } },
 } as const;
 
-type LogRow = Prisma.SmsLogGetPayload<{ include: typeof LOG_INCLUDE }>;
+type LogRow = Prisma.SmsLogGetPayload<{ include: typeof SMS_LOG_INCLUDE }>;
 
 export function toSmsLogItem(row: LogRow): SmsLogItem {
   const student = row.enrollment?.student;
@@ -251,7 +251,7 @@ export class SmsService {
     const [rows, total] = await Promise.all([
       this.prisma.smsLog.findMany({
         where,
-        include: LOG_INCLUDE,
+        include: SMS_LOG_INCLUDE,
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         ...toSkipTake(query),
       }),
@@ -293,6 +293,13 @@ export class SmsService {
     return result;
   }
 
+  /** One row as the Admin SMS log shows it. */
+  async item(id: string, db: Db = this.prisma): Promise<SmsLogItem> {
+    return toSmsLogItem(
+      await db.smsLog.findUniqueOrThrow({ where: { id }, include: SMS_LOG_INCLUDE }),
+    );
+  }
+
   /**
    * Re-queue one FAILED text. UNDELIVERABLE means the number itself was refused: correct it,
    * then resend the results link (new token, current number), so it is not retried here.
@@ -303,9 +310,7 @@ export class SmsService {
     if (row.status !== 'FAILED') throw notRetryable(row);
     await this.markForRetry([id]);
     await this.requeue([id]);
-    return toSmsLogItem(
-      await this.prisma.smsLog.findUniqueOrThrow({ where: { id }, include: LOG_INCLUDE }),
-    );
+    return this.item(id);
   }
 
   /** Re-queue every FAILED text of one publish or announcement. */

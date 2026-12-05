@@ -49,6 +49,9 @@ const MESSAGES: Record<ErrorCode | ClientErrorCode, string> = {
   RESULTS_INCOMPLETE: 'Some scores or comments are still missing.',
   ALREADY_PUBLISHED: 'These results are already published.',
   NOT_PUBLISHED: 'These results are not published.',
+  SMS_NOT_RETRYABLE: 'This text cannot be retried.',
+  ADMISSION_NUMBER_REQUIRED: "Enter your child's Admission Number to see the results.",
+  NO_VALID_PHONE: "The parent's phone number is not a valid mobile number. Correct it first.",
   IDEMPOTENCY_KEY_REQUIRED: 'Something went wrong on our side. Refresh the page and try again.',
   IDEMPOTENCY_KEY_REUSED: 'This page is out of date. Refresh it and try again.',
   NETWORK_ERROR: 'Could not reach the server. Check your internet connection and try again.',
@@ -78,6 +81,8 @@ const PREFER_API_MESSAGE = new Set<string>([
   'RESULTS_LOCKED',
   'RESULTS_INCOMPLETE',
   'ALREADY_PUBLISHED',
+  // BE-6: says whether to correct the number and resend the link.
+  'SMS_NOT_RETRYABLE',
 ]);
 
 const FALLBACK = MESSAGES.INTERNAL_ERROR;
