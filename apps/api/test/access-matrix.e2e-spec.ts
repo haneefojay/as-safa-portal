@@ -20,7 +20,7 @@ import { api, CSRF, sessionCookieFrom } from './utils/http';
 import { resetDatabase } from './utils/reset-database';
 
 /**
- * ADR-0017 access matrix: every protected BE-1 to BE-4 endpoint as every role. `ok` means the role
+ * ADR-0017 access matrix: every protected BE-1 to BE-5 endpoint as every role. `ok` means the role
  * got past authentication, authorisation and scope (any status but 401/403/404); `403` is a
  * role refusal; `404` is out of scope (never confirm existence); `401` is no session.
  */
@@ -508,10 +508,56 @@ const ROWS: Row[] = [
     expect: { student: 404, otherStudent: 404, default: 403 },
   },
 
+  // BE-5.1 report card PDFs. Admins: any card (draft watermark). Students: own published only.
+  {
+    method: 'get',
+    path: (ids) => `/report-cards/${ids.enrollment}/${ids.term}/pdf`,
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'get',
+    path: (ids) => `/me/results/${ids.term}/pdf`,
+    expect: { student: 404, otherStudent: 404, default: 403 },
+  },
+
+  // BE-5.2 whole-class PDF job. A job is visible only to the Admin who started it.
+  {
+    method: 'post',
+    path: (ids) => `/classes/${ids.ssClass}/terms/${ids.term}/report-cards/bulk-pdf`,
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'get',
+    path: (ids) => `/jobs/${ids.missing}`,
+    expect: { admin: 404, superAdmin: 404, default: 403 },
+  },
+  {
+    method: 'get',
+    path: (ids) => `/jobs/${ids.missing}/download`,
+    expect: { admin: 404, superAdmin: 404, default: 403 },
+  },
+
+  // BE-5.3 broadsheet. Q11 default: Admins only.
+  {
+    method: 'get',
+    path: (ids) => `/classes/${ids.ssClass}/terms/${ids.term}/broadsheet`,
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'get',
+    path: (ids) => `/classes/${ids.ssClass}/terms/${ids.term}/broadsheet.xlsx`,
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'get',
+    path: (ids) => `/classes/${ids.ssClass}/terms/${ids.term}/broadsheet.pdf`,
+    expect: ADMINS_ONLY,
+  },
+
   { method: 'post', path: () => '/auth/logout', expect: LOGGED_IN },
 ];
 
-describe('access matrix (BE-1 to BE-4)', () => {
+describe('access matrix (BE-1 to BE-5)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let redis: RedisService;
@@ -641,8 +687,9 @@ describe('access matrix (BE-1 to BE-4)', () => {
     }
   });
 
-  it('every BE-1 to BE-4 route is in the matrix', () => {
+  it('every BE-1 to BE-5 route is in the matrix', () => {
     // Keep in step with app.routes.spec.ts: a new route must be added above.
-    expect(ROWS).toHaveLength(31 + 40 + 10 + 5 + 2 + 4 + 3 + 5 + 2);
+    // BE-5: 2 report card PDFs, 3 job routes, 3 broadsheet routes.
+    expect(ROWS).toHaveLength(31 + 40 + 10 + 5 + 2 + 4 + 3 + 5 + 2 + 2 + 3 + 3);
   });
 });

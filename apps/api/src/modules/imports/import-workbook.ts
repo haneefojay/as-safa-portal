@@ -3,8 +3,7 @@ import { unzipSync } from 'fflate';
 import { ErrorCode, type ErrorDetail } from '@asafa/shared';
 import { AppException } from '../../infra/http/app.exception';
 
-export const XLSX_CONTENT_TYPE =
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+export { XLSX_CONTENT_TYPE } from '../../common/http/file-response';
 
 /** Uncompressed size cap: a 5 MB upload must not expand into gigabytes (zip bomb). */
 const MAX_UNCOMPRESSED_BYTES = 60 * 1024 * 1024;

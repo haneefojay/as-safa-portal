@@ -45,3 +45,13 @@ export function api(app: NestExpressApplication, cookie?: string) {
 export function pluck<T = string>(items: unknown, key: string): T[] {
   return (items as Record<string, T>[]).map((item) => item[key]!);
 }
+
+/** Supertest: collect a binary body (PDF, xlsx, zip) into a Buffer. Use with `.buffer(true)`. */
+export function binary(
+  res: request.Response,
+  done: (err: Error | null, body: Buffer) => void,
+): void {
+  const chunks: Buffer[] = [];
+  res.on('data', (chunk: Buffer) => chunks.push(Buffer.from(chunk)));
+  res.on('end', () => done(null, Buffer.concat(chunks)));
+}

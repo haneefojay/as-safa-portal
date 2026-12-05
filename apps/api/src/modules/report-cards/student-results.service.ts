@@ -54,6 +54,14 @@ export class StudentResultsService {
 
   /** The published card for a term; unpublished, never published or not theirs → 404. */
   async get(auth: AuthContext, termId: string): Promise<ReportCard> {
+    return (await this.getPublished(auth, termId)).card;
+  }
+
+  /** As `get`, with the publication version (the PDF cache key). */
+  async getPublished(
+    auth: AuthContext,
+    termId: string,
+  ): Promise<{ card: ReportCard; published: { publicationId: string; version: number } }> {
     const enrollment = await this.prisma.enrollment.findFirst({
       where: { student: { userId: auth.userId }, session: { terms: { some: { id: termId } } } },
       select: { id: true },
@@ -64,6 +72,9 @@ export class StudentResultsService {
       termId,
     });
     if (!snapshot) throw notFound();
-    return snapshot.payload as ReportCard; // Written from reportCardSchema at publish.
+    return {
+      card: snapshot.payload as ReportCard, // Written from reportCardSchema at publish.
+      published: { publicationId: snapshot.publicationId, version: snapshot.version },
+    };
   }
 }

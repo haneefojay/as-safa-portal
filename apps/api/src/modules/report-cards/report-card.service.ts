@@ -34,6 +34,12 @@ export interface ClassReportCards {
   cards: Map<string, ReportCard>;
 }
 
+/** A card and, when it is a published snapshot, the publication version it belongs to. */
+export interface SourcedReportCard {
+  card: ReportCard;
+  published: { publicationId: string; version: number } | null;
+}
+
 interface CardContext {
   term: TermScope;
   roster: ClassRoster;
@@ -173,9 +179,55 @@ export class ReportCardService {
    * until unpublished), otherwise computed live. Callers check access first.
    */
   async viewModel(enrollmentId: string, termId: string): Promise<ReportCard> {
+    return (await this.current(enrollmentId, termId)).card;
+  }
+
+  /** As `viewModel`, saying which published version it came from (null when live). */
+  async current(enrollmentId: string, termId: string): Promise<SourcedReportCard> {
     const snapshot = await loadCurrentSnapshot(this.prisma, { enrollmentId, termId });
-    if (snapshot) return snapshot.payload as ReportCard; // Written from reportCardSchema at publish.
-    return this.buildViewModel(enrollmentId, termId);
+    if (snapshot) {
+      return {
+        card: snapshot.payload as ReportCard, // Written from reportCardSchema at publish.
+        published: { publicationId: snapshot.publicationId, version: snapshot.version },
+      };
+    }
+    return { card: await this.buildViewModel(enrollmentId, termId), published: null };
+  }
+
+  /**
+   * Every card of a class for printing (BE-5.2), in roster order. While the class is published,
+   * each student's published snapshot; a student without one (enrolled since) and every card of
+   * an unpublished class is computed live, so it prints as a draft.
+   */
+  async classCardsForPrint(
+    classId: string,
+    termId: string,
+    db: Db = this.prisma,
+  ): Promise<SourcedReportCard[]> {
+    const live = await this.buildClassViewModels(classId, termId, db);
+    const publication = await db.resultPublication.findUnique({
+      where: { classId_termId: { classId, termId } },
+      select: { id: true, status: true, version: true },
+    });
+    const snapshots =
+      publication?.status === 'PUBLISHED'
+        ? await db.reportCardSnapshot.findMany({
+            where: { publicationId: publication.id, version: publication.version },
+            select: { enrollmentId: true, payload: true },
+          })
+        : [];
+    const byEnrollment = new Map(snapshots.map((s) => [s.enrollmentId, s.payload]));
+    return live.roster.students.map((student) => {
+      const payload = byEnrollment.get(student.enrollmentId);
+      if (publication && payload) {
+        return {
+          card: payload as ReportCard, // Written from reportCardSchema at publish.
+          published: { publicationId: publication.id, version: publication.version },
+        };
+      }
+      // buildClassViewModels makes a card for every roster student.
+      return { card: live.cards.get(student.enrollmentId)!, published: null };
+    });
   }
 
   /** One student's card for a term, computed live. Unknown or not in that session → 404. */
