@@ -3,7 +3,7 @@
 - **Status:** Proposed (working default)
 - **Date:** 2026-12-02
 - **Deciders:** Haneef (Q19 open)
-- **Related:** brief §5.8, §7
+- **Related:** brief §5.8, §7. The republish rotation rule is proposed to be narrowed by [ADR-0020](0020-republish-texts-changed-results-only.md) (Proposed; status unchanged until Haneef approves)
 
 ## Context
 

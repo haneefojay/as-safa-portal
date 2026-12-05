@@ -3,7 +3,7 @@
 - **Status:** Proposed (working default)
 - **Date:** 2026-12-02
 - **Deciders:** Haneef (Q8, Q9, Q10, Q13, Q18 open)
-- **Related:** brief §5.6, §5.7
+- **Related:** brief §5.6, §5.7. The republish SMS sentence is proposed to be superseded by [ADR-0020](0020-republish-texts-changed-results-only.md) (Proposed; status unchanged until Haneef approves)
 
 ## Context
 

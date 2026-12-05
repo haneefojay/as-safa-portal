@@ -44,3 +44,4 @@ Statuses: `Proposed` · `Accepted` · `Proposed (working default)` (built on, wa
 | [0017](0017-testing-strategy.md) | Testing strategy | Accepted |
 | [0018](0018-file-storage.md) | File storage for photos, logos and generated files | Accepted |
 | [0019](0019-login-ip-limit-counts-failures.md) | Login IP limit counts failed attempts only | Accepted |
+| [0020](0020-republish-texts-changed-results-only.md) | Republishing texts only the parents of students whose results changed | Proposed |
