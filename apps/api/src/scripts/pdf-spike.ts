@@ -6,7 +6,7 @@ import { renderReportCard } from '../modules/report-cards/render/report-card.ren
 /** BE-0.5: `pnpm --filter @asafa/api pdf:spike` writes apps/api/tmp/report-card-spike.pdf. */
 async function main(): Promise<void> {
   const started = performance.now();
-  const pdf = await renderReportCard(reportCardFixture);
+  const pdf = await renderReportCard(reportCardFixture, { logo: null, watermark: false });
   const ms = Math.round(performance.now() - started);
   const dir = join(__dirname, '..', '..', 'tmp');
   mkdirSync(dir, { recursive: true });

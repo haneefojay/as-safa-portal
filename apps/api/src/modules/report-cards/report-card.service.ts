@@ -34,6 +34,12 @@ export interface ClassReportCards {
   cards: Map<string, ReportCard>;
 }
 
+/** A card and, when it is a published snapshot, the publication version it belongs to. */
+export interface SourcedReportCard {
+  card: ReportCard;
+  published: { publicationId: string; version: number } | null;
+}
+
 interface CardContext {
   term: TermScope;
   roster: ClassRoster;
@@ -173,9 +179,19 @@ export class ReportCardService {
    * until unpublished), otherwise computed live. Callers check access first.
    */
   async viewModel(enrollmentId: string, termId: string): Promise<ReportCard> {
+    return (await this.current(enrollmentId, termId)).card;
+  }
+
+  /** As `viewModel`, saying which published version it came from (null when live). */
+  async current(enrollmentId: string, termId: string): Promise<SourcedReportCard> {
     const snapshot = await loadCurrentSnapshot(this.prisma, { enrollmentId, termId });
-    if (snapshot) return snapshot.payload as ReportCard; // Written from reportCardSchema at publish.
-    return this.buildViewModel(enrollmentId, termId);
+    if (snapshot) {
+      return {
+        card: snapshot.payload as ReportCard, // Written from reportCardSchema at publish.
+        published: { publicationId: snapshot.publicationId, version: snapshot.version },
+      };
+    }
+    return { card: await this.buildViewModel(enrollmentId, termId), published: null };
   }
 
   /** One student's card for a term, computed live. Unknown or not in that session → 404. */

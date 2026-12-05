@@ -1,5 +1,6 @@
-import { Controller, Get, Param, ParseUUIDPipe } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Controller, Get, Param, ParseUUIDPipe, Res, StreamableFile } from '@nestjs/common';
+import { type Response } from 'express';
+import { ApiOperation, ApiProduces, ApiTags } from '@nestjs/swagger';
 import { createZodDto, ZodResponse } from 'nestjs-zod';
 import {
   myAssignmentsSchema,
@@ -13,6 +14,8 @@ import {
 import { type AuthContext, CurrentUser, Roles } from '../../common/decorators/auth.decorators';
 import { AssignmentsService } from '../assignments/assignments.service';
 import { EnrollmentService } from '../enrollments/enrollment.service';
+import { fileResponse, PDF_CONTENT_TYPE } from '../../common/http/file-response';
+import { ReportCardPdfService } from '../report-cards/report-card-pdf.service';
 import { StudentResultsService } from '../report-cards/student-results.service';
 import { StudentsService } from '../students/students.service';
 import { TeachersService } from '../teachers/teachers.service';
@@ -38,6 +41,7 @@ export class MeController {
     private readonly assignments: AssignmentsService,
     private readonly enrollments: EnrollmentService,
     private readonly results: StudentResultsService,
+    private readonly pdfs: ReportCardPdfService,
   ) {}
 
   @Roles('STUDENT')
@@ -102,5 +106,18 @@ export class MeController {
     @Param('termId', new ParseUUIDPipe({ version: '4' })) termId: string,
   ): Promise<MyReportCardDto> {
     return this.results.get(user, termId);
+  }
+
+  @Roles('STUDENT')
+  @Get('results/:termId/pdf')
+  @ApiOperation({ summary: 'The published report card as a PDF (404 if not published)' })
+  @ApiProduces(PDF_CONTENT_TYPE)
+  async myReportCardPdf(
+    @CurrentUser() user: AuthContext,
+    @Param('termId', new ParseUUIDPipe({ version: '4' })) termId: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const pdf = await this.pdfs.forStudent(user, termId);
+    return fileResponse(res, { type: PDF_CONTENT_TYPE, ...pdf, disposition: 'inline' });
   }
 }

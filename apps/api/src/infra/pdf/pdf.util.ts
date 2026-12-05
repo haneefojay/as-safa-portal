@@ -1,24 +1,32 @@
 import { join } from 'node:path';
 import PDFDocument from 'pdfkit';
 
-/** Fonts bundled in apps/api/assets/fonts (design system: Fraunces display, Plus Jakarta Sans body). */
+/**
+ * Fonts bundled in apps/api/assets/fonts: Geist, one family for everything (design system
+ * v0.4), so the PDFs match the portal. `display*` are the heavier weights used for titles.
+ */
 const FONT_DIR = join(__dirname, '..', '..', '..', 'assets', 'fonts');
 export const PDF_FONTS = {
-  display: join(FONT_DIR, 'Fraunces-SemiBold.ttf'),
-  displayBold: join(FONT_DIR, 'Fraunces-Bold.ttf'),
-  body: join(FONT_DIR, 'PlusJakartaSans-Regular.ttf'),
-  medium: join(FONT_DIR, 'PlusJakartaSans-Medium.ttf'),
-  semibold: join(FONT_DIR, 'PlusJakartaSans-SemiBold.ttf'),
-  bold: join(FONT_DIR, 'PlusJakartaSans-Bold.ttf'),
+  display: join(FONT_DIR, 'Geist-SemiBold.ttf'),
+  displayBold: join(FONT_DIR, 'Geist-Bold.ttf'),
+  body: join(FONT_DIR, 'Geist-Regular.ttf'),
+  medium: join(FONT_DIR, 'Geist-Medium.ttf'),
+  semibold: join(FONT_DIR, 'Geist-SemiBold.ttf'),
+  bold: join(FONT_DIR, 'Geist-Bold.ttf'),
 } as const;
 
-/** Design tokens (docs/design/design-system.md). Print: navy lines only, no ink-heavy fills. */
+/**
+ * Design tokens (apps/web/src/styles/tokens.css; provisional palette, Q27). Keep in step with
+ * `--brand-600`, `--brand-900`, `--ink-900`, `--ink-600` there. Print: thin brand lines only,
+ * no ink-heavy fills.
+ */
 export const PDF_COLOR = {
-  navy: '#0B1F3A',
-  navyLine: '#1C4078',
-  gold: '#C9A227',
-  ink: '#1A1A17',
-  inkMuted: '#57564F',
+  brand: '#2E73B8',
+  brandDark: '#163C61',
+  ink: '#0F1B2D',
+  inkMuted: '#4A5568',
+  line: '#B9D5F0',
+  watermark: '#D9DEE5',
 } as const;
 
 /** A4 in PDF points (1/72 inch). */

@@ -77,7 +77,7 @@ function drawSlip(
     cursor += size * 1.3;
   };
 
-  line(`${context.schoolName} · Portal login`, PDF_FONTS.display, 10, PDF_COLOR.navy);
+  line(`${context.schoolName} · Portal login`, PDF_FONTS.display, 10, PDF_COLOR.brandDark);
   cursor += 2;
   line(credential.name, PDF_FONTS.semibold, 12, PDF_COLOR.ink);
   if (credential.className) line(credential.className, PDF_FONTS.body, 9, PDF_COLOR.inkMuted);

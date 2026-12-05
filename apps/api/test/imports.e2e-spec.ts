@@ -5,7 +5,6 @@ import { Logger } from '@nestjs/common';
 import { type NestExpressApplication } from '@nestjs/platform-express';
 import ExcelJS from 'exceljs';
 import { unzipSync } from 'fflate';
-import type request from 'supertest';
 import { IMPORT_MAX_FILE_BYTES } from '@asafa/shared';
 import { type PrismaService } from '../src/infra/prisma/prisma.service';
 import { IdempotencyService } from '../src/infra/idempotency/idempotency.service';
@@ -16,18 +15,11 @@ import { expireImportBatches } from '../src/modules/imports/import-expiry';
 import { MaintenanceProcessor } from '../src/worker/maintenance.processor';
 import { createTestApp } from './utils/create-test-app';
 import { createClass, createDepartment, createSession, createUser, enroll } from './utils/fixtures';
-import { api, login } from './utils/http';
+import { api, binary, login } from './utils/http';
 import { resetDatabase } from './utils/reset-database';
 
 const FIXTURES = join(__dirname, 'fixtures', 'imports');
 const fixture = (name: string) => readFileSync(join(FIXTURES, name));
-
-/** Supertest: collect a binary body into a Buffer. */
-function binary(res: request.Response, done: (err: Error | null, body: Buffer) => void): void {
-  const chunks: Buffer[] = [];
-  res.on('data', (chunk: Buffer) => chunks.push(Buffer.from(chunk)));
-  res.on('end', () => done(null, Buffer.concat(chunks)));
-}
 
 async function readWorkbook(buffer: Buffer): Promise<ExcelJS.Workbook> {
   const workbook = new ExcelJS.Workbook();

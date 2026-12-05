@@ -235,12 +235,13 @@ export async function loadClassResults(
 export async function loadCurrentSnapshot(
   db: Db,
   scope: { enrollmentId: string; termId: string },
-): Promise<{ payload: unknown; version: number; publishedAt: Date } | null> {
+): Promise<{ payload: unknown; publicationId: string; version: number; publishedAt: Date } | null> {
   const row = await db.reportCardSnapshot.findFirst({
     where: { enrollmentId: scope.enrollmentId, termId: scope.termId },
     orderBy: { version: 'desc' },
     select: {
       payload: true,
+      publicationId: true,
       version: true,
       publication: { select: { status: true, version: true, publishedAt: true } },
     },
@@ -251,6 +252,7 @@ export async function loadCurrentSnapshot(
   }
   return {
     payload: row.payload,
+    publicationId: row.publicationId,
     version: row.version,
     // Set on every PUBLISHED row (ResultPublication_published_check).
     publishedAt: publication.publishedAt ?? new Date(0),

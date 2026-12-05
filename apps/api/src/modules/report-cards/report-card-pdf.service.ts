@@ -1,0 +1,85 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { type ReportCard } from '@asafa/shared';
+import { safeFileName } from '../../common/http/file-response';
+import { type AuthContext } from '../../common/http/auth-context';
+import { FileStorage } from '../../infra/file-storage/file-storage.service';
+import { SettingsService } from '../settings/settings.service';
+import { renderReportCard } from './render/report-card.renderer';
+import { ReportCardService, type SourcedReportCard } from './report-card.service';
+import { StudentResultsService } from './student-results.service';
+
+export interface PdfFile {
+  fileName: string;
+  body: Buffer;
+}
+
+/** `tmp/pdf/<publicationId>-v<version>-<enrollmentId>.pdf` (BE-5.1); expired by maintenance. */
+export function cachedCardKey(
+  published: { publicationId: string; version: number },
+  enrollmentId: string,
+): string {
+  return `tmp/pdf/${published.publicationId}-v${published.version}-${enrollmentId}.pdf`;
+}
+
+/** `Bello_Aisha_First_Term_2026-2027.pdf` */
+export function reportCardFileName(card: ReportCard): string {
+  const firstName = card.student.otherNames.split(/\s+/)[0] ?? '';
+  return safeFileName(
+    [card.student.surname, firstName, card.term.name, card.term.sessionName],
+    'pdf',
+  );
+}
+
+/**
+ * Report card PDFs (BE-5.1). Published cards come from the snapshot and are cached on disk per
+ * publication version; anything else is computed live and carries the DRAFT watermark.
+ * Callers check access first.
+ */
+@Injectable()
+export class ReportCardPdfService {
+  private readonly logger = new Logger(ReportCardPdfService.name);
+
+  constructor(
+    private readonly reportCards: ReportCardService,
+    private readonly studentResults: StudentResultsService,
+    private readonly settings: SettingsService,
+    private readonly storage: FileStorage,
+  ) {}
+
+  /** Admins: any status. */
+  async forAdmin(enrollmentId: string, termId: string): Promise<PdfFile> {
+    return this.pdfFor(await this.reportCards.current(enrollmentId, termId));
+  }
+
+  /** Students: their own published card; anything else is 404 (StudentResultsService). */
+  async forStudent(auth: AuthContext, termId: string): Promise<PdfFile> {
+    return this.pdfFor(await this.studentResults.getPublished(auth, termId));
+  }
+
+  /** The school's logo bytes, or null (placeholder crest). */
+  async logo(): Promise<Buffer | null> {
+    const key = await this.settings.logoKey();
+    return key ? this.storage.get(key) : null;
+  }
+
+  private async pdfFor({ card, published }: SourcedReportCard): Promise<PdfFile> {
+    const fileName = reportCardFileName(card);
+    if (!published) {
+      return {
+        fileName,
+        body: await renderReportCard(card, { logo: await this.logo(), watermark: true }),
+      };
+    }
+    const key = cachedCardKey(published, card.student.enrollmentId);
+    const cached = await this.storage.get(key);
+    if (cached) return { fileName, body: cached };
+    const body = await renderReportCard(card, { logo: await this.logo(), watermark: false });
+    try {
+      await this.storage.put(key, body);
+    } catch (err) {
+      // A full or read-only disk must not stop the download; the next request renders again.
+      this.logger.warn({ err }, 'Could not cache report card PDF');
+    }
+    return { fileName, body };
+  }
+}

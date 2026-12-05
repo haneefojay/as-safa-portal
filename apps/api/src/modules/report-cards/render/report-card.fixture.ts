@@ -1,8 +1,14 @@
-import { computeTotal } from '@asafa/shared';
-import { type ReportCardRow, type ReportCardViewModel } from './report-card.view-model';
+import {
+  type ComponentScore,
+  computeTotal,
+  DEFAULT_GRADE_BANDS,
+  gradeFor,
+  MAX_TOTAL,
+  type ReportCard,
+} from '@asafa/shared';
 
-/** Fictional student for the BE-0.5 spike and renderer tests. Not real data. */
-const scores: [string, ReportCardRow['test1'], ReportCardRow['test2'], ReportCardRow['exam']][] = [
+/** Fictional students for the PDF spike and renderer tests. Not real data. */
+const SUBJECTS: [string, ComponentScore, ComponentScore, ComponentScore][] = [
   ['English Language', 16, 17, 48],
   ['Mathematics', 18, 19, 55],
   ['Basic Science', 14, 15, 41],
@@ -17,56 +23,99 @@ const scores: [string, ReportCardRow['test1'], ReportCardRow['test2'], ReportCar
   ['Physical and Health Education', 18, 17, 51],
 ];
 
-const GRADE_KEY = [
-  { grade: 'A', min: 70, max: 100, remark: 'Excellent' },
-  { grade: 'B', min: 60, max: 69, remark: 'Very Good' },
-  { grade: 'C', min: 50, max: 59, remark: 'Good' },
-  { grade: 'D', min: 45, max: 49, remark: 'Fair' },
-  { grade: 'E', min: 40, max: 44, remark: 'Pass' },
-  { grade: 'F', min: 0, max: 39, remark: 'Fail' },
+const EXTRA_SUBJECTS = [
+  'French',
+  'Arabic',
+  'Home Economics',
+  'Business Studies',
+  'Security Education',
+  'Music',
+  'Literature in English',
+  'Hausa',
+  'Igbo',
+  'Fine Art',
+  'Technical Drawing',
+  'Physics',
 ];
 
-function gradeFor(total: number) {
-  const band = GRADE_KEY.find((b) => total >= b.min && total <= b.max);
-  if (!band) throw new Error(`No grade for ${total}`);
-  return band;
+const uuid = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+/** A subject list of any length: the 12 above, then extra ones with made-up scores. */
+export function fixtureSubjects(count: number): ReportCard['subjects'] {
+  return Array.from({ length: count }, (_, i) => {
+    const [name, test1, test2, exam] = SUBJECTS[i] ?? [
+      EXTRA_SUBJECTS[i - SUBJECTS.length] ?? `Subject ${i + 1}`,
+      10 + (i % 9),
+      11 + (i % 8),
+      30 + ((i * 7) % 29),
+    ];
+    const total = computeTotal({ test1, test2, exam });
+    const band = gradeFor(total, DEFAULT_GRADE_BANDS);
+    return {
+      subjectId: uuid(100 + i),
+      name,
+      test1,
+      test2,
+      exam,
+      total,
+      grade: band?.grade ?? null,
+      remark: band?.remark ?? null,
+      classAverage: 52.4 + (i % 5),
+    };
+  });
 }
 
-const rows: ReportCardRow[] = scores.map(([subject, test1, test2, exam]) => {
-  const total = computeTotal({ test1, test2, exam });
-  const band = gradeFor(total);
-  return { subject, test1, test2, exam, total, grade: band.grade, remark: band.remark };
-});
+export function buildReportCardFixture(
+  overrides: { subjects?: ReportCard['subjects'] } & Partial<Omit<ReportCard, 'subjects'>> = {},
+): ReportCard {
+  const subjects = overrides.subjects ?? fixtureSubjects(12);
+  const totals = subjects.map((s) => s.total ?? 0);
+  const totalObtained = totals.reduce((sum, t) => sum + t, 0);
+  const base: ReportCard = {
+    schemaVersion: 1,
+    status: 'PUBLISHED',
+    school: {
+      name: 'As-Safa Academy',
+      motto: 'Knowledge and Character', // TODO(content): the school's real motto
+      address: 'Agbara-Igbesa, Ogun State', // TODO(content): full postal address
+      phone: '0803 123 4567',
+      logoUrl: null,
+    },
+    term: {
+      id: uuid(1),
+      name: 'First Term',
+      sessionName: '2026/2027',
+      nextTermBegins: '2027-01-05',
+    },
+    class: { id: uuid(2), name: 'JSS2 A', level: 'JSS' },
+    student: {
+      enrollmentId: uuid(3),
+      surname: 'Bello',
+      otherNames: 'Aisha Oluwaseun',
+      admissionNumber: 'ASA/2023/0142',
+    },
+    subjects,
+    summary: {
+      subjectsOffered: subjects.length,
+      subjectsComplete: subjects.length,
+      totalObtained,
+      totalPossible: subjects.length * MAX_TOTAL,
+      average: subjects.length ? Math.round((totalObtained / subjects.length) * 100) / 100 : null,
+      position: 4,
+      outOf: 31,
+      complete: true,
+    },
+    gradeKey: DEFAULT_GRADE_BANDS.map((b) => ({ ...b })),
+    comments: {
+      classTeacher:
+        'Aisha is attentive and works well with others. She should keep practising her Yoruba reading at home, and her Mathematics this term was excellent.',
+      principal: 'A good result. Keep it up.',
+    },
+    show: { position: true, classAverage: true, grade: true, principalComment: true },
+    generatedAt: '2026-12-11T09:00:00.000Z',
+    publication: { version: 1, publishedAt: '2026-12-11T09:00:00.000Z' },
+  };
+  return { ...base, ...overrides, subjects };
+}
 
-const totalObtained = rows.reduce((sum, row) => sum + row.total, 0);
-
-export const reportCardFixture: ReportCardViewModel = {
-  school: {
-    name: 'As-Safa Academy',
-    motto: 'Knowledge and Character', // TODO(content): the school's real motto
-    address: 'Agbara-Igbesa, Ogun State', // TODO(content): full postal address
-  },
-  termLabel: 'First Term',
-  session: '2026/2027',
-  student: {
-    surname: 'Bello',
-    otherNames: 'Aisha Oluwaseun',
-    admissionNumber: 'ASA/2023/0142',
-    className: 'JSS2 A',
-  },
-  rows,
-  summary: {
-    totalObtained,
-    totalPossible: rows.length * 100,
-    average: Math.round((totalObtained / rows.length) * 10) / 10,
-    position: { position: 4, outOf: 31 },
-  },
-  gradeKey: GRADE_KEY,
-  comments: {
-    classTeacher:
-      'Aisha is attentive and works well with others. She should keep practising her Yoruba reading at home, and her Mathematics this term was excellent.',
-    principal: 'A good result. Keep it up.',
-  },
-  nextTermBegins: '5 Jan 2027',
-  generatedOn: '3 Dec 2026',
-};
+export const reportCardFixture: ReportCard = buildReportCardFixture();

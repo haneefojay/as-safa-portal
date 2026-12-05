@@ -1,4 +1,4 @@
-import { ageOn, isIsoDate, todayInLagos } from './dates.js';
+import { ageOn, formatDisplayDate, isIsoDate, todayInLagos } from './dates.js';
 
 describe('dates', () => {
   it('validates real calendar dates', () => {
@@ -18,5 +18,10 @@ describe('dates', () => {
   it('uses the Lagos date (UTC+1)', () => {
     expect(todayInLagos(new Date('2026-12-03T23:30:00Z'))).toBe('2026-12-04');
     expect(todayInLagos(new Date('2026-12-03T22:30:00Z'))).toBe('2026-12-03');
+  });
+
+  it('formats dates for documents as 5 Jan 2027', () => {
+    expect(formatDisplayDate('2027-01-05')).toBe('5 Jan 2027');
+    expect(formatDisplayDate('2026-12-31')).toBe('31 Dec 2026');
   });
 });
