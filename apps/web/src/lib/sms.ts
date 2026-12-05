@@ -1,4 +1,4 @@
-import type { PublicationSms, SmsStatus } from '@asafa/shared';
+import type { PublicationSms, SmsStatus, SmsStatusCounts } from '@asafa/shared';
 
 /**
  * Admin wording for SMS statuses (FE-6.2). PENDING and QUEUED are one state to an Admin: the text
@@ -42,4 +42,16 @@ export function publicationSmsLine(sms: PublicationSms): string | null {
     count(sms.skipped, 'skipped (no valid phone)'),
   ].filter((part): part is string => part !== null);
   return parts.length > 0 ? parts.join(', ') : null;
+}
+
+/** The same line for an announcement's texts ("120 sent, 4 waiting"); nobody is ever skipped. */
+export function smsCountsLine(counts: SmsStatusCounts): string | null {
+  return publicationSmsLine({
+    pending: counts.pending + counts.queued,
+    sent: counts.sent,
+    delivered: counts.delivered,
+    failed: counts.failed,
+    undeliverable: counts.undeliverable,
+    skipped: 0,
+  });
 }

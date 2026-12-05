@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { publicationSmsLine } from './sms';
+import { publicationSmsLine, smsCountsLine } from './sms';
 
 describe('publicationSmsLine', () => {
   it('lists the non-zero counts, worst news last', () => {
@@ -26,5 +26,21 @@ describe('publicationSmsLine', () => {
         skipped: 0,
       }),
     ).toBeNull();
+  });
+});
+
+describe('smsCountsLine', () => {
+  it('reads PENDING and QUEUED together as waiting', () => {
+    expect(
+      smsCountsLine({
+        pending: 1,
+        queued: 3,
+        sent: 80,
+        delivered: 2,
+        failed: 1,
+        undeliverable: 0,
+        total: 87,
+      }),
+    ).toBe('2 delivered, 80 sent, 4 waiting, 1 failed');
   });
 });
