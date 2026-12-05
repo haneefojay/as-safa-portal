@@ -34,14 +34,14 @@ Statuses: `Proposed` · `Accepted` · `Proposed (working default)` (built on, wa
 | [0007](0007-authorization-model.md) | Authorization: roles plus assignment scope | Accepted |
 | [0008](0008-academic-data-model.md) | Academic data model and history | Proposed (working default) |
 | [0009](0009-audit-log.md) | Audit log | Accepted |
-| [0010](0010-results-lifecycle-and-scoring.md) | Results lifecycle, scoring, grading and positions | Proposed (working default) |
+| [0010](0010-results-lifecycle-and-scoring.md) | Results lifecycle, scoring, grading and positions | Proposed (working default) (republish SMS rule superseded by ADR-0020) |
 | [0011](0011-pdf-generation.md) | PDF generation with PDFKit | Accepted |
 | [0012](0012-excel-import.md) | Excel import: stage, validate, preview, commit | Accepted |
 | [0013](0013-sms-outbox.md) | SMS outbox, queue and provider adapter | Accepted |
-| [0014](0014-parent-results-links.md) | Parent results links | Proposed (working default) |
+| [0014](0014-parent-results-links.md) | Parent results links | Proposed (working default) (republish link rotation narrowed by ADR-0020) |
 | [0015](0015-deployment.md) | Deployment, backups and environments | Accepted |
 | [0016](0016-frontend-stack.md) | Frontend stack and UI foundation | Accepted |
 | [0017](0017-testing-strategy.md) | Testing strategy | Accepted |
 | [0018](0018-file-storage.md) | File storage for photos, logos and generated files | Accepted |
 | [0019](0019-login-ip-limit-counts-failures.md) | Login IP limit counts failed attempts only | Accepted |
-| [0020](0020-republish-texts-changed-results-only.md) | Republishing texts only the parents of students whose results changed | Proposed |
+| [0020](0020-republish-texts-changed-results-only.md) | Republishing texts only the parents of students whose results changed | Accepted |

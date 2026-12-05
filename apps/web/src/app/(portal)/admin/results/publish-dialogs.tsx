@@ -109,7 +109,10 @@ export type PublishClassDialogProps = {
   termId: string;
   termName: string;
   students: number;
-  /** Published before (version ≥ 1): ADR-0010 says republishing does not text parents by default. */
+  /**
+   * Published before (version ≥ 1): "Text parents" starts unticked. TODO(FE-6): ADR-0020 ticks it
+   * when BE-6.3's preview finds students whose results changed, and lists them.
+   */
   republish: boolean;
   onPublished: (publication: Publication) => void;
 };

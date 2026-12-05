@@ -1,9 +1,9 @@
 # ADR-0014: Parent results links
 
-- **Status:** Proposed (working default)
+- **Status:** Proposed (working default) (republish link rotation narrowed by [ADR-0020](0020-republish-texts-changed-results-only.md))
 - **Date:** 2026-12-02
 - **Deciders:** Haneef (Q19 open)
-- **Related:** brief §5.8, §7. The republish rotation rule is proposed to be narrowed by [ADR-0020](0020-republish-texts-changed-results-only.md) (Proposed; status unchanged until Haneef approves)
+- **Related:** brief §5.8, §7
 
 ## Context
 

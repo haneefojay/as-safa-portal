@@ -1,6 +1,6 @@
 # ADR-0020: Republishing texts only the parents of students whose results changed
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-05
 - **Deciders:** Haneef
 - **Related:** brief §5.7, §5.8; supersedes the republish SMS sentence in ADR-0010; narrows the rotation rule in ADR-0014; ADR-0013 (outbox and dedupe)
@@ -32,11 +32,12 @@ Nobody else is texted. There is no "text everyone" option; the Admin can still r
 - the set of subjects;
 - for each subject (matched by `subjectId`): `test1`, `test2`, `exam`, `total`, `grade`, `remark`;
 - `summary.average`, `summary.complete`;
-- `comments.classTeacher`, `comments.principal`.
+- `comments.classTeacher`, `comments.principal`;
+- `summary.position`. Position matters to parents ("3rd of 34"), so a family whose child moved place is holding a wrong result even if the child's own scores did not change. When `reportCard.showPosition` is off, position is null on both versions and never counts.
 
-Values that move because of other students or school-wide settings are **not** compared: `summary.position`, `summary.outOf`, `subjects[].classAverage`, `gradeKey`, `school`, `show`, `generatedAt`, `publication`. Without that rule, one corrected score would change positions and class averages across the class and text every parent. A grade that changes because the grade bands were edited **does** count, because that student's card now prints a different grade.
+Values that move for the whole class whenever any score changes, or that come from school-wide settings, are **not** compared: `subjects[].classAverage`, `summary.outOf`, `gradeKey`, `school`, `show`, `generatedAt`, `publication`. Comparing class average would text every parent after any correction. A grade that changes because the grade bands were edited **does** count, because that student's card now prints a different grade.
 
-The comparison is a pure function, `changedReportCards(previous, next)`, in `apps/api/src/modules/results/report-card-diff.ts`, with unit tests. The publish transaction and the publish SMS preview both use it.
+The comparison is a pure function, `changedReportCards(previous, next)`, in `apps/api/src/modules/results/report-card-diff.ts`, with unit tests. For each changed student it returns a reason: `RESULTS` (any of the student's own values above, other than position, changed) or `POSITION` (only the position changed). The publish transaction and the publish SMS preview both use it. Both reasons get the same "updated" text.
 
 **3. The message.** A new setting `sms.resultsUpdatedTemplate` (text, max 320), default `{firstName}'s {term} results have been updated: {link}`. Placeholders, GSM-7 cleaning and segment counting are the same as `sms.resultsTemplate` (ADR-0013). Edited with the other SMS settings.
 
@@ -46,31 +47,34 @@ The comparison is a pure function, `changedReportCards(previous, next)`, in `app
 
 **6. The publish dialog and preview.**
 - First publish (version 1): unchanged. "Text parents" is ticked; one text per student.
-- Republish: "Text parents" is **ticked by default** when there is at least one recipient. It says, for example, "3 students' results changed. Text their parents? 3 texts, about 3 units", and lists the students. With no recipients, the box is disabled with "No student's results changed, so no texts will be sent."
-- BE-6.3's publish SMS preview returns `{ recipients, updated, firstTime, changedStudents: [{ enrollmentId, name }], skipped, encoding, segments, estimatedUnits, sampleMessage, warnings[] }`. It compares the report cards as they would be published now with the current version's snapshots.
+- Republish: one "Text parents" checkbox, **ticked by default** when there is at least one recipient. It shows the count, grouped by reason, and lists the students, for example: "7 texts, about 7 units: 3 students' scores or comments changed; 4 students' positions changed because of that." With no recipients, the box is disabled with "No student's results changed, so no texts will be sent." There is no separate checkbox for position-only changes; the Admin can untick the box to send nothing.
+- BE-6.3's publish SMS preview returns `{ recipients, updated, firstTime, changedStudents: [{ enrollmentId, name, reason: 'RESULTS' | 'POSITION' }], skipped, encoding, segments, estimatedUnits, sampleMessage, warnings[] }`. It compares the report cards as they would be published now with the current version's snapshots.
 
-**7. Audit.** The `results.published` audit row's metadata records `notifyParents` and the counts texted, `{ updated, firstTime }` (no names, no phone numbers).
+**7. Audit.** The `results.published` audit row's metadata records `notifyParents` and the counts texted, `{ updated, positionOnly, firstTime }` (no names, no phone numbers).
 
 ## Consequences
 
 - Good: parents of corrected students are told, with honest wording, and nobody else pays for a text. The cost is shown before sending.
 - Good: no new table, no schema migration. It uses `ReportCardSnapshot`, `ParentLink`, `SmsLog` and one new setting.
-- Bad: a parent whose child's **position** moved only because another student's score was corrected is not texted. They see the new position if they open the link they already have.
+- Bad: a correction near the top of the class can move many positions (for example, a missing exam entered for a student who ranks 2nd moves everyone below down one place), so a republish can text most of the class. The count is shown before sending, the cost per text is small, and the Admin can untick the box.
 - Bad: a parent who is texted again gets a new link, and the link in their first text stops working ("This link is not valid…"). Accepted, because the new text carries the new link.
 - Bad: more logic in the publish transaction. The diff function and both templates need tests.
 - Follow-up (BE-6.3): build items 1 to 7: the diff function and its unit tests; the "never texted" check; the new setting in `packages/shared/src/settings.ts` with its default; the preview fields; and these tests:
-  - republish with one corrected score texts one parent with the updated template;
-  - a position-only change texts nobody;
+  - republish with one corrected score texts that parent with the updated template, plus the parents of students whose position moved because of it (reason `POSITION`);
+  - a student whose only difference is the class average is not texted;
+  - with `reportCard.showPosition` off, a position move texts nobody;
   - a student added since v1 gets the ready template;
   - republish with no changes sends nothing;
   - a retried publish sends nothing new.
-- Follow-up (FE-6, `docs/roadmap/frontend/06-sms-and-parent-links.md` FE-6.1b): the FE-4.4 publish dialog's republish default changes from unticked to ticked-when-there-are-recipients, with the count and list from the preview. Add the template to the SMS settings.
-- Follow-up (docs, once Accepted): mark the republish sentence of ADR-0010 and the rotation line of ADR-0014 as superseded by this ADR. Update the BE-6.3 phase file, whose test "republish with `notifyParents: true` rotates links and sends new SMS" becomes "texts only changed and never-texted students".
+- Follow-up (FE-6, `docs/roadmap/frontend/06-sms-and-parent-links.md` FE-6.1b): the FE-4.4 publish dialog's republish default changes from unticked to ticked-when-there-are-recipients, with the grouped count and list from the preview. Add the template to the SMS settings.
+- Done with acceptance (5 Dec 2026): ADR-0010's and ADR-0014's status lines point here; the BE-6.3 and FE-6 phase files are updated.
 
 ## Alternatives considered
 
 - **Keep ADR-0010 (no text by default on republish):** parents of corrected students are usually never told, and the wrong result stays printed at home.
 - **Text every parent again on republish:** easy, but it costs one SMS per student for a one-score fix, and most parents get a confusing "updated" message about results that did not change.
 - **Keep each parent's existing link and text it again:** impossible without storing plain tokens. ADR-0014 deliberately stores only the hash, and storing tokens would weaken it.
-- **Compare everything in the snapshot, including position and class average:** one correction changes those for the whole class, so this becomes "text everyone" in practice.
+- **Compare everything in the snapshot, including class average:** any correction changes class averages for the whole class, so this becomes "text everyone" in practice.
+- **Leave position out of "changed":** cheaper, but families whose child moved place keep a wrong position, and position is one of the things parents read first.
+- **A second checkbox for position-only changes:** gives the Admin finer control, but adds a decision to every republish for a small saving. Unticking the one box is enough.
 - **Republish a single student:** breaks the per-class publication and version model (ADR-0010, Q10). Bigger change, out of proportion to the problem.
