@@ -4,7 +4,13 @@
 - **Target:** 14–17 Dec 2026. Part of **M2**.
 - **Backend:** BE-6.
 - **Read first:** ADR-0013, ADR-0014, ADR-0016 (performance rules for `/r/[token]`).
-- **Carried over from BE-6 (5 Dec 2026):** the Fake provider's inbox lives in the worker's memory, so the Playwright tests below cannot read it directly. See the last note in the BE-6 phase file header (`FAKE_SMS_OUTBOX_FILE` proposal; new env, ask Haneef).
+- **Carried over from BE-6 (5 Dec 2026):** the Fake provider's inbox lives in the worker's memory, so the Playwright tests below cannot read it directly. See the last note in the BE-6 phase file header (`FAKE_SMS_OUTBOX_FILE` proposal; new env, ask Haneef). Resolved: Haneef approved it on 5 Dec 2026; see the BE-6 phase file's "Added in FE-6" note.
+- **Notes from the build (5 Dec 2026):**
+  - API additions made in this phase (Haneef approved): the publication response has `id`; SMS log rows have `enrollmentId`, `classId` and `termId` (results texts only); `FAKE_SMS_OUTBOX_FILE` (refused in production). CI starts the worker for Playwright, with `SMS_RATE_PER_SECOND=100` because the Fake provider needs no pacing.
+  - FE-6.1 forwards the parent's IP (last `X-Forwarded-For` entry) to the API, so the 30-a-minute limit is per parent, not per web server. The Admission Number check (Q19) is a plain form posting to a route handler (`/r/[token]/verify`), not a server action: with `Referrer-Policy: no-referrer` the browser sends `Origin: null`, which Next rejects for server actions.
+  - **Page weight (ADR-0016 says under 100 KB excluding the logo):** the page measures 208 KB in total, of which 157.5 KB is Next's App Router runtime JavaScript, loaded on every page whatever the page does. With JavaScript off it is 50.8 KB and fully usable (results, PDF link, Admission Number form). Lighthouse mobile on a local production build: Performance 95, Accessibility 100, Best practices 96, SEO 60 (expected, because the page is noindex); LCP 2.4 s, TBT 170 ms, CLS 0. Haneef chose to keep the page as built (5 Dec 2026). **Proposed ADR-0016 wording** (not applied; ADR-0016 is Accepted): "page weight under 100 KB excluding the logo *and the framework runtime scripts, which load async and are not needed to read the results*". Staging (BE-9.1) is not up yet, so the score is from a local build, not staging.
+  - Added beyond the sub-phase text, because other documents already promise them: "Resend results link" on the Admin report card page (`docs/ops/sms.md`), and the Admission Number switch in Settings → SMS (Q19). The class review page also has a "Parent texts" card with counts, the texts needing attention and "Retry failed".
+  - Known API caveat, not changed here: retrying a FAILED results text sends the message as it was written, so if the link was rotated since (a resend), the retried text carries the old, dead link. The ops answer is to resend rather than retry once a link has been replaced.
 
 ---
 

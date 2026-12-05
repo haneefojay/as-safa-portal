@@ -127,10 +127,10 @@ Tick when merged to `main`.
 | BE-5.2 Class PDF job | [x] | | FE-5.2 Student results | [x] |
 | BE-5.3 Broadsheet | [x] | | FE-5.3 Bulk print | [x] |
 | | | | FE-5.4 Broadsheet | [x] |
-| BE-6.1 SMS core | [ ] | | FE-6.1 Parent page | [ ] |
-| BE-6.2 Parent links | [ ] | | FE-6.2 SMS log | [ ] |
-| BE-6.3 Publish SMS | [ ] | | FE-6.3 Announcements | [ ] |
-| BE-6.4 Announcements | [ ] | | | |
+| BE-6.1 SMS core | [x] | | FE-6.1 Parent page | [x] |
+| BE-6.2 Parent links | [x] | | FE-6.2 SMS log | [x] |
+| BE-6.3 Publish SMS | [x] | | FE-6.3 Announcements | [x] |
+| BE-6.4 Announcements | [x] | | | |
 | BE-7.1 Decisions | [ ] | | FE-7.1 Promotion | [ ] |
 | BE-7.2 Rollover | [ ] | | FE-7.2 Rollover | [ ] |
 | BE-8.1 News | [ ] | | FE-8.1 Site pages | [ ] |
