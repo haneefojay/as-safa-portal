@@ -357,7 +357,7 @@ describe('teaching assignments and class teachers (BE-2.3)', () => {
     const res = await api(app, await loginAs(school.okafor))
       .get('/me/assignments')
       .expect(200);
-    expect(res.body).toEqual({ session: null, activeTerm: null, items: [] });
+    expect(res.body).toEqual({ session: null, activeTerm: null, items: [], editWindows: [] });
   });
 
   it('a teacher reads the list of a class they teach or lead, and 404 for any other class', async () => {

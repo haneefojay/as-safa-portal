@@ -1,0 +1,286 @@
+'use client';
+
+import { type Settings, type UpdateSettingsRequest } from '@asafa/shared';
+import { Plus, Trash2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import * as React from 'react';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardLabel,
+} from '@/components/ui/card';
+import { toast } from '@/components/ui/sonner';
+import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
+import { apiClient } from '@/lib/api-client';
+import { friendlyMessage } from '@/lib/error-messages';
+import {
+  BANK_MAX_LENGTH,
+  BANK_MAX_LINES,
+  bankProblems,
+  bankToSave,
+  toBankLines,
+} from './comment-bank';
+
+type ToggleKey =
+  | 'reportCard.showPosition'
+  | 'reportCard.showClassAverage'
+  | 'reportCard.showGrade'
+  | 'reportCard.showPrincipalComment';
+
+const TOGGLES: { key: ToggleKey; label: string; helper: string }[] = [
+  { key: 'reportCard.showPosition', label: 'Position in class', helper: 'For example, 3rd of 34.' },
+  {
+    key: 'reportCard.showClassAverage',
+    label: 'Class average for each subject',
+    helper: 'The average total of the class in that subject.',
+  },
+  {
+    key: 'reportCard.showGrade',
+    label: 'Grade and remark',
+    helper: 'From the grade bands on the Grading tab, with the grade key at the bottom.',
+  },
+  {
+    key: 'reportCard.showPrincipalComment',
+    label: 'Principal’s comment',
+    helper: 'Admins write it for each student on the class results page.',
+  },
+];
+
+/**
+ * FE-4.5 Report card tab: what report cards show (saved on each switch), and the suggested
+ * comments teachers can tap while writing (`comments.bank`).
+ */
+export function ReportCardSettings({
+  settings,
+  onDirtyChange,
+}: {
+  settings: Settings;
+  onDirtyChange: (dirty: boolean) => void;
+}) {
+  return (
+    <div className="grid gap-5">
+      <ReportCardToggles settings={settings} />
+      <CommentBankEditor saved={settings['comments.bank']} onDirtyChange={onDirtyChange} />
+    </div>
+  );
+}
+
+function ReportCardToggles({ settings }: { settings: Settings }) {
+  const [values, setValues] = React.useState(
+    () =>
+      Object.fromEntries(TOGGLES.map((t) => [t.key, settings[t.key]])) as Record<
+        ToggleKey,
+        boolean
+      >,
+  );
+  const router = useRouter();
+  const [saving, setSaving] = React.useState<ToggleKey | null>(null);
+
+  async function change(key: ToggleKey, checked: boolean) {
+    setValues((current) => ({ ...current, [key]: checked }));
+    setSaving(key);
+    try {
+      const body: UpdateSettingsRequest = { [key]: checked };
+      const saved = await apiClient.patch<Settings>('/settings', body);
+      setValues((current) => ({ ...current, [key]: saved[key] }));
+      toast.success('Saved.');
+      router.refresh();
+    } catch (error) {
+      setValues((current) => ({ ...current, [key]: !checked }));
+      toast.error(friendlyMessage(error));
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <div>
+          <CardLabel>On the report card</CardLabel>
+          <CardDescription>
+            Changes show on report cards straight away. Published report cards keep what they were
+            published with.
+          </CardDescription>
+        </div>
+      </CardHeader>
+      <CardContent className="py-1 sm:py-1">
+        <ul className="divide-y divide-line">
+          {TOGGLES.map((toggle) => {
+            const id = `toggle-${toggle.key}`;
+            return (
+              <li key={toggle.key} className="flex items-center justify-between gap-4 py-3.5">
+                <div className="grid gap-0.5">
+                  <label htmlFor={id} className="font-semibold text-ink-900">
+                    {toggle.label}
+                  </label>
+                  <p id={`${id}-helper`} className="text-small text-ink-600">
+                    {toggle.helper}
+                  </p>
+                </div>
+                <Switch
+                  id={id}
+                  aria-describedby={`${id}-helper`}
+                  checked={values[toggle.key]}
+                  disabled={saving !== null}
+                  onCheckedChange={(checked) => void change(toggle.key, checked)}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      </CardContent>
+    </Card>
+  );
+}
+
+function CommentBankEditor({
+  saved,
+  onDirtyChange,
+}: {
+  saved: string[];
+  onDirtyChange: (dirty: boolean) => void;
+}) {
+  const router = useRouter();
+  const [server, setServer] = React.useState(saved);
+  const [lines, setLines] = React.useState(() => toBankLines(saved));
+  const [saving, setSaving] = React.useState(false);
+  const [showProblems, setShowProblems] = React.useState(false);
+  const lastAdded = React.useRef<string | null>(null);
+
+  const toSave = bankToSave(lines);
+  const dirty = toSave.length !== server.length || toSave.some((line, i) => line !== server[i]);
+  const problems = bankProblems(lines);
+  const problemCount = Object.keys(problems).length;
+
+  React.useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
+
+  function update(key: string, text: string) {
+    setLines((current) => current.map((line) => (line.key === key ? { ...line, text } : line)));
+  }
+
+  function add() {
+    const [line] = toBankLines(['']);
+    if (!line) return;
+    lastAdded.current = line.key;
+    setLines((current) => [...current, line]);
+  }
+
+  async function save() {
+    if (problemCount > 0) {
+      setShowProblems(true);
+      return;
+    }
+    setSaving(true);
+    try {
+      const result = await apiClient.patch<Settings>('/settings', { 'comments.bank': toSave });
+      setServer(result['comments.bank']);
+      setLines(toBankLines(result['comments.bank']));
+      setShowProblems(false);
+      toast.success('Suggested comments saved.');
+      router.refresh();
+    } catch (error) {
+      toast.error(friendlyMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <div>
+          <CardLabel>Suggested comments</CardLabel>
+          <CardDescription>
+            Teachers tap these to add them to a student’s comment. Up to {BANK_MAX_LINES}, each up
+            to {BANK_MAX_LENGTH} characters.
+          </CardDescription>
+        </div>
+        <p className="text-small text-ink-600 tabular-nums">
+          {toSave.length} of {BANK_MAX_LINES}
+        </p>
+      </CardHeader>
+      <CardContent>
+        <ol className="grid gap-2.5">
+          {lines.map((line, index) => {
+            const problem = problems[line.key];
+            const show = problem && (showProblems || line.text.trim().length > BANK_MAX_LENGTH);
+            const errorId = `${line.key}-error`;
+            return (
+              <li key={line.key} className="grid gap-1">
+                <div className="flex items-start gap-2">
+                  <span className="w-6 shrink-0 pt-3 text-right text-small text-ink-600 tabular-nums">
+                    {index + 1}.
+                  </span>
+                  {/* Grows with the text (field-sizing), so a long suggestion is all visible. */}
+                  <Textarea
+                    rows={1}
+                    ref={(node) => {
+                      if (node && lastAdded.current === line.key) {
+                        lastAdded.current = null;
+                        node.focus();
+                      }
+                    }}
+                    aria-label={`Suggested comment ${index + 1}`}
+                    aria-invalid={show ? true : undefined}
+                    aria-describedby={show ? errorId : undefined}
+                    value={line.text}
+                    // One line each: Enter would otherwise put a line break in the suggestion.
+                    onChange={(event) =>
+                      update(line.key, event.target.value.replace(/\s*\n\s*/g, ' '))
+                    }
+                    className="min-h-12 w-0 min-w-0 flex-1 py-2.5"
+                  />
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Remove suggested comment ${index + 1}`}
+                    onClick={() => setLines((current) => current.filter((l) => l.key !== line.key))}
+                  >
+                    <Trash2 aria-hidden="true" />
+                  </Button>
+                </div>
+                {show ? (
+                  <p id={errorId} className="ml-8 text-small font-semibold text-danger-600">
+                    {problem}
+                  </p>
+                ) : null}
+              </li>
+            );
+          })}
+        </ol>
+        {lines.length === 0 ? (
+          <p className="text-small text-ink-600">
+            No suggestions. Teachers write every comment themselves.
+          </p>
+        ) : null}
+        <Button
+          variant="secondary"
+          className="mt-3"
+          disabled={lines.length >= BANK_MAX_LINES}
+          onClick={add}
+        >
+          <Plus aria-hidden="true" />
+          Add a suggestion
+        </Button>
+      </CardContent>
+      <CardFooter className="justify-end">
+        {showProblems && problemCount > 0 ? (
+          <p role="alert" className="mr-auto text-small font-semibold text-danger-600">
+            {problemCount === 1
+              ? '1 suggestion needs fixing.'
+              : `${problemCount} suggestions need fixing.`}
+          </p>
+        ) : null}
+        <Button loading={saving} disabled={!dirty} onClick={() => void save()}>
+          Save suggestions
+        </Button>
+      </CardFooter>
+    </Card>
+  );
+}

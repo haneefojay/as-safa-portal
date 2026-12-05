@@ -56,17 +56,23 @@
 
 ## BE-6.3 Publish sends results links
 
+**Read first:** [ADR-0020](../../adr/0020-republish-texts-changed-results-only.md) (Accepted 5 Dec 2026). It replaces ADR-0010's republish SMS rule.
+
 **Do:** implement `PublishService.afterPublishInTx` from BE-4.5 when `notifyParents` is true:
-1. For each enrolled student: revoke any active link for (enrollment, term), create a new `ParentLink`.
-2. Render the SMS from `sms.resultsTemplate` (`{firstName}`, `{term}`, `{link}`), make it GSM-safe, count segments.
+1. Choose the recipients. First publish (version 1): every enrolled student. Republish: per ADR-0020, only students whose results changed against the previous version (`changedReportCards` in `apps/api/src/modules/results/report-card-diff.ts`, reason `RESULTS` or `POSITION`) and students whose parents have never had a results text for this class and term. For each recipient: revoke any active link for (enrollment, term), create a new `ParentLink`.
+2. Render the SMS from `sms.resultsTemplate` (first text for that student) or the new setting `sms.resultsUpdatedTemplate` (changed students on a republish; default `{firstName}'s {term} results have been updated: {link}`), with the placeholders `{firstName}`, `{term}`, `{link}`. Make it GSM-safe and count segments.
 3. `createOutboxRows` with `dedupeKey = results:<publicationId>:<version>:<enrollmentId>`.
 4. After commit, enqueue.
 
 Skip students whose parent phone is invalid (should not exist after validation) and report them in the publish response as `smsSkipped`.
 
+**Publish SMS preview (added 5 Dec 2026, from FE-4.4).** The tests below refer to a "publish preview" but no endpoint was defined. Add a read-only one for the publish dialog, e.g. `GET /classes/:classId/terms/:termId/publication/sms-preview` (ADMIN, SUPER_ADMIN) → `{ recipients, updated, firstTime, changedStudents: [{ enrollmentId, name, reason: 'RESULTS' | 'POSITION' }], skipped, encoding, segments, estimatedUnits, sampleMessage, warnings[] }`, with the template rendered for the longest name in the class and a sample link of the real length. On a first publish, recipients are **one per enrolled, non-withdrawn student** (each child has their own link, so two siblings mean two texts to the same phone; that is intended, unlike announcements in BE-6.4, which dedupe phones). On a republish, recipients are chosen per ADR-0020, comparing the report cards as they would be published now with the current version's snapshots. Units = segments × recipients.
+
+**Settings:** add `sms.resultsUpdatedTemplate` (text, max 320) to `packages/shared/src/settings.ts` with the default above, editable with the other SMS settings. Audit metadata on `results.published`: `{ notifyParents, updated, positionOnly, firstTime }`.
+
 **Endpoints:** `GET /classes/:classId/terms/:termId/publication` (BE-4.5) now includes `sms: { pending, sent, delivered, failed, undeliverable, skipped }`.
 
-**Tests:** publishing a 30-student class creates 30 links and 30 SMS rows in the same transaction (force a failure after link creation → nothing persisted); republish with `notifyParents: true` rotates links and sends new SMS; republish with false sends nothing; template longer than 160 chars produces a warning in the publish preview.
+**Tests:** publishing a 30-student class creates 30 links and 30 SMS rows in the same transaction (force a failure after link creation → nothing persisted); republish with `notifyParents: true` texts only changed and never-texted students (ADR-0020): one corrected score texts that student's parent with the updated template plus the parents whose child's position moved (reason `POSITION`); a student whose only difference is the class average is not texted; with `reportCard.showPosition` off a position move texts nobody; a student added since v1 gets the ready template; republish with no changes sends nothing; a retried publish sends nothing new; links rotate only for students texted; republish with false sends nothing; template longer than 160 chars produces a warning in the publish preview.
 
 ## BE-6.4 Announcements
 

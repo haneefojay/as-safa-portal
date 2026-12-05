@@ -1,6 +1,6 @@
 # ADR-0010: Results lifecycle, scoring, grading and positions
 
-- **Status:** Proposed (working default)
+- **Status:** Proposed (working default) (republish SMS rule superseded by [ADR-0020](0020-republish-texts-changed-results-only.md))
 - **Date:** 2026-12-02
 - **Deciders:** Haneef (Q8, Q9, Q10, Q13, Q18 open)
 - **Related:** brief §5.6, §5.7

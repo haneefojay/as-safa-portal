@@ -4,13 +4,16 @@
 - **Target:** 12–15 Dec 2026. Part of **M2**.
 - **Backend:** BE-4.4, BE-4.6, BE-5.
 - **Read first:** design system (report card section), ADR-0011.
+- **Carried over from FE-4 (5 Dec 2026), do not miss:**
+  - FE-5.1 (`ReportCard`) was built early, inside FE-4.3. Reuse it; do not rebuild it.
+  - The Admin report card preview, `/admin/results/[classId]/students/[enrollmentId]` (FE-4.3), has no "Download PDF" yet because BE-5.1's PDF endpoint did not exist. Add the button there once BE-5.1 is built (the page carries a `TODO(FE-5)`), alongside the student page's download in FE-5.2.
 
 ---
 
 ## FE-5.1 Report card component
 
 **Build:** `ReportCard` (server-component friendly, no client JS needed) in `src/components/report-card/` taking the view model:
-- Header with crest, school name (Fraunces), motto; "First Term Report, 2026/2027".
+- Header with crest, school name (Geist bold; Fraunces was dropped in design system v0.4), motto; "First Term Report, 2026/2027".
 - Student block; subject table (Test 1, Test 2, Exam, Total, Grade, Remark; ABS shown as "ABS"; not offered never appears); summary (total, average, position if present); comments; next term date.
 - **Mobile layout:** subject rows become compact cards (subject name, then T1 · T2 · Exam · **Total** · Grade on one line). No horizontal scrolling on 360 px.
 - **Print CSS:** A4, matches the PDF closely, navy lines only.

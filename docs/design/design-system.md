@@ -16,7 +16,7 @@ Do not ship:
 - Purple/indigo gradients, glassmorphism, neon glows, random blobs, emoji in UI.
 - Default shadcn look unchanged (grey-on-white with `slate` and 8 px radius everywhere).
 - Inter/Roboto/Arial as the brand typeface.
-- Cream backgrounds with a serif display and a clay accent; all-caps eyebrow labels above headings; `→` appended to buttons; middle-dot meta strings everywhere. (These are listed in the `frontend-design` skill as tells of generated design.) Fraunces is used **only** for the website headings and the report card title, never in the portal UI.
+- Cream backgrounds with a serif display and a clay accent; all-caps eyebrow labels above headings; `→` appended to buttons; middle-dot meta strings everywhere. (These are listed in the `frontend-design` skill as tells of generated design.) There is no serif anywhere since v0.4: Geist is used for the portal, the website and the report card, including its title (see Typography).
 - Centered-everything hero sections with three identical feature cards.
 - Dashboard "stat cards" that show numbers nobody acts on.
 - Lorem ipsum. Use realistic Nigerian names, classes and subjects in placeholders and seeds (e.g. "Aisha Bello, JSS2 A, Basic Science").
@@ -120,7 +120,7 @@ Build these once in FE-0 / FE-1 and reuse:
 | `Input`, `Select`, `Combobox`, `DatePicker`, `PhoneInput`, `PasswordInput` | 48 px tall, `--radius-md`, `--subtle` fill turning white on focus, `--line-strong` border (3:1). Label above in `--ink-600` semibold, helper below, error in danger-600 with icon. Required is the default; optional fields say "(optional)". `PasswordInput` has a show/hide button. `PhoneInput` accepts every Nigerian format (`0803…`, `803…`, `234…`, `+234…`) and formats as `0803 123 4567` (no `+234` prefix box: next to a local number it reads as a contradiction) |
 | `DataTable` | TanStack Table; sticky header; sortable; row click; pagination or "load more"; becomes stacked cards below 640 px; skeleton rows while loading |
 | `EmptyState` | Short sentence + one action. No illustrations needed |
-| `StatusBadge` | Draft, Incomplete, Ready, Published, Unpublished, Sent, Delivered, Failed (fixed colour per status) |
+| `StatusBadge` | Draft, Not started, In progress, Incomplete, Ready, Published, Unpublished, Sent, Delivered, Failed (fixed colour per status; Not started and In progress are a class's results progress, FE-4.3) |
 | `ConfirmDialog` | Title states the consequence ("Publish JSS2 A First Term results and text 42 parents?"). Costly actions need typing the class name or ticking a checkbox |
 | `OneTimeSecret` | Shows a generated password large, monospace, with Copy and "I have noted it" button. Warns it will not be shown again. Cannot be dismissed by clicking outside |
 | `ScoreGrid` | See below |
