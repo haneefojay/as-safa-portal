@@ -170,6 +170,9 @@ jobs:
           NODE_ENV: test
           STORAGE_DIR: ${{ runner.temp }}/storage
           FAKE_SMS_OUTBOX_FILE: ${{ runner.temp }}/sms-outbox.jsonl
+          # The Fake provider sends instantly: no need to pace like a real one (announcements
+          # to every seeded parent would hold flow 3's resend behind them for a minute).
+          SMS_RATE_PER_SECOND: '100'
         run: nohup node --enable-source-maps dist/worker.js > "$RUNNER_TEMP/worker.log" 2>&1 &
 
       - name: Install Chromium
