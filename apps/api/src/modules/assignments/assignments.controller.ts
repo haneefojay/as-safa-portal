@@ -13,6 +13,8 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { createZodDto, ZodResponse } from 'nestjs-zod';
 import {
   bulkTeachingAssignmentRequestSchema,
+  copyAssignmentsRequestSchema,
+  copyAssignmentsResponseSchema,
   createTeachingAssignmentRequestSchema,
   handoverRequestSchema,
   handoverResponseSchema,
@@ -38,6 +40,8 @@ class SetClassTeacherDto extends createZodDto(setClassTeacherRequestSchema) {}
 class SetClassTeacherResponseDto extends createZodDto(setClassTeacherResponseSchema) {}
 class HandoverDto extends createZodDto(handoverRequestSchema) {}
 class HandoverResponseDto extends createZodDto(handoverResponseSchema) {}
+class CopyAssignmentsDto extends createZodDto(copyAssignmentsRequestSchema) {}
+class CopyAssignmentsResponseDto extends createZodDto(copyAssignmentsResponseSchema) {}
 
 const uuid = new ParseUUIDPipe({ version: '4' });
 
@@ -109,5 +113,19 @@ export class AssignmentsController {
     @Body() body: HandoverDto,
   ): Promise<HandoverResponseDto> {
     return this.assignments.handover(user, id, body);
+  }
+
+  @Post('sessions/:toId/assignments/copy-from')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: "BE-7.2: copy a past session's active teaching assignments and class teachers",
+  })
+  @ZodResponse({ type: CopyAssignmentsResponseDto })
+  copyFrom(
+    @CurrentUser() user: AuthContext,
+    @Param('toId', uuid) toId: string,
+    @Body() body: CopyAssignmentsDto,
+  ): Promise<CopyAssignmentsResponseDto> {
+    return this.assignments.copyFromSession(user, toId, body);
   }
 }

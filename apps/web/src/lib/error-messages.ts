@@ -55,6 +55,9 @@ const MESSAGES: Record<ErrorCode | ClientErrorCode, string> = {
   RECIPIENTS_CHANGED: 'The number of parents changed since the preview. Check it and send again.',
   DUPLICATE_ANNOUNCEMENT: 'This message was sent a few minutes ago.',
   NO_RECIPIENTS: 'No parent has a valid phone number, so there is no one to text.',
+  PROMOTION_APPLIED: 'The rollover has already applied this decision, so it cannot change.',
+  PROMOTION_DECISIONS_MISSING: 'Some students have no decision yet. Record them all first.',
+  ROLLOVER_CONFLICT: 'Some students need attention before the rollover. Check the preview.',
   IDEMPOTENCY_KEY_REQUIRED: 'Something went wrong on our side. Refresh the page and try again.',
   IDEMPOTENCY_KEY_REUSED: 'This page is out of date. Refresh it and try again.',
   NETWORK_ERROR: 'Could not reach the server. Check your internet connection and try again.',
@@ -89,6 +92,9 @@ const PREFER_API_MESSAGE = new Set<string>([
   // BE-6.4: says the new count, or how long ago the same text went out.
   'RECIPIENTS_CHANGED',
   'DUPLICATE_ANNOUNCEMENT',
+  // BE-7: says how many students are missing a decision or need attention.
+  'PROMOTION_DECISIONS_MISSING',
+  'ROLLOVER_CONFLICT',
 ]);
 
 const FALLBACK = MESSAGES.INTERNAL_ERROR;

@@ -20,7 +20,7 @@ import { api, CSRF, sessionCookieFrom } from './utils/http';
 import { resetDatabase } from './utils/reset-database';
 
 /**
- * ADR-0017 access matrix: every protected BE-1 to BE-6 endpoint as every role. `ok` means the role
+ * ADR-0017 access matrix: every protected BE-1 to BE-7 endpoint as every role. `ok` means the role
  * got past authentication, authorisation and scope (any status but 401/403/404); `403` is a
  * role refusal; `404` is out of scope (never confirm existence); `401` is no session.
  */
@@ -611,10 +611,53 @@ const ROWS: Row[] = [
     expect: { admin: 404, superAdmin: 404, default: 403 },
   },
 
+  // BE-7 promotion and rollover: Admins only. Bodies are invalid for Admins (400), so the
+  // matrix records nothing and applies no rollover.
+  {
+    method: 'get',
+    path: (ids) => `/sessions/${ids.session}/promotion/summary`,
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'get',
+    path: (ids) => `/sessions/${ids.session}/promotion?classId=${ids.ssClass}`,
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'put',
+    path: (ids) => `/sessions/${ids.session}/promotion`,
+    body: { decisions: [] },
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'post',
+    path: (ids) => `/sessions/${ids.session}/promotion/mark-all`,
+    body: { classId: '00000000-0000-4000-8000-000000000000', outcome: 'PROMOTED' },
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'get',
+    path: (ids) => `/sessions/${ids.session}/rollover/preview?toSessionId=${ids.missing}`,
+    expect: ADMINS_ONLY,
+  },
+  // No Idempotency-Key: Admins get 400.
+  {
+    method: 'post',
+    path: (ids) => `/sessions/${ids.session}/rollover`,
+    body: { toSessionId: '00000000-0000-4000-8000-000000000000' },
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'post',
+    path: (ids) => `/sessions/${ids.session}/assignments/copy-from`,
+    body: { fromSessionId: '00000000-0000-4000-8000-000000000000' },
+    expect: ADMINS_ONLY,
+  },
+
   { method: 'post', path: () => '/auth/logout', expect: LOGGED_IN },
 ];
 
-describe('access matrix (BE-1 to BE-6)', () => {
+describe('access matrix (BE-1 to BE-7)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let redis: RedisService;
@@ -744,11 +787,12 @@ describe('access matrix (BE-1 to BE-6)', () => {
     }
   });
 
-  it('every BE-1 to BE-6 route is in the matrix', () => {
+  it('every BE-1 to BE-7 route is in the matrix', () => {
     // Keep in step with app.routes.spec.ts: a new route must be added above.
     // BE-5: 2 report card PDFs, 3 job routes, 3 broadsheet routes.
     // BE-6: 5 SMS log routes (retry-failed twice: announcements and results texts differ),
     // resend, publish SMS preview, 4 announcement routes.
-    expect(ROWS).toHaveLength(31 + 40 + 10 + 5 + 2 + 4 + 3 + 5 + 2 + 2 + 3 + 3 + 12);
+    // BE-7: 4 promotion routes, 2 rollover routes, copy assignments.
+    expect(ROWS).toHaveLength(31 + 40 + 10 + 5 + 2 + 4 + 3 + 5 + 2 + 2 + 3 + 3 + 12 + 7);
   });
 });

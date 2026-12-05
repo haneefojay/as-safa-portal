@@ -168,3 +168,30 @@ export const myClassStudentsSchema = z.object({
   ),
 });
 export type MyClassStudents = z.infer<typeof myClassStudentsSchema>;
+
+// ------------------------------------------------- BE-7.2 copy assignments to a new session
+
+export const copyAssignmentsRequestSchema = z.object({ fromSessionId: z.uuid() });
+export type CopyAssignmentsRequest = z.infer<typeof copyAssignmentsRequestSchema>;
+
+export const COPY_ASSIGNMENT_SKIP_REASONS = [
+  'TEACHER_LEFT',
+  'CLASS_INACTIVE',
+  'SUBJECT_NOT_IN_CLASS',
+  'ALREADY_ASSIGNED',
+] as const;
+
+export const copyAssignmentsResponseSchema = z.object({
+  teachingAssignmentsCopied: z.number().int(),
+  classTeachersCopied: z.number().int(),
+  skipped: z.array(
+    z.object({
+      kind: z.enum(['TEACHING', 'CLASS_TEACHER']),
+      className: z.string(),
+      subjectName: z.string().nullable(),
+      teacherName: z.string(),
+      reason: z.enum(COPY_ASSIGNMENT_SKIP_REASONS),
+    }),
+  ),
+});
+export type CopyAssignmentsResponse = z.infer<typeof copyAssignmentsResponseSchema>;

@@ -4,6 +4,8 @@ import {
   AuditEntity,
   type BulkTeachingAssignmentRequest,
   type ClassTeacher,
+  type CopyAssignmentsRequest,
+  type CopyAssignmentsResponse,
   type CreateTeachingAssignmentRequest,
   ErrorCode,
   type ErrorDetail,
@@ -27,7 +29,7 @@ import { PrismaService, type Tx } from '../../infra/prisma/prisma.service';
 import { toSessionSummary, toTerm } from '../academic/academic.service';
 import { AcademicService } from '../academic/academic.service';
 import { actorOf, isUniqueViolation, personName } from '../academic/academic.util';
-import { type AuditActor, AuditService } from '../audit/audit.service';
+import { type AuditActor, type AuditEntry, AuditService } from '../audit/audit.service';
 import { notFound } from '../auth/policy.service';
 import { ResultsLookup } from '../results/results-lookup';
 import { endClassTeacherRoles, endTeachingAssignments } from './assignment-ending';
@@ -352,6 +354,141 @@ export class AssignmentsService {
   }
 
   /** Teacher revoke (BE-1.5): ends every active assignment and class-teacher role. */
+  /**
+   * BE-7.2 convenience after a rollover: copies the source session's active teaching
+   * assignments and class teachers into `toId`. Rows that cannot be copied are skipped and
+   * reported: the teacher has left, the class is deactivated, the subject is not yet one of
+   * the class's subjects in the new session (copy class subjects first), or the class
+   * already has an active teacher for it there.
+   */
+  async copyFromSession(
+    auth: AuthContext,
+    toId: string,
+    input: CopyAssignmentsRequest,
+  ): Promise<CopyAssignmentsResponse> {
+    const to = await this.academic.resolveSession(this.prisma, toId);
+    return this.inTx(async (tx) => {
+      const from = await this.academic.requireSession(tx, input.fromSessionId, 'fromSessionId');
+      if (from.id === to.id) {
+        throw invalid('Choose a different session to copy from.', ['fromSessionId']);
+      }
+      const actor = actorOf(auth);
+      const meta = { copiedFromSessionId: from.id };
+      const skipped: CopyAssignmentsResponse['skipped'] = [];
+      const left = (t: { status: string; user: { status: string } }) =>
+        t.status !== 'ACTIVE' || t.user.status !== 'ACTIVE';
+
+      const [sourceTeaching, targetTeaching, targetSubjects] = await Promise.all([
+        tx.teachingAssignment.findMany({
+          where: { sessionId: from.id, endedAt: null },
+          include: assignmentInclude,
+          orderBy: [{ schoolClass: { sortOrder: 'asc' } }, { subject: { name: 'asc' } }],
+        }),
+        tx.teachingAssignment.findMany({ where: { sessionId: to.id, endedAt: null } }),
+        tx.classSubject.findMany({ where: { sessionId: to.id } }),
+      ]);
+      const taken = new Set(targetTeaching.map((r) => `${r.classId}:${r.subjectId}`));
+      const offered = new Set(targetSubjects.map((r) => `${r.classId}:${r.subjectId}`));
+      const teaching = sourceTeaching.filter((row) => {
+        const key = `${row.classId}:${row.subjectId}`;
+        const reason = left(row.teacher)
+          ? 'TEACHER_LEFT'
+          : !row.schoolClass.isActive
+            ? 'CLASS_INACTIVE'
+            : !offered.has(key)
+              ? 'SUBJECT_NOT_IN_CLASS'
+              : taken.has(key)
+                ? 'ALREADY_ASSIGNED'
+                : null;
+        if (reason) {
+          skipped.push({
+            kind: 'TEACHING',
+            className: row.schoolClass.name,
+            subjectName: row.subject.name,
+            teacherName: personName(row.teacher),
+            reason,
+          });
+        }
+        return reason === null;
+      });
+      const createdTeaching = await tx.teachingAssignment.createManyAndReturn({
+        data: teaching.map((r) => ({
+          teacherId: r.teacherId,
+          classId: r.classId,
+          subjectId: r.subjectId,
+          sessionId: to.id,
+        })),
+      });
+
+      const [sourceClassTeachers, targetClassTeachers] = await Promise.all([
+        tx.classTeacherAssignment.findMany({
+          where: { sessionId: from.id, endedAt: null },
+          include: classTeacherInclude,
+          orderBy: { schoolClass: { sortOrder: 'asc' } },
+        }),
+        tx.classTeacherAssignment.findMany({ where: { sessionId: to.id, endedAt: null } }),
+      ]);
+      const led = new Set(targetClassTeachers.map((r) => r.classId));
+      const classTeachers = sourceClassTeachers.filter((row) => {
+        const reason = left(row.teacher)
+          ? 'TEACHER_LEFT'
+          : !row.schoolClass.isActive
+            ? 'CLASS_INACTIVE'
+            : led.has(row.classId)
+              ? 'ALREADY_ASSIGNED'
+              : null;
+        if (reason) {
+          skipped.push({
+            kind: 'CLASS_TEACHER',
+            className: row.schoolClass.name,
+            subjectName: null,
+            teacherName: personName(row.teacher),
+            reason,
+          });
+        }
+        return reason === null;
+      });
+      await tx.classTeacherAssignment.createMany({
+        data: classTeachers.map((r) => ({
+          teacherId: r.teacherId,
+          classId: r.classId,
+          sessionId: to.id,
+        })),
+      });
+
+      const entries: AuditEntry[] = [
+        ...createdTeaching.map((row) => ({
+          actor,
+          action: AuditAction.ASSIGNMENT_CREATED,
+          entityType: AuditEntity.TEACHING_ASSIGNMENT,
+          entityId: row.id,
+          after: {
+            teacherId: row.teacherId,
+            classId: row.classId,
+            subjectId: row.subjectId,
+            sessionId: row.sessionId,
+          },
+          meta,
+        })),
+        ...classTeachers.map((row) => ({
+          actor,
+          action: AuditAction.CLASS_TEACHER_CHANGED,
+          entityType: AuditEntity.SCHOOL_CLASS,
+          entityId: row.classId,
+          before: { teacherId: null, sessionId: to.id },
+          after: { teacherId: row.teacherId, sessionId: to.id },
+          meta,
+        })),
+      ];
+      await this.audit.recordMany(tx, entries);
+      return {
+        teachingAssignmentsCopied: createdTeaching.length,
+        classTeachersCopied: classTeachers.length,
+        skipped,
+      };
+    });
+  }
+
   async endAllForTeacher(tx: Tx, actor: AuditActor, teacherId: string): Promise<void> {
     const meta = { reason: 'teacher revoked' };
     await endTeachingAssignments(tx, this.audit, actor, { teacherId }, meta);
