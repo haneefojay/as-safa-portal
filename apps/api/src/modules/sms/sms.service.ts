@@ -66,7 +66,13 @@ export const SMS_LOG_INCLUDE = {
 
 type LogRow = Prisma.SmsLogGetPayload<{ include: typeof SMS_LOG_INCLUDE }>;
 
-export function toSmsLogItem(row: LogRow): SmsLogItem {
+/** Class and term of a results text's publication, from `publicationsOf`. */
+type PublicationRef = { classId: string; termId: string };
+
+export function toSmsLogItem(
+  row: LogRow,
+  publication: PublicationRef | undefined = undefined,
+): SmsLogItem {
   const student = row.enrollment?.student;
   return {
     id: row.id,
@@ -74,6 +80,8 @@ export function toSmsLogItem(row: LogRow): SmsLogItem {
     sourceId: row.sourceId,
     studentName: student ? `${student.lastName} ${student.firstName}` : null,
     enrollmentId: row.enrollmentId,
+    classId: publication?.classId ?? null,
+    termId: publication?.termId ?? null,
     phone: maskPhone(row.phone),
     message: maskSmsMessage(row.kind, row.message),
     segments: row.segments,
@@ -258,8 +266,9 @@ export class SmsService {
       }),
       this.prisma.smsLog.count({ where }),
     ]);
+    const publications = await this.publicationsOf(this.prisma, rows);
     return {
-      items: rows.map(toSmsLogItem),
+      items: rows.map((row) => toSmsLogItem(row, publications.get(row.sourceId))),
       page: query.page,
       pageSize: query.pageSize,
       total,
@@ -296,9 +305,23 @@ export class SmsService {
 
   /** One row as the Admin SMS log shows it. */
   async item(id: string, db: Db = this.prisma): Promise<SmsLogItem> {
-    return toSmsLogItem(
-      await db.smsLog.findUniqueOrThrow({ where: { id }, include: SMS_LOG_INCLUDE }),
-    );
+    const row = await db.smsLog.findUniqueOrThrow({ where: { id }, include: SMS_LOG_INCLUDE });
+    const publications = await this.publicationsOf(db, [row]);
+    return toSmsLogItem(row, publications.get(row.sourceId));
+  }
+
+  /** Class and term of the publications behind results texts (`sourceId`), in one query. */
+  private async publicationsOf(
+    db: Db,
+    rows: { kind: SmsKind; sourceId: string }[],
+  ): Promise<Map<string, PublicationRef>> {
+    const ids = [...new Set(rows.filter((r) => r.kind === 'RESULTS_LINK').map((r) => r.sourceId))];
+    if (ids.length === 0) return new Map();
+    const publications = await db.resultPublication.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, classId: true, termId: true },
+    });
+    return new Map(publications.map((p) => [p.id, { classId: p.classId, termId: p.termId }]));
   }
 
   /**

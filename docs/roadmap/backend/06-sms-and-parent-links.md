@@ -21,7 +21,7 @@
 - **Added in FE-6 (Haneef approved, 5 Dec 2026):**
   - `FAKE_SMS_OUTBOX_FILE`: the Fake provider appends each text it sends to this file (one JSON line); refused when `NODE_ENV=production`. The CI `playwright` job starts the worker with it.
   - `GET …/publication` returns the publication `id` (null before the first publish): the SMS log's `sourceId` for results texts, so the class SMS panel can list them and "Retry failed".
-  - SMS log rows return `enrollmentId` (RESULTS_LINK only, Admins only), so an UNDELIVERABLE row links to the student's page to "Resend results link".
+  - SMS log rows return `enrollmentId`, `classId` and `termId` (RESULTS_LINK only, Admins only; class and term are the publication's), so an UNDELIVERABLE row links to the student's results page to "Resend results link".
 
 ---
 

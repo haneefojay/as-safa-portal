@@ -250,6 +250,9 @@ describe('publishing texts parents (BE-6.3, ADR-0020)', () => {
         .get(`/sms-logs?kind=RESULTS_LINK&sourceId=${publication.body.id}`)
         .expect(200);
       expect(logs.body.total).toBeGreaterThanOrEqual(2);
+      // …and each row says where to open the student's results to resend the link.
+      expect(logs.body.items[0]).toMatchObject({ classId: c.classId, termId });
+      expect(logs.body.items[0].enrollmentId).toEqual(expect.any(String));
     });
 
     it('a correction that moves no position texts only that student', async () => {

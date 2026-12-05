@@ -215,6 +215,9 @@ describe('SMS core (BE-6.1)', () => {
         message: "Amina's First Term results are ready: http://localhost:3000/r/•••",
         studentName: 'Yusuf Amina',
         enrollmentId,
+        // No publication behind this made-up source id.
+        classId: null,
+        termId: null,
         status: 'PENDING',
       });
       const announcement = (res.body.items as { kind: string }[]).find(
