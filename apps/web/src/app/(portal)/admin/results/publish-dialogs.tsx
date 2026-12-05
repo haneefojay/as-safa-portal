@@ -4,8 +4,10 @@ import {
   type Publication,
   type PublishReadyResponse,
   type PublishRequest,
+  type PublishSmsPreview,
   unpublishRequestSchema,
 } from '@asafa/shared';
+import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -19,8 +21,8 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
-import { RESULTS_SMS_LIVE } from '@/config/features';
 import { apiClient, isApiError } from '@/lib/api-client';
 import { friendlyMessage } from '@/lib/error-messages';
 import { newIdempotencyKey } from '@/lib/idempotency';
@@ -31,17 +33,19 @@ function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
-/** Explains what "Text parents" will do, with the number of texts (one per student). */
+/** The "Text parents" checkbox and what it will do. */
 function NotifyParents({
   id,
   checked,
   onChange,
-  students,
+  disabled = false,
+  children,
 }: {
   id: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
-  students: number;
+  disabled?: boolean;
+  children: React.ReactNode;
 }) {
   return (
     <div className="flex items-start gap-3 rounded-md border border-line p-3">
@@ -49,19 +53,89 @@ function NotifyParents({
         id={id}
         className="mt-0.5"
         checked={checked}
+        disabled={disabled}
+        aria-describedby={`${id}-detail`}
         onCheckedChange={(state) => onChange(state === true)}
       />
-      <div className="grid gap-0.5">
+      <div className="grid min-w-0 gap-1">
         <Label htmlFor={id}>Text parents a link to the results</Label>
-        <p className="text-small text-ink-600">
-          {/* One text per student: each child has their own link (TODO(FE-6): units from the
-              BE-6.3 publish preview, which knows the message length). */}
-          {RESULTS_SMS_LIVE
-            ? `${plural(students, 'text')}, one to each student’s parent (at least ${plural(students, 'SMS unit')}).`
-            : `${plural(students, 'text')}, one to each student’s parent. SMS is not switched on yet, so no texts go out for now.`}
-        </p>
+        <div id={`${id}-detail`} className="grid gap-2 text-small text-ink-600">
+          {children}
+        </div>
       </div>
     </div>
+  );
+}
+
+export const publishSmsPreviewKey = (classId: string, termId: string) =>
+  ['publish-sms-preview', classId, termId] as const;
+
+/** "1 student’s" or "3 students’". */
+function possessive(count: number): string {
+  return count === 1 ? '1 student’s' : `${count} students’`;
+}
+
+/** "7 texts, about 7 SMS units". */
+function costLine(preview: PublishSmsPreview): string {
+  return `${plural(preview.recipients, 'text')}, about ${plural(preview.estimatedUnits, 'SMS unit')}`;
+}
+
+/**
+ * What the next publish would text, from BE-6.3's preview (ADR-0020). First publish: one text
+ * per student. Republish: only students whose results changed, grouped by reason, plus students
+ * never texted for this class and term.
+ */
+function PreviewDetail({ preview, republish }: { preview: PublishSmsPreview; republish: boolean }) {
+  const changed = preview.changedStudents;
+  const results = changed.filter((s) => s.reason === 'RESULTS').length;
+  const positions = changed.filter((s) => s.reason === 'POSITION').length;
+  const groups = [
+    results > 0 ? `${possessive(results)} scores or comments changed` : null,
+    positions > 0
+      ? positions === 1
+        ? '1 student’s position changed because of that'
+        : `${positions} students’ positions changed because of that`
+      : null,
+    republish && preview.firstTime > 0
+      ? `${plural(preview.firstTime, 'student')} ${preview.firstTime === 1 ? 'has' : 'have'} not had a results text yet`
+      : null,
+  ].filter((group): group is string => group !== null);
+
+  return (
+    <>
+      <p className="text-ink-900">
+        {republish
+          ? `${costLine(preview)}: ${groups.join('; ')}.`
+          : `${costLine(preview)}, one to each student’s parent.`}
+      </p>
+      {republish && changed.length > 0 ? (
+        <ul className="grid max-h-32 gap-0.5 overflow-y-auto rounded-md bg-subtle p-2">
+          {changed.map((student) => (
+            <li key={student.enrollmentId} className="flex justify-between gap-3">
+              <span className="truncate text-ink-900">{student.name}</span>
+              <span className="shrink-0">
+                {student.reason === 'RESULTS' ? 'Scores or comments' : 'Position'}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <p>
+        <span className="font-semibold text-ink-900">The text: </span>
+        <span className="break-words">{preview.sampleMessage}</span>
+      </p>
+      {preview.warnings.map((warning) => (
+        <p key={warning} className="text-warning-600">
+          {warning}
+        </p>
+      ))}
+      {preview.skipped.length > 0 ? (
+        <p className="text-warning-600">
+          No text for {preview.skipped.map((s) => s.name).join(', ')}: the parent phone number is
+          not a valid mobile number. Correct it on the student’s profile.
+        </p>
+      ) : null}
+    </>
   );
 }
 
@@ -110,8 +184,8 @@ export type PublishClassDialogProps = {
   termName: string;
   students: number;
   /**
-   * Published before (version ≥ 1): "Text parents" starts unticked. TODO(FE-6): ADR-0020 ticks it
-   * when BE-6.3's preview finds students whose results changed, and lists them.
+   * Published before (version ≥ 1). ADR-0020: only students whose results changed (and students
+   * never texted) are texted; "Text parents" is ticked when there is at least one.
    */
   republish: boolean;
   onPublished: (publication: Publication) => void;
@@ -149,7 +223,21 @@ function PublishClassBody({
   setPending,
 }: PublishClassDialogProps & { pending: boolean; setPending: (pending: boolean) => void }) {
   const [typed, setTyped] = React.useState('');
-  const [notify, setNotify] = React.useState(!republish);
+  // null until the Admin changes it: the default follows the preview (ADR-0020).
+  const [notifyChoice, setNotifyChoice] = React.useState<boolean | null>(null);
+  const preview = useQuery({
+    queryKey: publishSmsPreviewKey(classId, termId),
+    queryFn: ({ signal }) =>
+      apiClient.get<PublishSmsPreview>(
+        `/classes/${classId}/terms/${termId}/publication/sms-preview`,
+        { signal },
+      ),
+    staleTime: 0,
+  });
+  const recipients = preview.data?.recipients;
+  const nobody = recipients === 0;
+  // First publish: ticked (every parent). Republish: ticked once the preview finds recipients.
+  const notify = nobody ? false : (notifyChoice ?? (!republish || (recipients ?? 0) > 0));
   const [incomplete, setIncomplete] = React.useState<IncompleteItem[] | null>(null);
   const [reason, setReason] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
@@ -255,7 +343,35 @@ function PublishClassBody({
           </div>
         )}
 
-        <NotifyParents id={ids.notify} checked={notify} onChange={setNotify} students={students} />
+        <NotifyParents
+          id={ids.notify}
+          checked={notify}
+          onChange={setNotifyChoice}
+          disabled={nobody}
+        >
+          {preview.isPending ? (
+            <>
+              <span className="sr-only">Working out who gets a text.</span>
+              <Skeleton className="h-4 w-3/4" />
+              <Skeleton className="h-4 w-1/2" />
+            </>
+          ) : preview.isError ? (
+            <p>
+              Could not work out the texts.{' '}
+              <button
+                type="button"
+                className="font-semibold text-brand-600 underline underline-offset-4"
+                onClick={() => void preview.refetch()}
+              >
+                Try again
+              </button>
+            </p>
+          ) : nobody ? (
+            <p>No student’s results changed, so no texts will be sent.</p>
+          ) : (
+            <PreviewDetail preview={preview.data} republish={republish} />
+          )}
+        </NotifyParents>
 
         {error ? (
           <p role="alert" className="text-small text-danger-700">
@@ -466,7 +582,13 @@ function PublishReadyBody({
             </li>
           ))}
         </ul>
-        <NotifyParents id={ids.notify} checked={notify} onChange={setNotify} students={students} />
+        <NotifyParents id={ids.notify} checked={notify} onChange={setNotify}>
+          <p>
+            One text to each student’s parent ({plural(students, 'text')}, at least{' '}
+            {plural(students, 'SMS unit')}). Classes published before only text the parents of
+            students whose results changed.
+          </p>
+        </NotifyParents>
         <div className="flex items-start gap-3">
           <Checkbox
             id={ids.tick}

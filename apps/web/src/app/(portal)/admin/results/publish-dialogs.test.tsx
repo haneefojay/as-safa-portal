@@ -1,7 +1,8 @@
-import type { Publication } from '@asafa/shared';
-import { render, screen } from '@testing-library/react';
+import type { Publication, PublishSmsPreview } from '@asafa/shared';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, apiClient } from '@/lib/api-client';
 import { PublishClassDialog, PublishReadyDialog, UnpublishDialog } from './publish-dialogs';
 
@@ -15,30 +16,78 @@ const publication = {
   version: 1,
 } as Publication;
 
+const firstPreview: PublishSmsPreview = {
+  recipients: 34,
+  updated: 0,
+  firstTime: 34,
+  changedStudents: [],
+  skipped: [],
+  encoding: 'GSM7',
+  segments: 1,
+  estimatedUnits: 34,
+  sampleMessage:
+    "Oluwatobiloba's First Term results are ready: https://asafa.example/r/xxxxxxxxxxxxxxxxxxxxxx",
+  warnings: [],
+};
+
+const e = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+/** ADR-0020 republish: 1 corrected score moved 2 positions; 1 student added since v1. */
+const republishPreview: PublishSmsPreview = {
+  ...firstPreview,
+  recipients: 4,
+  updated: 3,
+  firstTime: 1,
+  estimatedUnits: 4,
+  changedStudents: [
+    { enrollmentId: e(1), name: 'Bello Aisha', reason: 'RESULTS' },
+    { enrollmentId: e(2), name: 'Okafor Tunde', reason: 'POSITION' },
+    { enrollmentId: e(3), name: 'Musa Halima', reason: 'POSITION' },
+  ],
+  sampleMessage:
+    "Oluwatobiloba's First Term results have been updated: https://asafa.example/r/xxxxxxxxxxxxxxxxxxxxxx",
+};
+
+function mockPreview(preview: PublishSmsPreview | Error = firstPreview) {
+  return vi
+    .spyOn(apiClient, 'get')
+    .mockImplementation(() =>
+      preview instanceof Error ? Promise.reject(preview) : Promise.resolve(preview),
+    );
+}
+
 function renderPublish(republish = false) {
   const onPublished = vi.fn();
   const onOpenChange = vi.fn();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <PublishClassDialog
-      open
-      onOpenChange={onOpenChange}
-      classId={classId}
-      className="JSS2 A"
-      termId={termId}
-      termName="First Term"
-      students={34}
-      republish={republish}
-      onPublished={onPublished}
-    />,
+    <QueryClientProvider client={client}>
+      <PublishClassDialog
+        open
+        onOpenChange={onOpenChange}
+        classId={classId}
+        className="JSS2 A"
+        termId={termId}
+        termName="First Term"
+        students={34}
+        republish={republish}
+        onPublished={onPublished}
+      />
+    </QueryClientProvider>,
   );
   return { onPublished, onOpenChange };
 }
+
+const textParents = () => screen.getByRole('checkbox', { name: /Text parents/ });
 
 const publishButton = () => screen.getByRole('button', { name: 'Publish results' });
 const keyOf = (call: unknown[]) =>
   (call[2] as { headers: Record<string, string> }).headers['Idempotency-Key'];
 
 describe('PublishClassDialog', () => {
+  beforeEach(() => {
+    mockPreview();
+  });
   afterEach(() => vi.restoreAllMocks());
 
   it('states the consequence and needs the class name typed before publishing', async () => {
@@ -51,8 +100,15 @@ describe('PublishClassDialog', () => {
     expect(
       screen.getByText(/34 students\. Students can see their report cards/),
     ).toBeInTheDocument();
-    expect(screen.getByText(/34 texts, one to each student’s parent/)).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: /Text parents/ })).toBeChecked();
+    expect(
+      await screen.findByText('34 texts, about 34 SMS units, one to each student’s parent.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Oluwatobiloba's First Term results are ready/)).toBeInTheDocument();
+    expect(textParents()).toBeChecked();
+    expect(apiClient.get).toHaveBeenCalledWith(
+      `/classes/${classId}/terms/${termId}/publication/sms-preview`,
+      expect.anything(),
+    );
     expect(publishButton()).toBeDisabled();
     await user.type(screen.getByLabelText(/to confirm/), 'jss2 a');
     expect(publishButton()).toBeEnabled();
@@ -65,12 +121,78 @@ describe('PublishClassDialog', () => {
     expect(onPublished).toHaveBeenCalledWith(publication);
   });
 
-  it('does not text parents by default when republishing (ADR-0010)', () => {
+  it('republishing texts only changed students, ticked by default (ADR-0020)', async () => {
+    mockPreview(republishPreview);
     renderPublish(true);
     expect(
       screen.getByRole('heading', { name: 'Republish JSS2 A First Term results' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: /Text parents/ })).not.toBeChecked();
+    expect(
+      await screen.findByText(
+        '4 texts, about 4 SMS units: 1 student’s scores or comments changed; 2 students’ positions changed because of that; 1 student has not had a results text yet.',
+      ),
+    ).toBeInTheDocument();
+    const list = screen.getByRole('list');
+    expect(within(list).getByText('Bello Aisha')).toBeInTheDocument();
+    expect(within(list).getAllByText('Position')).toHaveLength(2);
+    expect(textParents()).toBeChecked();
+    expect(textParents()).toBeEnabled();
+  });
+
+  it('republishing with nobody to text disables the box', async () => {
+    mockPreview({
+      ...republishPreview,
+      recipients: 0,
+      updated: 0,
+      firstTime: 0,
+      estimatedUnits: 0,
+      changedStudents: [],
+    });
+    const user = userEvent.setup();
+    const post = vi.spyOn(apiClient, 'post').mockResolvedValue(publication);
+    renderPublish(true);
+    expect(
+      await screen.findByText('No student’s results changed, so no texts will be sent.'),
+    ).toBeInTheDocument();
+    expect(textParents()).not.toBeChecked();
+    expect(textParents()).toBeDisabled();
+    await user.type(screen.getByLabelText(/to confirm/), 'JSS2 A');
+    await user.click(publishButton());
+    expect(post.mock.calls[0]![1]).toEqual({ force: false, notifyParents: false });
+  });
+
+  it('lets the Admin untick the texts, and warns about long texts and skipped students', async () => {
+    mockPreview({
+      ...firstPreview,
+      segments: 2,
+      estimatedUnits: 68,
+      warnings: ['The message is longer than one SMS unit, so each text costs 2 units.'],
+      skipped: [{ enrollmentId: e(9), name: 'Eze Chidi' }],
+    });
+    const user = userEvent.setup();
+    const post = vi.spyOn(apiClient, 'post').mockResolvedValue(publication);
+    renderPublish();
+    expect(
+      await screen.findByText(
+        'The message is longer than one SMS unit, so each text costs 2 units.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/No text for Eze Chidi/)).toBeInTheDocument();
+    await user.click(textParents());
+    await user.type(screen.getByLabelText(/to confirm/), 'JSS2 A');
+    await user.click(publishButton());
+    expect(post.mock.calls[0]![1]).toEqual({ force: false, notifyParents: false });
+  });
+
+  it('offers a retry when the preview cannot load; a republish then texts nobody', async () => {
+    const get = mockPreview(new ApiError({ status: 0, code: 'NETWORK_ERROR', message: 'x' }));
+    const user = userEvent.setup();
+    renderPublish(true);
+    expect(await screen.findByText(/Could not work out the texts/)).toBeInTheDocument();
+    expect(textParents()).not.toBeChecked();
+    get.mockResolvedValue(republishPreview);
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText(/4 texts, about 4 SMS units/)).toBeInTheDocument();
   });
 
   it('reuses the same idempotency key when retrying after a dropped connection', async () => {

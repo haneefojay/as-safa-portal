@@ -8,11 +8,13 @@ import { useUnsavedChanges } from '@/lib/use-unsaved-changes';
 import { GradingSettings } from './grading-settings';
 import { ReportCardSettings } from './report-card-settings';
 import { SchoolSettings } from './school-settings';
+import { SmsSettings } from './sms-settings';
 
 const TABS = [
   { value: 'school', label: 'School' },
   { value: 'report-card', label: 'Report card' },
   { value: 'grading', label: 'Grading' },
+  { value: 'sms', label: 'SMS' },
 ] as const;
 type Tab = (typeof TABS)[number]['value'];
 
@@ -57,6 +59,9 @@ export function SettingsTabs({
         </TabsContent>
         <TabsContent value="grading">
           <GradingSettings list={bands} onDirtyChange={setDirty} guard={guard} />
+        </TabsContent>
+        <TabsContent value="sms">
+          <SmsSettings settings={settings} onDirtyChange={setDirty} />
         </TabsContent>
       </Tabs>
       {dialog}
