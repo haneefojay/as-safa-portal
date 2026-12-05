@@ -395,6 +395,18 @@ describe('score sheets (BE-4.2)', () => {
       );
       expect(ss1Chem?.completion).toEqual({ entered: 1, total: 2 });
     });
+
+    it('leaves withdrawn students out of the SSS student count, as completion does', async () => {
+      const { studentId } = await prisma.enrollment.findUniqueOrThrow({
+        where: { id: ctx.chem[1]! },
+      });
+      await prisma.student.update({ where: { id: studentId }, data: { status: 'WITHDRAWN' } });
+      const res = await api(app, chemCookie).get('/me/assignments').expect(200);
+      const ss1Chem = (
+        res.body.items as { classId: string; studentCount: number; completion: unknown }[]
+      ).find((i) => i.classId === ss1());
+      expect(ss1Chem).toMatchObject({ studentCount: 1, completion: { entered: 0, total: 1 } });
+    });
   });
 
   describe('results protect BE-2 changes', () => {

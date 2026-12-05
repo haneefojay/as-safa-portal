@@ -64,7 +64,7 @@
 | GET | `/classes/:id/class-teacher?sessionId=` | ADMIN, SUPER_ADMIN | `{ classTeacher \| null }`, the active class teacher (defaults to current session). Added for FE-2.3's Teachers tab (Haneef, 4 Dec 2026) |
 | PUT | `/classes/:id/class-teacher` | ADMIN, SUPER_ADMIN | `{ teacherId, sessionId }` (ends the previous one) |
 | POST | `/teachers/:id/handover` | ADMIN, SUPER_ADMIN | `{ toTeacherId, sessionId }`: moves all active assignments and class-teacher role to the new teacher (one transaction, audited) |
-| GET | `/me/assignments` | TEACHER | Own active assignments for the current session with class, subject, student count, and score completion for the active term (completion filled in BE-4); past terms open for corrections as `editWindows` (Q28, BE-4) |
+| GET | `/me/assignments` | TEACHER | Own active assignments for the current session with class, subject, student count (withdrawn students not counted, matching completion; changed 5 Dec 2026), and score completion for the active term (completion filled in BE-4); past terms open for corrections as `editWindows` (Q28, BE-4) |
 | GET | `/me/class-teacher` | TEACHER | Classes where the user is class teacher (current session) |
 | GET | `/me/classes/:classId/students` | TEACHER | Read-only class list for FE-2.5 (current session): student ID, names and Admission Number only. Only for a class where the user has an active assignment or is class teacher; any other class → 404 (`PolicyService.assertCanViewClassList`) |
 

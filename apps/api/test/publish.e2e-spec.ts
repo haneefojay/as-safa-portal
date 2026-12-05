@@ -446,6 +446,27 @@ describe('publish and unpublish (BE-4.5)', () => {
     expect(published.body.editWindows).toEqual([]);
   });
 
+  it('leaves withdrawn students out of the teacher student counts, but keeps their records', async () => {
+    const { studentId } = await prisma.enrollment.findUniqueOrThrow({
+      where: { id: ctx.enrollments[1]! },
+    });
+    await prisma.student.update({ where: { id: studentId }, data: { status: 'WITHDRAWN' } });
+
+    const mine = await api(app, teacherCookie).get('/me/assignments').expect(200);
+    const jss2 = (
+      mine.body.items as { classId: string; studentCount: number; completion: unknown }[]
+    ).find((i) => i.classId === ctx.classId);
+    expect(jss2).toMatchObject({ studentCount: 1, completion: { entered: 0, total: 1 } });
+    const led = await api(app, classTeacherCookie).get('/me/class-teacher').expect(200);
+    expect(led.body.items).toEqual([
+      expect.objectContaining({ classId: ctx.classId, studentCount: 1 }),
+    ]);
+
+    // The student and the enrollment are still there for Admins.
+    await api(app, adminCookie).get(`/students/${studentId}`).expect(200);
+    expect(await prisma.enrollment.count({ where: { classId: ctx.classId } })).toBe(2);
+  });
+
   it('refuses an edit window while published', async () => {
     await prisma.resultPublication.create({
       data: {

@@ -105,7 +105,7 @@ export const myAssignmentSchema = z.object({
   classLevel: classLevelSchema,
   subjectId: z.uuid(),
   subjectName: z.string(),
-  /** Students offering the subject in the class this session. */
+  /** Students offering the subject in the class this session, not counting withdrawn students. */
   studentCount: z.number().int(),
   /** Score completion for the active term. Filled in BE-4; null until then. */
   completion: z.object({ entered: z.number().int(), total: z.number().int() }).nullable(),

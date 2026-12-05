@@ -87,6 +87,13 @@ const raceConflict = () =>
   );
 
 /**
+ * Withdrawn students stay on the system (records, past results) but are left off score sheets and
+ * completeness counts (BE-4.2), so the teacher's student counts leave them out too. Matches
+ * `ResultsLookup.completion`, so "34 students" and "28 of 34 complete" agree.
+ */
+const notWithdrawn = { student: { status: { not: 'WITHDRAWN' as const } } };
+
+/**
  * Teaching assignments and class teachers (BE-2.3, ADR-0008, Q5, Q22): at most one active
  * teacher per class + subject + session and one active class teacher per class + session.
  * Every change is audited in its transaction.
@@ -380,11 +387,11 @@ export class AssignmentsService {
             ? await this.prisma.studentSubject.count({
                 where: {
                   subjectId: row.subjectId,
-                  enrollment: { classId: row.classId, sessionId: session.id },
+                  enrollment: { classId: row.classId, sessionId: session.id, ...notWithdrawn },
                 },
               })
             : await this.prisma.enrollment.count({
-                where: { classId: row.classId, sessionId: session.id },
+                where: { classId: row.classId, sessionId: session.id, ...notWithdrawn },
               }),
         completion:
           activeTerm && activeTerm.sessionId === session.id
@@ -476,7 +483,7 @@ export class AssignmentsService {
         className: row.schoolClass.name,
         classLevel: row.schoolClass.level,
         studentCount: await this.prisma.enrollment.count({
-          where: { classId: row.classId, sessionId: session.id },
+          where: { classId: row.classId, sessionId: session.id, ...notWithdrawn },
         }),
       })),
     );
