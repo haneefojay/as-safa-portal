@@ -315,7 +315,7 @@ export class PromotionService {
       where: { sessionId_number: { sessionId, number: 3 } },
     });
     if (!term) return new Map();
-    const roster = await loadClassRoster(this.prisma, classId, sessionId);
+    const roster = await loadClassRoster(this.prisma, classId, term);
     const results = await loadClassResults(this.prisma, roster, term.id);
     if (results.length === 0) return new Map();
     const computed = computeClassResults(roster, results, []);

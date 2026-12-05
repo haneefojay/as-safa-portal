@@ -111,7 +111,7 @@ export class ScoreSheetsService {
 
   async get(auth: AuthContext, query: ScoreSheetQuery): Promise<ScoreSheet> {
     const term = await this.policy.assertCanViewScoreSheet(auth, query);
-    const roster = await loadClassRoster(this.prisma, query.classId, term.sessionId);
+    const roster = await loadClassRoster(this.prisma, query.classId, term);
     const subject = roster.subjects.find((s) => s.subjectId === query.subjectId);
     if (!subject) throw notFound();
     const students = offering(roster, query.subjectId);
@@ -153,7 +153,7 @@ export class ScoreSheetsService {
     return this.prisma.$transaction(async (tx) => {
       await lockClassTerm(tx, body, 'shared');
       const term = await this.policy.assertCanEditScores(auth, body, tx);
-      const roster = await loadClassRoster(tx, body.classId, term.sessionId);
+      const roster = await loadClassRoster(tx, body.classId, term);
       if (!roster.subjects.some((s) => s.subjectId === body.subjectId)) throw notFound();
       const students = new Map(offering(roster, body.subjectId).map((s) => [s.enrollmentId, s]));
 

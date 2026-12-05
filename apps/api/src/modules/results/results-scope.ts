@@ -4,6 +4,7 @@ import {
   type ClassLevel,
   type ResultsLockReason,
 } from '@asafa/shared';
+import { type Prisma } from '../../generated/prisma/client';
 import { AppException } from '../../infra/http/app.exception';
 import { type PrismaService, type Tx } from '../../infra/prisma/prisma.service';
 
@@ -41,6 +42,20 @@ export async function loadTerm(db: Db, termId: string): Promise<TermScope> {
   };
 }
 
+/**
+ * Who is on a class's roster for a term (Q30, Haneef 5 Dec 2026). Withdrawn students are left
+ * out, except in a term where they already have a published report card: published history,
+ * positions and class averages never change because a student left later.
+ */
+export function onTermRoster(termId: string) {
+  return {
+    OR: [
+      { student: { status: { not: 'WITHDRAWN' as const } } },
+      { snapshots: { some: { termId } } },
+    ],
+  } satisfies Prisma.EnrollmentWhereInput;
+}
+
 export interface RosterSubject {
   subjectId: string;
   name: string;
@@ -65,16 +80,17 @@ export interface ClassRoster {
   sessionId: string;
   /** The class's subjects in report card order. */
   subjects: RosterSubject[];
-  /** Enrolled students, surname order. Withdrawn students are left out. */
+  /** Enrolled students, surname order. Withdrawn students only where published (onTermRoster). */
   students: RosterStudent[];
 }
 
-/** The class in a session with its subjects and students. Unknown class → 404. */
+/** The class in a term's session with its subjects and students. Unknown class → 404. */
 export async function loadClassRoster(
   db: Db,
   classId: string,
-  sessionId: string,
+  term: { id: string; sessionId: string },
 ): Promise<ClassRoster> {
+  const sessionId = term.sessionId;
   const schoolClass = await db.schoolClass.findUnique({ where: { id: classId } });
   if (!schoolClass) throw notFound();
   const [classSubjects, enrollments] = await Promise.all([
@@ -84,7 +100,7 @@ export async function loadClassRoster(
       orderBy: [{ sortOrder: 'asc' }, { subject: { name: 'asc' } }],
     }),
     db.enrollment.findMany({
-      where: { classId, sessionId, student: { status: { not: 'WITHDRAWN' } } },
+      where: { classId, sessionId, ...onTermRoster(term.id) },
       include: { student: true, subjects: true },
       orderBy: [{ student: { lastName: 'asc' } }, { student: { firstName: 'asc' } }, { id: 'asc' }],
     }),
