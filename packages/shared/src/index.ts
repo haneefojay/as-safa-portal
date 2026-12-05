@@ -32,3 +32,5 @@ export * from './sms.js';
 export * from './schemas/sms.js';
 export * from './schemas/parent-links.js';
 export * from './schemas/announcements.js';
+export * from './promotion.js';
+export * from './schemas/promotion.js';
