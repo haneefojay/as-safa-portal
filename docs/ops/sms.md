@@ -49,4 +49,4 @@ Who a publish texts: everyone on the first publish. On a republish, only student
 
 ## Announcements
 
-Admin → Announcements: the preview shows the text as it will be sent, the SMS units per text, the number of parents (one text per phone, even with several children) and the total units. Sending is refused if the number of parents changed since the preview, or if the same text went out in the last 10 minutes (confirm to send it again).
+Only the Super Admin sends announcements (Q11); Admins see the history and the SMS log, and cannot retry announcement texts. Admin → Announcements → New announcement: the preview shows the text as it will be sent, the SMS units per text, the number of parents (one text per phone, even with several children) and the total units. Sending is refused if the number of parents changed since the preview, or if the same text went out in the last 10 minutes (confirm to send it again).

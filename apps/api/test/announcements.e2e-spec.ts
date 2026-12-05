@@ -27,6 +27,7 @@ describe('announcements (BE-6.4)', () => {
   let worker: TestingModule;
   let fake: FakeSmsProvider;
   let adminCookie: string;
+  let superCookie: string;
   let teacherCookie: string;
   let sessionId: string;
   let classId: string;
@@ -64,8 +65,10 @@ describe('announcements (BE-6.4)', () => {
     await redis.client.flushdb();
     fake.reset();
     const admin = await createUser(prisma, { role: 'ADMIN' });
+    const superAdmin = await createUser(prisma, { role: 'SUPER_ADMIN' });
     const teacher = await createUser(prisma, { role: 'TEACHER' });
     adminCookie = await login(app, admin.loginId, admin.password);
+    superCookie = await login(app, superAdmin.loginId, superAdmin.password);
     teacherCookie = await login(app, teacher.loginId, teacher.password);
     sessionId = (await createSession(prisma, { current: true })).id;
     classId = (await createClass(prisma)).id;
@@ -81,15 +84,16 @@ describe('announcements (BE-6.4)', () => {
     await student('+441234567890');
   });
 
+  // Only the Super Admin previews and sends (Q11); Admins read the history.
   const preview = (message: string) =>
-    api(app, adminCookie)
+    api(app, superCookie)
       .post('/announcements/preview')
       .send({ message, audience: { type: 'ALL' } });
   const send = (
     body: { message: string; confirmRecipients?: number; allowRepeat?: boolean },
     key: string = randomUUID(),
   ) =>
-    api(app, adminCookie)
+    api(app, superCookie)
       .post('/announcements')
       .set('Idempotency-Key', key)
       .send({ audience: { type: 'ALL' }, confirmRecipients: 2, ...body });
@@ -182,7 +186,7 @@ describe('announcements (BE-6.4)', () => {
   });
 
   it('requires an Idempotency-Key', async () => {
-    const res = await api(app, adminCookie)
+    const res = await api(app, superCookie)
       .post('/announcements')
       .send({ message: 'Hello', audience: { type: 'ALL' }, confirmRecipients: 2 })
       .expect(400);
@@ -238,6 +242,25 @@ describe('announcements (BE-6.4)', () => {
       sms: { total: 2 },
     });
     await api(app, adminCookie).get(`/announcements/${randomUUID()}`).expect(404);
+  });
+
+  it('Admins read the history but cannot preview or send (Q11)', async () => {
+    const sent = await send({ message: 'PTA meeting on Saturday at 10am.' }).expect(201);
+    const admin = api(app, adminCookie);
+    const refusedPreview = await admin
+      .post('/announcements/preview')
+      .send({ message: 'Hi', audience: { type: 'ALL' } })
+      .expect(403);
+    expect(refusedPreview.body.error.code).toBe('FORBIDDEN');
+    await admin
+      .post('/announcements')
+      .set('Idempotency-Key', randomUUID())
+      .send({ message: 'Hi', audience: { type: 'ALL' }, confirmRecipients: 2 })
+      .expect(403);
+    expect(await prisma.announcement.count()).toBe(1);
+    const list = await admin.get('/announcements').expect(200);
+    expect(list.body.items).toHaveLength(1);
+    await admin.get(`/announcements/${sent.body.id}`).expect(200);
   });
 
   it('teachers cannot preview, send or read announcements (Q11)', async () => {

@@ -45,11 +45,11 @@ function mockApi({
   return vi.spyOn(apiClient, 'post');
 }
 
-function renderLog() {
+function renderLog(canSendAnnouncements = true) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <SmsLog />
+      <SmsLog canSendAnnouncements={canSendAnnouncements} />
     </QueryClientProvider>,
   );
 }
@@ -148,5 +148,39 @@ describe('SmsLog', () => {
     expect(await screen.findByText('No texts sent yet.')).toBeInTheDocument();
     await userEvent.click(screen.getByText('What the statuses mean'));
     expect(screen.getAllByText(/network/i).length).toBeGreaterThan(0);
+  });
+
+  it('gives an Admin no retry for announcement texts, only for results texts (Q11)', async () => {
+    const announcementRow = smsRow({
+      kind: 'ANNOUNCEMENT',
+      status: 'FAILED',
+      studentName: null,
+      enrollmentId: null,
+      classId: null,
+      termId: null,
+    });
+    const resultsRow = smsRow({ status: 'FAILED', studentName: 'Okafor Tunde' });
+    mockApi({ items: [announcementRow, resultsRow] });
+    renderLog(false);
+
+    await screen.findAllByText('Results link for Okafor Tunde');
+    const rows = within(table()).getAllByRole('row').slice(1);
+    expect(within(rows[0]!).queryByRole('button')).toBeNull();
+    expect(
+      within(rows[1]!).getByRole('button', { name: 'Retry text to Okafor Tunde' }),
+    ).toBeInTheDocument();
+  });
+
+  it('gives an Admin no Retry failed for one announcement', async () => {
+    search = new URLSearchParams({ kind: 'ANNOUNCEMENT', sourceId: publicationId });
+    mockApi({ items: [smsRow({ kind: 'ANNOUNCEMENT', status: 'FAILED' })] });
+    renderLog(false);
+    expect(await screen.findByText('One announcement')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        vi.mocked(apiClient.get).mock.calls.some(([path]) => path === '/sms-logs/summary'),
+      ).toBe(true),
+    );
+    expect(screen.queryByRole('button', { name: /Retry \d+ failed/ })).toBeNull();
   });
 });

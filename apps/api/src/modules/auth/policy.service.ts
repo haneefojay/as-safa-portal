@@ -40,6 +40,20 @@ export class PolicyService {
     return user.role === Role.SUPER_ADMIN;
   }
 
+  /**
+   * Q11 (Haneef, 5 Dec 2026): only the Super Admin sends announcements, and so only they retry
+   * announcement texts. Admins still see the history and the SMS log.
+   */
+  assertCanSendAnnouncements(user: PolicyUser): void {
+    if (!this.isSuperAdmin(user)) {
+      throw new AppException(
+        403,
+        ErrorCode.FORBIDDEN,
+        'Only the Super Admin can send announcements.',
+      );
+    }
+  }
+
   /** Admins, or the student themself (e.g. the student's own photo). */
   async assertCanViewStudent(user: PolicyUser, studentId: string): Promise<void> {
     if (this.isAdmin(user)) return;

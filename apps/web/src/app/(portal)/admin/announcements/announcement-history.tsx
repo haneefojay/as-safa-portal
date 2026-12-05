@@ -25,7 +25,7 @@ const NO_FILTERS = [] as const;
  * FE-6.3 history: each announcement with its date, sender, parents and text counts. A list, not
  * a table: the message is the content and reads better full width on a phone.
  */
-export function AnnouncementHistory() {
+export function AnnouncementHistory({ canSend }: { canSend: boolean }) {
   const { page, update } = useListParams(NO_FILTERS);
   const query = useQuery({
     queryKey: [ANNOUNCEMENTS_QUERY_ROOT, 'list', page],
@@ -60,11 +60,17 @@ export function AnnouncementHistory() {
       <EmptyState
         icon={<Megaphone />}
         title="No announcements sent yet."
-        description="Send one text to every parent: a holiday, a resumption date, a meeting."
+        description={
+          canSend
+            ? 'Send one text to every parent: a holiday, a resumption date, a meeting.'
+            : 'Announcements the Super Admin sends to parents appear here.'
+        }
         action={
-          <Button asChild>
-            <Link href="/admin/announcements/new">New announcement</Link>
-          </Button>
+          canSend ? (
+            <Button asChild>
+              <Link href="/admin/announcements/new">New announcement</Link>
+            </Button>
+          ) : undefined
         }
       />
     );

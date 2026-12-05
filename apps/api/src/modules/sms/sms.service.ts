@@ -328,9 +328,11 @@ export class SmsService {
    * Re-queue one FAILED text. UNDELIVERABLE means the number itself was refused: correct it,
    * then resend the results link (new token, current number), so it is not retried here.
    */
-  async retry(id: string): Promise<SmsLogItem> {
+  /** `assertKind` lets the caller refuse a kind (announcements are Super Admin only, Q11). */
+  async retry(id: string, assertKind?: (kind: SmsKind) => void): Promise<SmsLogItem> {
     const row = await this.prisma.smsLog.findUnique({ where: { id } });
     if (!row) throw notFound();
+    assertKind?.(row.kind);
     if (row.status !== 'FAILED') throw notRetryable(row);
     await this.markForRetry([id]);
     await this.requeue([id]);

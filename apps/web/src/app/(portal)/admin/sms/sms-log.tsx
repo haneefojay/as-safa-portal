@@ -60,7 +60,7 @@ const isKind = (value: string): value is SmsKind =>
  * class's texts, an announcement) and shows as a chip. Retry per failed row, or every failed
  * text of that publication or announcement.
  */
-export function SmsLog() {
+export function SmsLog({ canSendAnnouncements }: { canSendAnnouncements: boolean }) {
   const { values, page, update } = useListParams(FILTER_KEYS);
   const kind = isKind(values.kind) ? values.kind : undefined;
   const filtered = Boolean(
@@ -132,7 +132,7 @@ export function SmsLog() {
         cell: ({ row }) => (
           <span className="grid justify-items-start gap-2">
             <SmsStatusCell item={row.original} />
-            <SmsRowAction item={row.original} />
+            <SmsRowAction item={row.original} canSendAnnouncements={canSendAnnouncements} />
           </span>
         ),
       },
@@ -143,7 +143,7 @@ export function SmsLog() {
         cell: ({ row }) => <span className="tabular-nums">{row.original.attempts}</span>,
       },
     ],
-    [],
+    [canSendAnnouncements],
   );
 
   return (
@@ -203,7 +203,7 @@ export function SmsLog() {
               <span className="sr-only">Show all texts</span>
             </button>
           </span>
-          {source && summary.data ? (
+          {source && summary.data && (source.kind === 'RESULTS_LINK' || canSendAnnouncements) ? (
             <RetryFailedButton
               kind={source.kind}
               sourceId={source.sourceId}

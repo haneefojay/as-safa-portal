@@ -29,7 +29,10 @@ class AnnouncementDto extends createZodDto(announcementSchema) {}
 class AnnouncementListQueryDto extends createZodDto(announcementListQuerySchema) {}
 class AnnouncementListDto extends createZodDto(announcementListSchema) {}
 
-/** BE-6.4: SMS announcements to parents (Q11: Admins only). */
+/**
+ * BE-6.4: SMS announcements to parents. Admins see the history; only the Super Admin previews
+ * and sends (Q11, Haneef 5 Dec 2026).
+ */
 @ApiTags('sms')
 @Roles('ADMIN', 'SUPER_ADMIN')
 @Controller('announcements')
@@ -37,6 +40,7 @@ export class AnnouncementsController {
   constructor(private readonly announcements: AnnouncementsService) {}
 
   @Post('preview')
+  @Roles('SUPER_ADMIN')
   @HttpCode(200)
   @ApiOperation({ summary: 'The text as it will be sent, its SMS units and the recipients' })
   @ZodResponse({ type: AnnouncementPreviewDto })
@@ -45,6 +49,7 @@ export class AnnouncementsController {
   }
 
   @Post()
+  @Roles('SUPER_ADMIN')
   @ApiHeader({ name: 'Idempotency-Key', required: true, description: 'A UUID; reuse it on retry' })
   @ApiOperation({ summary: 'Send an announcement to every parent (one text per phone)' })
   @ZodResponse({ status: 201, type: AnnouncementDto })

@@ -23,10 +23,16 @@ import {
   smsRetryFailedResponseSchema,
   smsStatusCountsSchema,
 } from '@asafa/shared';
-import { Public, Roles, SkipCsrf } from '../../common/decorators/auth.decorators';
+import {
+  type AuthContext,
+  CurrentUser,
+  Public,
+  Roles,
+  SkipCsrf,
+} from '../../common/decorators/auth.decorators';
 import { EnvService } from '../../config/env.service';
 import { AppException } from '../../infra/http/app.exception';
-import { notFound } from '../auth/policy.service';
+import { notFound, PolicyService } from '../auth/policy.service';
 import { SMS_PROVIDER, type SmsProvider } from './providers/sms-provider';
 import { SmsSendService } from './sms-send.service';
 import { SmsService } from './sms.service';
@@ -50,6 +56,7 @@ export class SmsLogsController {
   constructor(
     private readonly sms: SmsService,
     @Inject(SMS_PROVIDER) private readonly provider: SmsProvider,
+    private readonly policy: PolicyService,
   ) {}
 
   @Get('sms-logs')
@@ -70,7 +77,11 @@ export class SmsLogsController {
   @HttpCode(200)
   @ApiOperation({ summary: 'Re-queue every FAILED text of one publish or announcement' })
   @ZodResponse({ type: SmsRetryFailedResponseDto })
-  async retryFailed(@Body() body: SmsRetryFailedRequestDto): Promise<SmsRetryFailedResponseDto> {
+  async retryFailed(
+    @CurrentUser() user: AuthContext,
+    @Body() body: SmsRetryFailedRequestDto,
+  ): Promise<SmsRetryFailedResponseDto> {
+    if (body.kind === 'ANNOUNCEMENT') this.policy.assertCanSendAnnouncements(user);
     return { requeued: await this.sms.retryFailed(body.kind, body.sourceId) };
   }
 
@@ -78,8 +89,10 @@ export class SmsLogsController {
   @HttpCode(200)
   @ApiOperation({ summary: 'Re-queue one FAILED text (409 SMS_NOT_RETRYABLE otherwise)' })
   @ZodResponse({ type: SmsLogItemDto })
-  retry(@Param('id', uuid) id: string): Promise<SmsLogItemDto> {
-    return this.sms.retry(id);
+  retry(@CurrentUser() user: AuthContext, @Param('id', uuid) id: string): Promise<SmsLogItemDto> {
+    return this.sms.retry(id, (kind) => {
+      if (kind === 'ANNOUNCEMENT') this.policy.assertCanSendAnnouncements(user);
+    });
   }
 
   @Get('sms/balance')
