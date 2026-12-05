@@ -195,6 +195,17 @@ export async function auditEntityLabels(
     }
   });
 
+  when(AuditEntity.ANNOUNCEMENT, async (in_) => {
+    const announcements = await prisma.announcement.findMany({
+      where: { id: { in: in_ } },
+      select: { id: true, message: true },
+    });
+    for (const a of announcements) {
+      const text = a.message.length > 60 ? `${a.message.slice(0, 57)}...` : a.message;
+      put(AuditEntity.ANNOUNCEMENT, a.id, `"${text}"`);
+    }
+  });
+
   when(AuditEntity.IMPORT_BATCH, async (in_) => {
     const batches = await prisma.importBatch.findMany({
       where: { id: { in: in_ } },

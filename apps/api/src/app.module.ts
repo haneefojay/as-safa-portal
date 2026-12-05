@@ -21,6 +21,7 @@ import { HealthModule } from './modules/health/health.module';
 import { ImportsModule } from './modules/imports/imports.module';
 import { MeModule } from './modules/me/me.module';
 import { ParentLinksModule } from './modules/parent-links/parent-links.module';
+import { AnnouncementsModule } from './modules/announcements/announcements.module';
 import { JobsModule } from './modules/jobs/jobs.module';
 import { ReportCardsModule } from './modules/report-cards/report-cards.module';
 import { ResultsModule } from './modules/results/results.module';
@@ -57,6 +58,7 @@ import { UsersModule } from './modules/users/users.module';
     ReportCardsModule,
     SmsModule,
     ParentLinksModule,
+    AnnouncementsModule,
     JobsModule,
   ],
   providers: [

@@ -150,6 +150,7 @@ const ENTITY_LABELS: Record<string, string> = {
   [E.TERM_COMMENT]: 'Report comment',
   [E.RESULT_PUBLICATION]: 'Class results',
   [E.PARENT_LINK]: 'Parent results link',
+  [E.ANNOUNCEMENT]: 'Announcement',
 };
 
 /**

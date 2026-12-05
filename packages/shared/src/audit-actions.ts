@@ -61,6 +61,7 @@ export const AuditEntity = {
   TERM_COMMENT: 'TermComment',
   RESULT_PUBLICATION: 'ResultPublication',
   PARENT_LINK: 'ParentLink',
+  ANNOUNCEMENT: 'Announcement',
 } as const;
 
 export type AuditEntity = (typeof AuditEntity)[keyof typeof AuditEntity];

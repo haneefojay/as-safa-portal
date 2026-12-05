@@ -31,3 +31,4 @@ export * from './schemas/jobs.js';
 export * from './sms.js';
 export * from './schemas/sms.js';
 export * from './schemas/parent-links.js';
+export * from './schemas/announcements.js';
