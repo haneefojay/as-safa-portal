@@ -16,6 +16,7 @@ import {
   type BulkReportCardsProgress,
   PDF_JOBS,
 } from '../report-cards/bulk-report-cards';
+import { onTermRoster } from '../results/results-scope';
 
 type BulkJob = Job<BulkReportCardsJobData, { count: number; key: string }>;
 
@@ -69,9 +70,9 @@ export class JobsService {
     );
     if (existing?.id) return { jobId: existing.id };
 
-    // Same roster rule as the report cards (results-scope loadClassRoster).
+    // Same roster rule as the report cards (results-scope onTermRoster, Q30).
     const total = await this.prisma.enrollment.count({
-      where: { classId, sessionId: term.sessionId, student: { status: { not: 'WITHDRAWN' } } },
+      where: { classId, sessionId: term.sessionId, ...onTermRoster(termId) },
     });
     if (total === 0) {
       throw new AppException(409, ErrorCode.CONFLICT, 'This class has no students to print.');

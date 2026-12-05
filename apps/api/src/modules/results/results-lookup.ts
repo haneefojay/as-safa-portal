@@ -3,7 +3,7 @@ import { AuditAction, AuditEntity, type ClassLevel, isSubjectSelectionLevel } fr
 import { type Prisma } from '../../generated/prisma/client';
 import { type PrismaService, type Tx } from '../../infra/prisma/prisma.service';
 import { type AuditActor, AuditService } from '../audit/audit.service';
-import { COMPLETE_RESULT } from './results-scope';
+import { COMPLETE_RESULT, onTermRoster } from './results-scope';
 
 type Db = PrismaService | Tx;
 
@@ -107,7 +107,7 @@ export class ResultsLookup {
     const offering: Prisma.EnrollmentWhereInput = {
       classId: scope.classId,
       sessionId: scope.sessionId,
-      student: { status: { not: 'WITHDRAWN' } },
+      ...onTermRoster(scope.termId),
       ...(isSubjectSelectionLevel(scope.level)
         ? { subjects: { some: { subjectId: scope.subjectId } } }
         : {}),
