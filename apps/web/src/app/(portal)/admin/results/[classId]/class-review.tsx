@@ -20,6 +20,7 @@ import { formatAverage, formatPosition } from '@/lib/results';
 import { cn } from '@/lib/utils';
 import { PublishClassDialog, UnpublishDialog } from '../publish-dialogs';
 import { EditWindowCard } from './edit-window-card';
+import { ReportCardsCard } from './report-cards-card';
 import type { ReviewData } from './page';
 
 function PublicationNotice({ publication }: { publication: Publication }) {
@@ -153,6 +154,15 @@ export function ClassReview({
             </div>
           </CardContent>
         </Card>
+
+        <ReportCardsCard
+          classId={review.classId}
+          termId={review.term.id}
+          className={review.className}
+          term={term}
+          studentCount={review.students.length}
+          broadsheetHref={`/admin/results/${review.classId}/broadsheet${termQuery}`}
+        />
 
         {!review.term.isActive && !published ? (
           <EditWindowCard

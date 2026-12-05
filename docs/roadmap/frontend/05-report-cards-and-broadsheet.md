@@ -7,6 +7,12 @@
 - **Carried over from FE-4 (5 Dec 2026), do not miss:**
   - FE-5.1 (`ReportCard`) was built early, inside FE-4.3. Reuse it; do not rebuild it.
   - The Admin report card preview, `/admin/results/[classId]/students/[enrollmentId]` (FE-4.3), has no "Download PDF" yet because BE-5.1's PDF endpoint did not exist. Add the button there once BE-5.1 is built (the page carries a `TODO(FE-5)`), alongside the student page's download in FE-5.2.
+- **Notes from the build (5 Dec 2026):**
+  - FE-5.4 uses its own `BroadsheetTable`, not the shared `DataTable`: the broadsheet needs footer rows, a two-row header for Test 1/Test 2/Exam and a sticky name column, and must stay a scrollable table on phones rather than becoming cards. Detail and sort are URL parameters, so the page needs no client JavaScript.
+  - Failing totals: the class level's lowest grade band (Q29).
+  - FE-5.2: students can read only the active term's name, so a non-active unpublished term says "These results are not published yet." rather than naming the term.
+  - FE-5.3: "Print all report cards" and "Open broadsheet" sit in a "Report cards and broadsheet" card on the class review page.
+  - Browser printing of the report card got tighter print-only rows (`globals.css`), so a 16-subject JSS card fits one A4 page.
 
 ---
 

@@ -1,20 +1,20 @@
-import type { OwnStudentProfile } from '@asafa/shared';
-import { ClipboardList } from 'lucide-react';
+import type { MyResults, OwnStudentProfile } from '@asafa/shared';
 import type { Metadata } from 'next';
-import { EmptyState } from '@/components/empty-state';
 import { PageHeader } from '@/components/page-header';
 import { Card, CardContent } from '@/components/ui/card';
 import { termLabel } from '@/lib/academic';
 import { apiServer, getAcademicContext } from '@/lib/api-server';
 import { fullName } from '@/lib/names';
+import { ResultsList } from './results/results-list';
 
 export const metadata: Metadata = { title: 'Student home' };
 
-/** FE-1.2: who you are and your results (the list is filled in FE-5). */
+/** FE-1.2: who you are; FE-5.2: your published results. */
 export default async function StudentHomePage() {
-  const [student, context] = await Promise.all([
+  const [student, context, results] = await Promise.all([
     apiServer<OwnStudentProfile>('/me/student'),
     getAcademicContext(),
+    apiServer<MyResults>('/me/results'),
   ]);
   const enrollment = student.currentEnrollment;
 
@@ -52,12 +52,7 @@ export default async function StudentHomePage() {
           <h2 id="my-results" className="text-h2">
             My results
           </h2>
-          {/* FE-5 lists each published term here. */}
-          <EmptyState
-            icon={<ClipboardList />}
-            title="No results yet."
-            description="Your results appear here when the school publishes them."
-          />
+          <ResultsList items={results.items} headingLevel="h3" />
         </section>
       </div>
     </>

@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { ReportCard } from '@/components/report-card/report-card';
+import { reportCardFileName } from '@/components/report-card/file-name';
+import { ReportCardActions } from '@/components/report-card/report-card-actions';
 import { Button } from '@/components/ui/button';
 import { isApiError } from '@/lib/api-client';
 import { apiServer, getAcademicContext } from '@/lib/api-server';
@@ -46,8 +48,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 /**
  * FE-4.3 report card preview: the card as students and parents will see it, with a DRAFT ribbon
  * until published, and Previous/Next to page through the class in the review's order.
- * TODO(FE-5): add "Download PDF" here once BE-5.1's report card PDF endpoint exists (see the
- * carried-over list in docs/roadmap/frontend/05-report-cards-and-broadsheet.md).
+ * FE-5: Download PDF (BE-5.1; watermarked "DRAFT" until published) and Print.
  */
 export default async function ReportCardPreviewPage({ params, searchParams }: Props) {
   const { classId, enrollmentId } = await params;
@@ -101,6 +102,10 @@ export default async function ReportCardPreviewPage({ params, searchParams }: Pr
           ) : null}
         </div>
       </nav>
+      <ReportCardActions
+        pdfPath={`/report-cards/${encodeURIComponent(enrollmentId)}/${encodeURIComponent(termId)}/pdf`}
+        fallbackName={reportCardFileName(card)}
+      />
       <ReportCard card={card} />
     </div>
   );
