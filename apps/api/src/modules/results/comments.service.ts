@@ -61,7 +61,7 @@ export class CommentsService {
 
   async get(auth: AuthContext, scope: { classId: string; termId: string }): Promise<ClassComments> {
     const term = await this.policy.assertCanViewComments(auth, scope);
-    const roster = await loadClassRoster(this.prisma, scope.classId, term.sessionId);
+    const roster = await loadClassRoster(this.prisma, scope.classId, term);
     const [rows, showPrincipalComment, publication] = await Promise.all([
       this.rows(this.prisma, roster, term),
       this.settings.get('reportCard.showPrincipalComment'),
@@ -157,7 +157,7 @@ export class CommentsService {
       now: Date,
     ) => Omit<Prisma.TermCommentUncheckedCreateInput, 'enrollmentId' | 'termId'>,
   ): Promise<SaveCommentsResponse> {
-    const roster = await loadClassRoster(tx, scope.classId, term.sessionId);
+    const roster = await loadClassRoster(tx, scope.classId, term);
     const inClass = new Set(roster.students.map((s) => s.enrollmentId));
     const outsiders: ErrorDetail[] = rows.flatMap((row, index) =>
       inClass.has(row.enrollmentId)

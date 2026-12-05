@@ -48,7 +48,7 @@
 - Validation: whole numbers only (Q18), ranges from `scoring.ts`, a component cannot be both scored and ABS. Partial rows allowed (save as you go).
 - Save in one transaction: upsert results, write one `score.changed` audit row per changed result with before/after (skip unchanged rows; no audit noise).
 - Optimistic concurrency: each row carries `updatedAt` from the GET; if the DB row changed since, return 409 `STALE_ROW` listing those rows (the UI reloads them). The whole save is rejected, so the UI resends the other rows. Prevents two tabs overwriting each other.
-- Students whose status is WITHDRAWN are left off score sheets and completeness counts (working default, 4 Dec 2026).
+- Students whose status is WITHDRAWN are left off score sheets and completeness counts (working default, 4 Dec 2026), except in a term where they already have a published report card: there they stay on the score sheets, comments, review, broadsheet and report cards, so published positions and averages never change (Q30, Haneef, 5 Dec 2026).
 - Response: the saved rows recomputed (total, grade, complete) so the UI can trust the server.
 - Admin read access: Admins can view any score sheet; they cannot PUT (brief §4).
 - `GET /me/assignments` (BE-2.3) now includes `{ entered, total }` completion for the active term.
@@ -119,7 +119,7 @@ Built on 4 Dec 2026: the shape is `reportCardSchema` in `packages/shared/src/sch
 | GET | `/me/results` | STUDENT | List of terms with published results (session, term, class) |
 | GET | `/me/results/:termId` | STUDENT | Published report card view model for that term |
 
-**Rules:** only PUBLISHED; unpublished or never published → 404. Graduated students keep access (Q17). Built on 4 Dec 2026: the list gives `termId`, `termName`, `sessionName`, `className`, `publishedAt`, newest session and term first; both routes serve the snapshot of the current published version only (a student left out of a republish, e.g. withdrawn, no longer sees the older version). The enrollment always comes from the session, never from the client.
+**Rules:** only PUBLISHED; unpublished or never published → 404. Graduated students keep access (Q17). Built on 4 Dec 2026: the list gives `termId`, `termName`, `sessionName`, `className`, `publishedAt`, newest session and term first; both routes serve the snapshot of the current published version only (a student left out of a republish no longer sees the older version; since Q30 a withdrawn student is kept in a republish of a term they were published in). The enrollment always comes from the session, never from the client.
 
 **Tests:** student cannot fetch another student's report card by any route (try `/report-cards/:otherEnrollment/:term` → 404); unpublished → 404.
 

@@ -113,7 +113,7 @@ export class PublishSmsService {
         where: { id: { in: enrollmentIds } },
         select: {
           id: true,
-          student: { select: { firstName: true, lastName: true, parentPhone: true } },
+          student: { select: { firstName: true, lastName: true, parentPhone: true, status: true } },
         },
       }),
     ]);
@@ -128,7 +128,9 @@ export class PublishSmsService {
     const plan: PublishSmsPlan = { texts: [], skipped: [] };
     for (const enrollmentId of enrollmentIds) {
       const student = byId.get(enrollmentId);
-      if (!student) continue;
+      // Q30: a withdrawn student stays in a published term's report cards, but their parent is
+      // not texted when the term is republished.
+      if (!student || student.status === 'WITHDRAWN') continue;
       const reason = changed.get(enrollmentId) ?? null;
       const template: ResultsTemplateKind | null = !texted.has(enrollmentId)
         ? 'READY'

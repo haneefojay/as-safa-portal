@@ -132,7 +132,7 @@ export class ReportCardService {
     db: Db = this.prisma,
   ): Promise<ClassReportCards> {
     const term = await loadTerm(db, termId);
-    const roster = await loadClassRoster(db, classId, term.sessionId);
+    const roster = await loadClassRoster(db, classId, term);
     const [results, bands, settings, school, commentRows] = await Promise.all([
       loadClassResults(db, roster, termId),
       this.bands.forLevel(roster.level, db),
