@@ -10,3 +10,6 @@ export const SEED_TEACHER_PASSWORD = process.env.SEED_SUPERADMIN_PASSWORD;
 
 /** Class teacher of Primary 3 and 4, teaching all their subjects (seed-school.ts). */
 export const PRIMARY_4_TEACHER = 'ASA-T011';
+
+/** Seeded students share the seed password too; their login ID is the Admission Number. */
+export const SEED_STUDENT_PASSWORD = process.env.SEED_SUPERADMIN_PASSWORD;

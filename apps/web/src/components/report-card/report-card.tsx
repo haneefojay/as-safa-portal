@@ -37,10 +37,11 @@ export function ReportCard({ card, draft, compact = false, className }: ReportCa
 
   return (
     <article
+      data-report-card
       aria-label={`${title} for ${card.student.otherNames} ${card.student.surname}`}
       className={cn(
         'relative overflow-hidden rounded-lg border border-line bg-paper text-ink-900 shadow-1',
-        'print:overflow-visible print:rounded-none print:border-0 print:shadow-none',
+        'print:overflow-visible print:rounded-none print:border-0 print:p-0 print:shadow-none',
         compact ? 'p-4' : 'p-4 sm:p-8',
         className,
       )}

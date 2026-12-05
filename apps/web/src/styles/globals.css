@@ -196,4 +196,26 @@
   th {
     break-inside: avoid;
   }
+
+  /*
+   * Report card (FE-5 exit criterion): one A4 page, like the PDF (BE-5.1), for a typical class
+   * of 12 to 16 subjects. Tighter rows, no wrapped scores or remarks, less space between parts.
+   */
+  [data-report-card] table {
+    font-size: 9pt;
+    line-height: 1.25;
+  }
+
+  [data-report-card] table :is(th, td) {
+    padding-top: 0.2rem;
+    padding-bottom: 0.2rem;
+  }
+
+  [data-report-card] tbody td {
+    white-space: nowrap;
+  }
+
+  [data-report-card] > :is(h2, dl, table, section) {
+    margin-top: 0.6rem;
+  }
 }
