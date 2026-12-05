@@ -131,8 +131,8 @@ Tick when merged to `main`.
 | BE-6.2 Parent links | [x] | | FE-6.2 SMS log | [x] |
 | BE-6.3 Publish SMS | [x] | | FE-6.3 Announcements | [x] |
 | BE-6.4 Announcements | [x] | | | |
-| BE-7.1 Decisions | [ ] | | FE-7.1 Promotion | [ ] |
-| BE-7.2 Rollover | [ ] | | FE-7.2 Rollover | [ ] |
+| BE-7.1 Decisions | [x] | | FE-7.1 Promotion | [ ] |
+| BE-7.2 Rollover | [x] | | FE-7.2 Rollover | [ ] |
 | BE-8.1 News | [ ] | | FE-8.1 Site pages | [ ] |
 | BE-8.2 Enquiries | [ ] | | FE-8.2 Enquiry form | [ ] |
 | | | | FE-8.3 News admin | [ ] |

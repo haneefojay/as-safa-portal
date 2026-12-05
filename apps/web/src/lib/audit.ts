@@ -35,6 +35,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   [A.RESULTS_UNPUBLISHED]: 'Results unpublished',
   [A.RESULTS_EDIT_WINDOW_GRANTED]: 'Past-term corrections allowed',
   [A.PROMOTION_RECORDED]: 'Promotion recorded',
+  [A.PROMOTION_APPLIED]: 'Rollover applied',
   [A.ANNOUNCEMENT_SENT]: 'Announcement sent',
   [A.PARENT_LINK_RESENT]: 'Results link resent',
   [A.IMPORT_COMMITTED]: 'Import completed',

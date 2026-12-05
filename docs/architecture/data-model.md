@@ -28,7 +28,7 @@ Conventions: UUID primary keys (`id`), `createdAt` and `updatedAt` on every tabl
 | **ClassSubject** | `classId`, `sessionId`, `subjectId`, `sortOrder` | unique (classId, sessionId, subjectId). Order on report card |
 | **SubjectGroup** | `classId`, `sessionId`, `name` | SS only. unique (classId, sessionId, name). A subject is in at most one group per class + session (checked in the service) |
 | **SubjectGroupMember** | `groupId`, `subjectId` | unique (groupId, subjectId) |
-| **Enrollment** | `studentId`, `sessionId`, `classId`, `departmentId?`, `status` (ACTIVE, COMPLETED) | unique (studentId, sessionId). Index (sessionId, classId) |
+| **Enrollment** | `studentId`, `sessionId`, `classId`, `departmentId?`, `status` (ACTIVE, COMPLETED) | unique (studentId, sessionId). Index (sessionId, classId). The rollover (BE-7.2) marks source enrollments COMPLETED and creates the next session's; an SS enrollment it creates from a non-SS class (JSS3 → SS1) has no department until the Admin sets it (Haneef, 5 Dec 2026) |
 | **StudentSubject** | `enrollmentId`, `subjectId` | SS only. unique (enrollmentId, subjectId) |
 | **TeachingAssignment** | `teacherId`, `classId`, `subjectId`, `sessionId`, `startedAt`, `endedAt?` | partial unique (classId, subjectId, sessionId) where endedAt is null. Index (teacherId, sessionId) |
 | **ClassTeacherAssignment** | `teacherId`, `classId`, `sessionId`, `startedAt`, `endedAt?` | partial unique (classId, sessionId) where endedAt is null |
@@ -55,7 +55,7 @@ Conventions: UUID primary keys (`id`), `createdAt` and `updatedAt` on every tabl
 
 | Table | Key columns | Notes |
 |---|---|---|
-| **PromotionDecision** | `enrollmentId` unique, `outcome` (PROMOTED, REPEATED, GRADUATED, WITHDRAWN), `nextClassId?`, `decidedById`, `appliedAt?` | |
+| **PromotionDecision** | `enrollmentId` unique (FK Enrollment), `outcome` (PROMOTED, REPEATED, GRADUATED, WITHDRAWN), `nextClassId?` (FK SchoolClass), `decidedById` (FK User), `appliedAt?` | PROMOTED and REPEATED have a next class (REPEATED defaults to the same class); GRADUATED and WITHDRAWN have none. Editable until the rollover sets `appliedAt`. Index (nextClassId). Added in BE-7 |
 | **ImportBatch** | `type` (STUDENTS, TEACHERS), `status` (STAGED, COMMITTED, EXPIRED), `fileName`, `sheetName`, `rows jsonb?`, `summary jsonb`, `createdById`, `expiresAt`, `commitMode?`, `commitResult jsonb?`, `committedAt?`, `committedById?`, `credentialsAvailableUntil?`, `credentialsDownloadedAt?`, `credentialsDownloadedById?` | Index (status, expiresAt), (createdAt). `rows` holds personal data: set to null at `expiresAt` (24 h) for STAGED and COMMITTED batches (BE-3) |
 | **AuditLog** | `at`, `actorUserId?`, `actorRole?`, `action`, `entityType`, `entityId?`, `before jsonb?`, `after jsonb?`, `ip?`, `requestId?`, `meta jsonb?` | Append only (ADR-0009) |
 | **IdempotencyKey** | `key`, `userId`, `route`, `requestHash`, `responseStatus?`, `responseBody jsonb?`, `expiresAt` | Unique (userId, route, key). 24 h; deleted hourly by the maintenance job. Added in BE-3 |
