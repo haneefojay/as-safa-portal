@@ -5,7 +5,7 @@ vi.mock('@/lib/parent-results', () => ({ PARENT_VERIFY_COOKIE: 'asafa_plv', veri
 
 const { POST } = await import('./route');
 
-const TOKEN = 'Ab3dEf6hIj9kLm2nOp5qRs';
+const TOKEN = 'TestParentLinkToken000';
 
 function post(fields: Record<string, string>) {
   return POST(

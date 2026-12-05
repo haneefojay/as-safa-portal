@@ -22,7 +22,7 @@ const {
   PARENT_VERIFY_COOKIE,
 } = await import('./parent-results');
 
-const TOKEN = 'Ab3dEf6hIj9kLm2nOp5qRs';
+const TOKEN = 'TestParentLinkToken000';
 const fetchMock = vi.fn<typeof fetch>();
 
 beforeEach(() => {
