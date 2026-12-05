@@ -12,22 +12,27 @@ import { PrismaService } from '../infra/prisma/prisma.service';
 import { JobQueue } from '../infra/queue/job-queue.service';
 import { RedisService } from '../infra/redis/redis.service';
 import { expireImportBatches } from '../modules/imports/import-expiry';
+import { SmsService } from '../modules/sms/sms.service';
 import { expireTmpFiles } from './tmp-expiry';
 
 export const MAINTENANCE_JOBS = {
   IMPORTS_EXPIRE: 'imports.expire',
   TMP_EXPIRE: 'tmp.expire',
+  SMS_RECOVER: 'sms.recover',
 } as const;
 
 /** Repeating maintenance jobs: name → cron pattern (server time is UTC). */
 const SCHEDULES: Record<string, string> = {
   [MAINTENANCE_JOBS.IMPORTS_EXPIRE]: '0 * * * *',
   [MAINTENANCE_JOBS.TMP_EXPIRE]: '30 * * * *',
+  // ADR-0013: re-queue SMS rows stuck PENDING or QUEUED.
+  [MAINTENANCE_JOBS.SMS_RECOVER]: '*/5 * * * *',
 };
 
 /**
  * The `maintenance` queue's processor. Schedules are upserted on start, so deploying a
- * changed pattern replaces the old one. Jobs only delete expired data, so a repeat is harmless.
+ * changed pattern replaces the old one. Jobs only delete expired data or re-queue stuck SMS rows
+ * (which the SMS worker re-checks before sending), so a repeat is harmless.
  */
 @Injectable()
 export class MaintenanceProcessor implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -42,6 +47,7 @@ export class MaintenanceProcessor implements OnApplicationBootstrap, OnApplicati
     private readonly queue: JobQueue,
     private readonly idempotency: IdempotencyService,
     private readonly storage: FileStorage,
+    private readonly sms: SmsService,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -70,6 +76,11 @@ export class MaintenanceProcessor implements OnApplicationBootstrap, OnApplicati
       case MAINTENANCE_JOBS.TMP_EXPIRE: {
         const result = { tmpFiles: await expireTmpFiles(this.storage) };
         this.logger.log(result, 'tmp.expire done');
+        return result;
+      }
+      case MAINTENANCE_JOBS.SMS_RECOVER: {
+        const result = await this.sms.recoverStuck();
+        if (result.checked > 0) this.logger.log(result, 'sms.recover done');
         return result;
       }
       default:

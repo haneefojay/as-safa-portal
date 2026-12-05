@@ -10,6 +10,7 @@ import { type Request, type Response } from 'express';
 import { ZodValidationException } from 'nestjs-zod';
 import { ZodError } from 'zod';
 import { type ApiError, ErrorCode, type ErrorDetail } from '@asafa/shared';
+import { safeLogUrl } from '../logging/safe-log-url';
 import { AppException } from './app.exception';
 
 interface Mapped {
@@ -142,7 +143,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     if (mapped.status >= 500) {
       this.logger.error(
-        { err: exception, requestId, path: req.path },
+        { err: exception, requestId, path: safeLogUrl(req.path) },
         'Unhandled error while processing request',
       );
     }

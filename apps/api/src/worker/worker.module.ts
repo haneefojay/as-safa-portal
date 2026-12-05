@@ -10,9 +10,11 @@ import { AuditService } from '../modules/audit/audit.service';
 import { ReportCardService } from '../modules/report-cards/report-card.service';
 import { GradeBandsService } from '../modules/settings/grade-bands.service';
 import { SettingsService } from '../modules/settings/settings.service';
+import { SmsCoreModule } from '../modules/sms/sms-core.module';
 import { HeartbeatService } from './heartbeat.service';
 import { MaintenanceProcessor } from './maintenance.processor';
 import { PdfProcessor } from './pdf.processor';
+import { SmsProcessor } from './sms.processor';
 
 /** BullMQ processors are registered here as feature phases add them (sms, pdf, exports, maintenance). */
 @Module({
@@ -24,11 +26,13 @@ import { PdfProcessor } from './pdf.processor';
     QueueModule,
     IdempotencyModule,
     StorageModule,
+    SmsCoreModule,
   ],
   providers: [
     HeartbeatService,
     MaintenanceProcessor,
     PdfProcessor,
+    SmsProcessor,
     // Report card building (no controllers in the worker).
     ReportCardService,
     SettingsService,
