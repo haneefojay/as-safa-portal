@@ -46,7 +46,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 /**
  * FE-4.3 report card preview: the card as students and parents will see it, with a DRAFT ribbon
  * until published, and Previous/Next to page through the class in the review's order.
- * Download PDF arrives with BE-5.1.
+ * TODO(FE-5): add "Download PDF" here once BE-5.1's report card PDF endpoint exists (see the
+ * carried-over list in docs/roadmap/frontend/05-report-cards-and-broadsheet.md).
  */
 export default async function ReportCardPreviewPage({ params, searchParams }: Props) {
   const { classId, enrollmentId } = await params;

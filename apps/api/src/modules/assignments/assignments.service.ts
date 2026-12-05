@@ -11,6 +11,7 @@ import {
   type HandoverResponse,
   type MyAssignments,
   type MyClassTeacher,
+  type MyEditWindow,
   type Paginated,
   type SetClassTeacherRequest,
   type SetClassTeacherResponse,
@@ -359,7 +360,8 @@ export class AssignmentsService {
       this.academic.currentSession(this.prisma),
       this.prisma.term.findFirst({ where: { isActive: true } }),
     ]);
-    if (!session) return { session: null, activeTerm: null, items: [] };
+    const editWindows = await this.myEditWindows(teacher.id);
+    if (!session) return { session: null, activeTerm: null, items: [], editWindows };
     const rows = await this.prisma.teachingAssignment.findMany({
       where: { teacherId: teacher.id, sessionId: session.id, endedAt: null },
       include: { schoolClass: true, subject: true },
@@ -400,7 +402,62 @@ export class AssignmentsService {
       session: toSessionSummary(session),
       activeTerm: activeTerm && activeTerm.sessionId === session.id ? toTerm(activeTerm) : null,
       items,
+      editWindows,
     };
+  }
+
+  /**
+   * Q28: past terms an Admin reopened for corrections, in classes where this teacher still holds
+   * a teaching or class-teacher assignment for that term's session. Mirrors the edit checks in
+   * PolicyService and `lockState` (published = locked; active terms are not "windows").
+   */
+  private async myEditWindows(teacherId: string): Promise<MyEditWindow[]> {
+    const publications = await this.prisma.resultPublication.findMany({
+      where: {
+        editableUntil: { gt: new Date() },
+        status: { not: 'PUBLISHED' },
+        term: { isActive: false },
+      },
+      include: { schoolClass: true, term: { include: { session: true } } },
+      orderBy: [{ editableUntil: 'asc' }, { schoolClass: { sortOrder: 'asc' } }],
+    });
+    if (publications.length === 0) return [];
+    const windows = await Promise.all(
+      publications.map(async (publication) => {
+        const scope = {
+          teacherId,
+          classId: publication.classId,
+          sessionId: publication.term.sessionId,
+          endedAt: null,
+        };
+        const [teaching, classTeacher] = await Promise.all([
+          this.prisma.teachingAssignment.findMany({
+            where: scope,
+            include: { subject: true },
+            orderBy: { subject: { name: 'asc' } },
+          }),
+          this.prisma.classTeacherAssignment.findFirst({ where: scope }),
+        ]);
+        if (teaching.length === 0 && !classTeacher) return null;
+        return {
+          classId: publication.classId,
+          className: publication.schoolClass.name,
+          term: {
+            id: publication.termId,
+            name: publication.term.name,
+            sessionName: publication.term.session.name,
+          },
+          // Non-null: filtered by `editableUntil > now` above.
+          editableUntil: (publication.editableUntil as Date).toISOString(),
+          subjects: teaching.map((row) => ({
+            subjectId: row.subjectId,
+            subjectName: row.subject.name,
+          })),
+          isClassTeacher: classTeacher !== null,
+        };
+      }),
+    );
+    return windows.filter((window): window is MyEditWindow => window !== null);
   }
 
   async myClassTeacher(auth: AuthContext): Promise<MyClassTeacher> {

@@ -51,7 +51,7 @@ describe('PublishClassDialog', () => {
     expect(
       screen.getByText(/34 students\. Students can see their report cards/),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Up to 34 parents, about 34 SMS units/)).toBeInTheDocument();
+    expect(screen.getByText(/34 texts, one to each student’s parent/)).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: /Text parents/ })).toBeChecked();
     expect(publishButton()).toBeDisabled();
     await user.type(screen.getByLabelText(/to confirm/), 'jss2 a');

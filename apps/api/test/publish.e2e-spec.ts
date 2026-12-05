@@ -396,6 +396,56 @@ describe('publish and unpublish (BE-4.5)', () => {
     });
   });
 
+  it('lists open edit windows to the teachers who can use them on GET /me/assignments (Q28)', async () => {
+    const none = await api(app, teacherCookie).get('/me/assignments').expect(200);
+    expect(none.body.editWindows).toEqual([]);
+
+    const until = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+    await api(app, adminCookie)
+      .post(`${base(ctx.classId, ctx.closedTermId)}/edit-window`)
+      .send({ until })
+      .expect(200);
+    // An expired window in the other class is not listed.
+    await prisma.resultPublication.create({
+      data: {
+        classId: ctx.otherClassId,
+        termId: ctx.closedTermId,
+        editableUntil: new Date(Date.now() - 60 * 1000),
+      },
+    });
+
+    const term = { id: ctx.closedTermId, name: 'Second Term', sessionName: expect.any(String) };
+    const subjectTeacher = await api(app, teacherCookie).get('/me/assignments').expect(200);
+    expect(subjectTeacher.body.editWindows).toEqual([
+      {
+        classId: ctx.classId,
+        className: 'JSS2 A',
+        term,
+        editableUntil: until,
+        subjects: [{ subjectId: ctx.math, subjectName: 'Mathematics' }],
+        isClassTeacher: false,
+      },
+    ]);
+    const formTeacher = await api(app, classTeacherCookie).get('/me/assignments').expect(200);
+    expect(formTeacher.body.editWindows).toEqual([
+      expect.objectContaining({ classId: ctx.classId, subjects: [], isClassTeacher: true }),
+    ]);
+
+    // A teacher with no assignment in the class sees nothing.
+    const stranger = await createTeacherUser(prisma);
+    const strangerCookie = await login(app, stranger.loginId, stranger.password);
+    const strangers = await api(app, strangerCookie).get('/me/assignments').expect(200);
+    expect(strangers.body.editWindows).toEqual([]);
+
+    // Once published, the window no longer lets anyone edit, so it is not listed.
+    await prisma.resultPublication.update({
+      where: { classId_termId: { classId: ctx.classId, termId: ctx.closedTermId } },
+      data: { status: 'PUBLISHED', version: 1, publishedAt: new Date(), publishedById: admin.id },
+    });
+    const published = await api(app, teacherCookie).get('/me/assignments').expect(200);
+    expect(published.body.editWindows).toEqual([]);
+  });
+
   it('refuses an edit window while published', async () => {
     await prisma.resultPublication.create({
       data: {

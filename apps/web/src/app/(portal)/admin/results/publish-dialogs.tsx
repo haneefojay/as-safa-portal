@@ -54,9 +54,11 @@ function NotifyParents({
       <div className="grid gap-0.5">
         <Label htmlFor={id}>Text parents a link to the results</Label>
         <p className="text-small text-ink-600">
+          {/* One text per student: each child has their own link (TODO(FE-6): units from the
+              BE-6.3 publish preview, which knows the message length). */}
           {RESULTS_SMS_LIVE
-            ? `Up to ${plural(students, 'parent')} will receive an SMS (about ${plural(students, 'unit')}).`
-            : `Up to ${plural(students, 'parent')}, about ${plural(students, 'SMS unit')}. SMS is not switched on yet, so no texts go out for now.`}
+            ? `${plural(students, 'text')}, one to each student’s parent (at least ${plural(students, 'SMS unit')}).`
+            : `${plural(students, 'text')}, one to each student’s parent. SMS is not switched on yet, so no texts go out for now.`}
         </p>
       </div>
     </div>

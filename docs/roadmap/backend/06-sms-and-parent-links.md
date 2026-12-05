@@ -64,6 +64,8 @@
 
 Skip students whose parent phone is invalid (should not exist after validation) and report them in the publish response as `smsSkipped`.
 
+**Publish SMS preview (added 5 Dec 2026, from FE-4.4).** The tests below refer to a "publish preview" but no endpoint was defined. Add a read-only one for the publish dialog, e.g. `GET /classes/:classId/terms/:termId/publication/sms-preview` (ADMIN, SUPER_ADMIN) → `{ recipients, skipped, encoding, segments, estimatedUnits, sampleMessage, warnings[] }`, with the template rendered for the longest name in the class and a sample link of the real length. Recipients are **one per enrolled, non-withdrawn student** (each child has their own link, so two siblings mean two texts to the same phone; that is intended, unlike announcements in BE-6.4, which dedupe phones). Units = segments × recipients.
+
 **Endpoints:** `GET /classes/:classId/terms/:termId/publication` (BE-4.5) now includes `sms: { pending, sent, delivered, failed, undeliverable, skipped }`.
 
 **Tests:** publishing a 30-student class creates 30 links and 30 SMS rows in the same transaction (force a failure after link creation → nothing persisted); republish with `notifyParents: true` rotates links and sends new SMS; republish with false sends nothing; template longer than 160 chars produces a warning in the publish preview.

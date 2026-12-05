@@ -112,10 +112,27 @@ export const myAssignmentSchema = z.object({
 });
 export type MyAssignment = z.infer<typeof myAssignmentSchema>;
 
+/**
+ * Q28: a past term an Admin reopened for corrections (`editableUntil` in the future, not
+ * published) in a class where this teacher teaches a subject or is the class teacher.
+ */
+export const myEditWindowSchema = z.object({
+  classId: z.uuid(),
+  className: z.string(),
+  term: z.object({ id: z.uuid(), name: z.string(), sessionName: z.string() }),
+  editableUntil: z.string(),
+  /** The subjects this teacher may correct scores for. */
+  subjects: z.array(z.object({ subjectId: z.uuid(), subjectName: z.string() })),
+  /** True when this teacher may also correct the class teacher's comments. */
+  isClassTeacher: z.boolean(),
+});
+export type MyEditWindow = z.infer<typeof myEditWindowSchema>;
+
 export const myAssignmentsSchema = z.object({
   session: sessionSummarySchema.nullable(),
   activeTerm: termSchema.nullable(),
   items: z.array(myAssignmentSchema),
+  editWindows: z.array(myEditWindowSchema),
 });
 export type MyAssignments = z.infer<typeof myAssignmentsSchema>;
 

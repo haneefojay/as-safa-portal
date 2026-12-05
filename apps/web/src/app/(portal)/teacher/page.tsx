@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/page-header';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { termLabel } from '@/lib/academic';
 import { apiServer, getCurrentUser } from '@/lib/api-server';
+import { EditWindows } from './edit-windows';
 
 export const metadata: Metadata = { title: 'Teacher home' };
 
@@ -22,7 +23,8 @@ function completionText(completion: { entered: number; total: number } | null): 
 
 /**
  * FE-1.2, FE-4.1: the teacher's classes and subjects this session. Each subject opens its score
- * sheet with this term's completion; each class the teacher leads opens its comments.
+ * sheet with this term's completion; each class the teacher leads opens its comments. Past
+ * terms reopened for corrections (Q28) are listed first.
  */
 export default async function TeacherHomePage() {
   const [me, assignments, classTeacher] = await Promise.all([
@@ -41,6 +43,8 @@ export default async function TeacherHomePage() {
       <PageHeader title={`Welcome, ${firstName ?? 'teacher'}`} description={term ?? undefined} />
 
       <div className="grid gap-6">
+        <EditWindows windows={assignments.editWindows} />
+
         {classTeacher.items.length > 0 ? (
           <section aria-labelledby="my-class" className="grid gap-3">
             <h2 id="my-class" className="text-h2">

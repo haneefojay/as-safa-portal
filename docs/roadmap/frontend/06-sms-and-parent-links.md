@@ -21,6 +21,12 @@
 
 **Tests:** Playwright flow 3 end: open the link from the SMS log (Fake provider inbox), see the right student; invalid token page; Lighthouse mobile performance ≥ 90 on staging (record score in PR).
 
+## FE-6.1b Publish dialog SMS (carried over from FE-4.4, 5 Dec 2026)
+
+The FE-4.4 publish dialogs (`src/app/(portal)/admin/results/publish-dialogs.tsx`) already send `notifyParents` and show "N texts, one to each student's parent", using the student count. When BE-6.3 is built:
+- Fetch BE-6.3's publish SMS preview when the dialog opens and show recipients, skipped students and estimated units (replace the `TODO(FE-6)` there); warn when the message is more than one segment.
+- Set `RESULTS_SMS_LIVE` to true in `src/config/features.ts` (then remove the flag), and show the `sms` summary on the published notice (the API returns `null` until BE-6.3).
+
 ## FE-6.2 SMS log
 
 **Routes:** `/admin/sms` (all), and an SMS panel on the class publication view (FE-4.4).

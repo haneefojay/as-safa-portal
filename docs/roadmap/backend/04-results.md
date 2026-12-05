@@ -52,6 +52,7 @@
 - Response: the saved rows recomputed (total, grade, complete) so the UI can trust the server.
 - Admin read access: Admins can view any score sheet; they cannot PUT (brief §4).
 - `GET /me/assignments` (BE-2.3) now includes `{ entered, total }` completion for the active term.
+- `GET /me/assignments` also lists `editWindows` (Q28, added 5 Dec 2026 with FE-4): each past-term class an Admin reopened (`editableUntil` in the future, not published, term not active) where the teacher still teaches a subject or is the class teacher for that term's session, with `{ classId, className, term: { id, name, sessionName }, editableUntil, subjects[], isClassTeacher }`. The teacher home links to the score sheets and comments with `?termId=`. No migration. Tested in `publish.e2e-spec.ts`.
 
 **Tests**
 - Teacher with SS1–SS3 Chemistry can save each; same teacher → SS1 Physics → 404; another teacher's assignment → 404; Admin PUT → 403.
