@@ -115,6 +115,27 @@ export class ParentLinkService {
     return { id: link.id, token };
   }
 
+  /**
+   * `rotate` for many students of one term at once (publish): revokes their active links and
+   * creates one new link each. Returns enrollment id → plain token.
+   */
+  async rotateMany(tx: Tx, termId: string, enrollmentIds: string[]): Promise<Map<string, string>> {
+    const tokens = new Map(enrollmentIds.map((id) => [id, generateParentToken()]));
+    if (tokens.size === 0) return tokens;
+    await tx.parentLink.updateMany({
+      where: { termId, enrollmentId: { in: [...tokens.keys()] }, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    await tx.parentLink.createMany({
+      data: [...tokens].map(([enrollmentId, token]) => ({
+        enrollmentId,
+        termId,
+        tokenHash: hashParentToken(token),
+      })),
+    });
+    return tokens;
+  }
+
   /** The link and its published card, or null (unknown, revoked or not published: all alike). */
   async resolve(token: string): Promise<ResolvedParentLink | null> {
     if (!isParentTokenFormat(token)) return null;
