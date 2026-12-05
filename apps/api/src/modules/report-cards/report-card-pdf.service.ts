@@ -21,6 +21,15 @@ export function cachedCardKey(
   return `tmp/pdf/${published.publicationId}-v${published.version}-${enrollmentId}.pdf`;
 }
 
+/** The school's logo bytes from settings storage, or null (placeholder crest, Q16). */
+export async function schoolLogo(
+  settings: SettingsService,
+  storage: FileStorage,
+): Promise<Buffer | null> {
+  const key = await settings.logoKey();
+  return key ? storage.get(key) : null;
+}
+
 /** `Bello_Aisha_First_Term_2026-2027.pdf` */
 export function reportCardFileName(card: ReportCard): string {
   const firstName = card.student.otherNames.split(/\s+/)[0] ?? '';
@@ -57,9 +66,8 @@ export class ReportCardPdfService {
   }
 
   /** The school's logo bytes, or null (placeholder crest). */
-  async logo(): Promise<Buffer | null> {
-    const key = await this.settings.logoKey();
-    return key ? this.storage.get(key) : null;
+  logo(): Promise<Buffer | null> {
+    return schoolLogo(this.settings, this.storage);
   }
 
   private async pdfFor({ card, published }: SourcedReportCard): Promise<PdfFile> {

@@ -194,6 +194,42 @@ export class ReportCardService {
     return { card: await this.buildViewModel(enrollmentId, termId), published: null };
   }
 
+  /**
+   * Every card of a class for printing (BE-5.2), in roster order. While the class is published,
+   * each student's published snapshot; a student without one (enrolled since) and every card of
+   * an unpublished class is computed live, so it prints as a draft.
+   */
+  async classCardsForPrint(
+    classId: string,
+    termId: string,
+    db: Db = this.prisma,
+  ): Promise<SourcedReportCard[]> {
+    const live = await this.buildClassViewModels(classId, termId, db);
+    const publication = await db.resultPublication.findUnique({
+      where: { classId_termId: { classId, termId } },
+      select: { id: true, status: true, version: true },
+    });
+    const snapshots =
+      publication?.status === 'PUBLISHED'
+        ? await db.reportCardSnapshot.findMany({
+            where: { publicationId: publication.id, version: publication.version },
+            select: { enrollmentId: true, payload: true },
+          })
+        : [];
+    const byEnrollment = new Map(snapshots.map((s) => [s.enrollmentId, s.payload]));
+    return live.roster.students.map((student) => {
+      const payload = byEnrollment.get(student.enrollmentId);
+      if (publication && payload) {
+        return {
+          card: payload as ReportCard, // Written from reportCardSchema at publish.
+          published: { publicationId: publication.id, version: publication.version },
+        };
+      }
+      // buildClassViewModels makes a card for every roster student.
+      return { card: live.cards.get(student.enrollmentId)!, published: null };
+    });
+  }
+
   /** One student's card for a term, computed live. Unknown or not in that session → 404. */
   async buildViewModel(
     enrollmentId: string,

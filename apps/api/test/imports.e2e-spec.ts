@@ -7,6 +7,7 @@ import ExcelJS from 'exceljs';
 import { unzipSync } from 'fflate';
 import { IMPORT_MAX_FILE_BYTES } from '@asafa/shared';
 import { type PrismaService } from '../src/infra/prisma/prisma.service';
+import { FileStorage } from '../src/infra/file-storage/file-storage.service';
 import { IdempotencyService } from '../src/infra/idempotency/idempotency.service';
 import { JobQueue } from '../src/infra/queue/job-queue.service';
 import { type RedisService } from '../src/infra/redis/redis.service';
@@ -701,6 +702,7 @@ describe('bulk import (BE-3)', () => {
         redis,
         app.get(JobQueue),
         app.get(IdempotencyService),
+        app.get(FileStorage),
       );
       const result = await processor.process({ name: 'imports.expire' });
       expect(result).toEqual({ expired: 1, cleared: 1, idempotencyKeys: 1 });
