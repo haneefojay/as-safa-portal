@@ -28,7 +28,7 @@ Status values: `Open` (no answer, building on default), `Answered` (school repli
 | Q14 | Domain and server access | Develop locally and on a staging box. Deployment docs written for any Ubuntu 24.04 VPS | [ADR-0015](../adr/0015-deployment.md) | BE-9 | Open |
 | Q15 | Term dates | Admin enters them. Seed uses placeholder dates Built in BE-2 on this default (4 Dec 2026). | — | BE-2 | Open |
 | Q16 | Logo, photos, website text | Placeholder shield and placeholder copy, clearly marked `TODO(content)` | — | FE-8 | Open |
-| Q17 | SS3 at end of session | Outcome `GRADUATED` sets the student's status to `GRADUATED`. Their account stays able to log in and view past published results until an Admin deactivates it Built in BE-7 on this default (5 Dec 2026): the rollover sets `Student.status = GRADUATED` and leaves the account ACTIVE; `suggestNextClass` suggests GRADUATED for the last class by sort order. | [ADR-0008](../adr/0008-academic-data-model.md) | BE-7 | Open |
+| Q17 | SS3 at end of session | Outcome `GRADUATED` sets the student's status to `GRADUATED`. Their account stays able to log in and view past published results until an Admin deactivates it Built in BE-7 on this default (5 Dec 2026): the rollover sets `Student.status = GRADUATED` and leaves the account ACTIVE; `suggestNextClass` suggests GRADUATED for the last class by sort order. Built in FE-7 (5 Dec 2026): for a class whose suggestion is Graduated, the promotion screen offers "Mark all as graduated" (saved with the normal PUT) and shows "Leaves the school" instead of a next class. | [ADR-0008](../adr/0008-academic-data-model.md) | BE-7 | Open |
 
 ## Questions raised during planning (not in the brief)
 
