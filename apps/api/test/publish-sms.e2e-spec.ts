@@ -163,7 +163,12 @@ describe('publishing texts parents (BE-6.3, ADR-0020)', () => {
     const publication = await api(app, adminCookie)
       .get(`${base(c)}/publication`)
       .expect(200);
-    expect(publication.body).toMatchObject({ status: 'UNPUBLISHED', version: 0, sms: null });
+    expect(publication.body).toMatchObject({
+      id: null,
+      status: 'UNPUBLISHED',
+      version: 0,
+      sms: null,
+    });
     // The failure is not stored as the idempotent response: a new attempt publishes.
     await publish(c, true).expect(200);
     expect(await prisma.smsLog.count()).toBe(4);
@@ -240,6 +245,14 @@ describe('publishing texts parents (BE-6.3, ADR-0020)', () => {
         .get(`${base(c)}/publication`)
         .expect(200);
       expect(publication.body.sms).toMatchObject({ pending: 2 });
+      // FE-6.2: the publication id is the SMS log's sourceId for these texts.
+      const logs = await api(app, adminCookie)
+        .get(`/sms-logs?kind=RESULTS_LINK&sourceId=${publication.body.id}`)
+        .expect(200);
+      expect(logs.body.total).toBeGreaterThanOrEqual(2);
+      // …and each row says where to open the student's results to resend the link.
+      expect(logs.body.items[0]).toMatchObject({ classId: c.classId, termId });
+      expect(logs.body.items[0].enrollmentId).toEqual(expect.any(String));
     });
 
     it('a correction that moves no position texts only that student', async () => {

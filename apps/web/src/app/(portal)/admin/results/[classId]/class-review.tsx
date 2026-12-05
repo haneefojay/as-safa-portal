@@ -15,13 +15,34 @@ import { Card, CardContent, CardDescription, CardHeader, CardLabel } from '@/com
 import { toast } from '@/components/ui/sonner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { formatDateTime } from '@/lib/dates';
+import { publicationSmsLine } from '@/lib/sms';
 import { fullName, listName } from '@/lib/names';
 import { formatAverage, formatPosition } from '@/lib/results';
 import { cn } from '@/lib/utils';
 import { PublishClassDialog, UnpublishDialog } from '../publish-dialogs';
 import { EditWindowCard } from './edit-window-card';
 import { ReportCardsCard } from './report-cards-card';
+import { SmsCard } from './sms-card';
 import type { ReviewData } from './page';
+
+/** Parent texts of the current version (BE-6.3), linking to the class SMS panel. */
+function PublicationSmsLine({ publication }: { publication: Publication }) {
+  if (!publication.sms) return null;
+  const line = publicationSmsLine(publication.sms);
+  return (
+    <p className="mt-1">
+      {line ? `Parent texts: ${line}. ` : 'No parent texts for this version. '}
+      {line ? (
+        <a
+          href="#parent-texts"
+          className="font-semibold text-brand-600 underline underline-offset-4"
+        >
+          See texts
+        </a>
+      ) : null}
+    </p>
+  );
+}
 
 function PublicationNotice({ publication }: { publication: Publication }) {
   if (publication.status === 'PUBLISHED' && publication.publishedAt) {
@@ -38,7 +59,7 @@ function PublicationNotice({ publication }: { publication: Publication }) {
         {publication.forced && publication.forceReason ? (
           <p className="mt-1">Published with missing items: {publication.forceReason}</p>
         ) : null}
-        {/* Parent SMS summary arrives with BE-6 (`publication.sms`); null until then. */}
+        <PublicationSmsLine publication={publication} />
       </Notice>
     );
   }
@@ -163,6 +184,8 @@ export function ClassReview({
           studentCount={review.students.length}
           broadsheetHref={`/admin/results/${review.classId}/broadsheet${termQuery}`}
         />
+
+        <SmsCard publication={publication} classId={review.classId} termId={review.term.id} />
 
         {!review.term.isActive && !published ? (
           <EditWindowCard

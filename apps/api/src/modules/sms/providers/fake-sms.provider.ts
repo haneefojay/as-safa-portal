@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { appendFile } from 'node:fs/promises';
 import { Logger } from '@nestjs/common';
 import { z } from 'zod';
 import { maskPhone } from '@asafa/shared';
@@ -32,13 +33,17 @@ const deliveryBodySchema = z.object({
 /**
  * Development and test provider (ADR-0013): keeps sent messages in memory (the tests read
  * `inbox`) and logs one masked line per message, never the text (it can hold a parent token).
- * Tests can make the next sends fail.
+ * Tests can make the next sends fail. With `outboxFile` (env `FAKE_SMS_OUTBOX_FILE`, refused in
+ * production) each sent message is also appended to that file as one JSON line, so the
+ * Playwright flows, which run the worker as a separate process, can read the parent links.
  */
 export class FakeSmsProvider implements SmsProvider {
   readonly name = 'fake';
   readonly inbox: FakeSms[] = [];
   private readonly logger = new Logger(FakeSmsProvider.name);
   private failures: { remaining: number; permanent: boolean } = { remaining: 0, permanent: false };
+
+  constructor(private readonly outboxFile?: string) {}
 
   /** The next `times` sends throw: temporary (retried) or permanent (UNDELIVERABLE). */
   failNext(times: number, permanent = false): void {
@@ -50,19 +55,25 @@ export class FakeSmsProvider implements SmsProvider {
     this.failures = { remaining: 0, permanent: false };
   }
 
-  send(to: string, message: string, ref: string): Promise<SmsSendResult> {
+  async send(to: string, message: string, ref: string): Promise<SmsSendResult> {
     if (this.failures.remaining > 0) {
       this.failures.remaining -= 1;
-      return Promise.reject(
-        this.failures.permanent
-          ? new SmsSendError('Number rejected by the network (fake)', true)
-          : new SmsSendError('Provider temporarily unavailable (fake)', false),
-      );
+      throw this.failures.permanent
+        ? new SmsSendError('Number rejected by the network (fake)', true)
+        : new SmsSendError('Provider temporarily unavailable (fake)', false);
     }
     const providerMessageId = `fake-${randomUUID()}`;
-    this.inbox.push({ to, message, ref, providerMessageId, at: new Date() });
+    const at = new Date();
+    if (this.outboxFile) {
+      await appendFile(
+        this.outboxFile,
+        `${JSON.stringify({ to, message, ref, at: at.toISOString() })}\n`,
+        'utf8',
+      );
+    }
+    this.inbox.push({ to, message, ref, providerMessageId, at });
     this.logger.log({ to: maskPhone(to), ref, chars: message.length }, 'Fake SMS sent');
-    return Promise.resolve({ providerMessageId });
+    return { providerMessageId };
   }
 
   /** `{ reports: [{ providerMessageId, status, error? }] }` */

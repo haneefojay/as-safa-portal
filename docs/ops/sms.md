@@ -16,6 +16,7 @@ Until then `SMS_PROVIDER=fake`. The Fake provider keeps messages in the worker's
 | `SMS_SENDER_ID` | Sender name shown on the parent's phone |
 | `SMS_RATE_PER_SECOND` | Worker limit on sends per second |
 | `SMS_WEBHOOK_SECRET` | Secret part of the delivery report URL |
+| `FAKE_SMS_OUTBOX_FILE` | Optional, Fake provider only, refused in production. The worker appends each text it sends to this file, one JSON line `{to, message, ref, at}`, so the Playwright flows can open parent links (FE-6). The file holds parent tokens: never set it on a server |
 | `APP_ORIGIN` | Origin of the links in results texts (`<APP_ORIGIN>/r/<token>`) |
 
 The provider's delivery report URL is `https://<api host>/api/v1/public/sms/delivery/<provider>/<SMS_WEBHOOK_SECRET>`. A wrong secret or unknown provider gets 404. Request logs mask the secret.

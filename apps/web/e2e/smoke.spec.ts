@@ -12,10 +12,15 @@ test('login page loads', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
 });
 
-test('parent results placeholder loads and is not indexed', async ({ page }) => {
+test('an unknown parent link shows the generic page and is not indexed', async ({ page }) => {
   const response = await page.goto('/r/test');
   expect(response?.status()).toBe(200);
+  expect(response?.headers()['x-robots-tag']).toMatch(/noindex/);
+  expect(response?.headers()['referrer-policy']).toBe('no-referrer');
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+  await expect(
+    page.getByRole('heading', { name: 'This link is not valid or the results are not available.' }),
+  ).toBeVisible();
 });
 
 test('portal pages redirect to login without a session', async ({ page }) => {

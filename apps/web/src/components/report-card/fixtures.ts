@@ -1,4 +1,9 @@
-import { DEFAULT_GRADE_BANDS, type ReportCard } from '@asafa/shared';
+import {
+  DEFAULT_GRADE_BANDS,
+  type PublicReportCard,
+  publicReportCardSchema,
+  type ReportCard,
+} from '@asafa/shared';
 
 const SUBJECTS = [
   'English Language',
@@ -83,4 +88,12 @@ export function manySubjectsCard(): ReportCard {
     subjects: SUBJECTS.map((name, i) => ({ ...base.subjects[1]!, subjectId: uuid(200 + i), name })),
     summary: { ...base.summary, subjectsOffered: 16, subjectsComplete: 16 },
   };
+}
+
+/** Aisha's card as the parent page gets it (FE-6.1): no ids, no Admission Number. */
+export function aishaPublicCard(): PublicReportCard {
+  return publicReportCardSchema.parse({
+    ...aishaCard({ status: 'PUBLISHED' }),
+    publishedAt: '2026-12-12T10:00:00.000Z',
+  });
 }

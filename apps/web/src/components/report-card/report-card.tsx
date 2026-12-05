@@ -1,11 +1,26 @@
-import { type ReportCard as ReportCardModel, SCORE_LIMITS, MAX_TOTAL } from '@asafa/shared';
+import {
+  type PublicReportCard,
+  type ReportCard as ReportCardModel,
+  SCORE_LIMITS,
+  MAX_TOTAL,
+} from '@asafa/shared';
 import { Crest } from '@/components/shells/crest';
 import { formatDate } from '@/lib/dates';
 import { formatAverage, formatPosition } from '@/lib/results';
 import { cn } from '@/lib/utils';
 
+/**
+ * What the card prints. The portal's `ReportCard` and the parent page's `PublicReportCard`
+ * (FE-6.1: no ids, no Admission Number, always published) both fit, so nothing is invented.
+ */
+export type ReportCardView = Omit<PublicReportCard, 'student' | 'subjects' | 'publishedAt'> & {
+  status?: ReportCardModel['status'];
+  student: PublicReportCard['student'] & { admissionNumber?: string };
+  subjects: (PublicReportCard['subjects'][number] & { subjectId?: string })[];
+};
+
 type ReportCardProps = {
-  card: ReportCardModel;
+  card: ReportCardView;
   /** Shows a DRAFT ribbon (unpublished preview for Admins, FE-4.3). Defaults to the card's status. */
   draft?: boolean;
   /** Tighter spacing and no grade key: the parent page on a phone (FE-6.1). */
@@ -13,14 +28,14 @@ type ReportCardProps = {
   className?: string;
 };
 
-type Score = ReportCardModel['subjects'][number]['test1'];
+type Score = ReportCardView['subjects'][number]['test1'];
 
 function score(value: Score): string {
   return value === null ? '—' : String(value);
 }
 
 /** `BELLO Aisha Zainab`: surname first in capitals (design system, report card). */
-export function reportCardName(student: ReportCardModel['student']): string {
+export function reportCardName(student: ReportCardView['student']): string {
   return `${student.surname.toUpperCase()} ${student.otherNames}`;
 }
 
@@ -89,10 +104,12 @@ export function ReportCard({ card, draft, compact = false, className }: ReportCa
           <dt className="text-ink-600">Name</dt>
           <dd className="text-body font-semibold">{reportCardName(card.student)}</dd>
         </div>
-        <div>
-          <dt className="text-ink-600">Admission Number</dt>
-          <dd className="font-semibold tabular-nums">{card.student.admissionNumber}</dd>
-        </div>
+        {card.student.admissionNumber ? (
+          <div>
+            <dt className="text-ink-600">Admission Number</dt>
+            <dd className="font-semibold tabular-nums">{card.student.admissionNumber}</dd>
+          </div>
+        ) : null}
         <div>
           <dt className="text-ink-600">Class</dt>
           <dd className="font-semibold">{card.class.name}</dd>
@@ -138,7 +155,10 @@ export function ReportCard({ card, draft, compact = false, className }: ReportCa
         </thead>
         <tbody>
           {card.subjects.map((subject) => (
-            <tr key={subject.subjectId} className="border-b border-line print:border-black/40">
+            <tr
+              key={subject.subjectId ?? subject.name}
+              className="border-b border-line print:border-black/40"
+            >
               <th scope="row" className="py-2 pr-2 text-left font-semibold">
                 {subject.name}
               </th>
@@ -167,7 +187,7 @@ export function ReportCard({ card, draft, compact = false, className }: ReportCa
       {/* Phones: one compact block per subject, no sideways scrolling at 360 px. */}
       <ul className="mt-4 divide-y divide-line border-y border-line sm:hidden print:hidden">
         {card.subjects.map((subject) => (
-          <li key={subject.subjectId} className="py-2.5">
+          <li key={subject.subjectId ?? subject.name} className="py-2.5">
             <div className="flex items-baseline justify-between gap-3">
               <p className="font-semibold">{subject.name}</p>
               <p className="shrink-0 text-body font-bold tabular-nums">

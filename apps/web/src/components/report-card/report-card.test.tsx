@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { aishaCard, manySubjectsCard } from './fixtures';
+import { aishaCard, aishaPublicCard, manySubjectsCard } from './fixtures';
 import { ReportCard } from './report-card';
 
 const table = () => screen.getByRole('table', { name: 'Subjects and scores' });
@@ -27,6 +27,14 @@ describe('ReportCard', () => {
     expect(screen.getByText(/Draft: not published/)).toBeInTheDocument();
     rerender(<ReportCard card={aishaCard({ status: 'PUBLISHED' })} />);
     expect(screen.queryByText(/Draft: not published/)).not.toBeInTheDocument();
+  });
+
+  it('renders the parent page card: no Admission Number, no draft ribbon (FE-6.1)', () => {
+    render(<ReportCard card={aishaPublicCard()} compact />);
+    expect(screen.getByText('BELLO Aisha Zainab')).toBeInTheDocument();
+    expect(screen.queryByText('Admission Number')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Draft: not published/)).not.toBeInTheDocument();
+    expect(within(table()).getByRole('row', { name: /Mathematics/ })).toBeInTheDocument();
   });
 
   it('lists every subject when there are many', () => {

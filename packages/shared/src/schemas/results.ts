@@ -312,6 +312,8 @@ const reasonSchema = (min: number) =>
 const actorSchema = z.object({ name: z.string() }).nullable();
 
 export const publicationSchema = z.object({
+  /** The publication row; null before the first publish. The SMS log's `sourceId` for results texts (FE-6.2). */
+  id: z.uuid().nullable(),
   classId: z.uuid(),
   className: z.string(),
   term: resultsTermSchema,

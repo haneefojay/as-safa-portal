@@ -24,6 +24,20 @@ const nextConfig: NextConfig = {
   // `*.dev.tsx` pages (the /dev/* design pages) exist only outside production builds.
   pageExtensions: isProduction ? ['tsx', 'ts'] : ['dev.tsx', 'tsx', 'ts'],
   transpilePackages: ['@asafa/shared'],
+  headers() {
+    // Parent results page (FE-6.1, ADR-0014): the token must not leak to other sites, the page
+    // must not be indexed or kept by shared caches. Nginx sets the same on /r/ (BE-9).
+    return Promise.resolve([
+      {
+        source: '/r/:path*',
+        headers: [
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+          { key: 'Cache-Control', value: 'private, no-store' },
+        ],
+      },
+    ]);
+  },
   rewrites() {
     // In production Nginx sends /api to the API container; Next.js never proxies it. The
     // Playwright job has no Nginx, so its production build opts in with PROXY_API=true.
