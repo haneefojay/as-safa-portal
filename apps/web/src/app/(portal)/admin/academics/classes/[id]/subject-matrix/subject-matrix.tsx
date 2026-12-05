@@ -13,7 +13,7 @@ import { friendlyMessage } from '@/lib/error-messages';
 import { fullName, listName } from '@/lib/names';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { cn } from '@/lib/utils';
-import { SaveBar } from '../save-bar';
+import { SaveBar } from '@/components/save-bar';
 import {
   type Draft,
   type MatrixColumn,
