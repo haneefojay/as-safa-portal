@@ -201,7 +201,7 @@ function TemplatesEditor({
                 <div className="mt-1 grid gap-2 rounded-md bg-subtle p-3">
                   <p className="text-small text-ink-900">
                     <span className="font-semibold">Example: </span>
-                    <span className="break-words">{fillTemplate(values[key], origin)}</span>
+                    <span className="wrap-anywhere">{fillTemplate(values[key], origin)}</span>
                   </p>
                   <SmsCostPreview text={fillTemplate(values[key], origin)} />
                 </div>

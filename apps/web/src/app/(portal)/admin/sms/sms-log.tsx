@@ -128,19 +128,19 @@ export function SmsLog() {
       {
         id: 'status',
         header: 'Status',
-        cell: ({ row }) => <SmsStatusCell item={row.original} />,
+        // The fix sits under the problem, so a phone card has no empty Action row.
+        cell: ({ row }) => (
+          <span className="grid justify-items-start gap-2">
+            <SmsStatusCell item={row.original} />
+            <SmsRowAction item={row.original} />
+          </span>
+        ),
       },
       {
         id: 'attempts',
         header: 'Tries',
-        meta: { align: 'right' },
+        meta: { align: 'right', hideInCard: true },
         cell: ({ row }) => <span className="tabular-nums">{row.original.attempts}</span>,
-      },
-      {
-        id: 'action',
-        header: () => <span className="sr-only">Action</span>,
-        meta: { label: 'Action' },
-        cell: ({ row }) => <SmsRowAction item={row.original} />,
       },
     ],
     [],

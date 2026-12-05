@@ -94,7 +94,7 @@ function AnnouncementItem({ initial }: { initial: Announcement }) {
   const announcement = useAnnouncement(initial);
   return (
     <article className="grid gap-3 rounded-lg border border-line bg-paper p-4">
-      <p className="break-words whitespace-pre-wrap text-ink-900">{announcement.message}</p>
+      <p className="wrap-anywhere whitespace-pre-wrap text-ink-900">{announcement.message}</p>
       <p className="text-small text-ink-600">
         <time dateTime={announcement.createdAt} className="tabular-nums">
           {formatDateTime(announcement.createdAt)}

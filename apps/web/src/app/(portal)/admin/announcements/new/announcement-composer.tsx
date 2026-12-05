@@ -214,7 +214,7 @@ export function AnnouncementComposer() {
         description={
           review ? (
             <span className="grid gap-3">
-              <span className="block rounded-md border border-line bg-subtle p-3 break-words whitespace-pre-wrap text-ink-900">
+              <span className="block rounded-md border border-line bg-subtle p-3 wrap-anywhere whitespace-pre-wrap text-ink-900">
                 {review.preview.gsmSafeMessage}
               </span>
               <span className="block">
@@ -253,7 +253,7 @@ function Sent({ initial, onAnother }: { initial: Announcement; onAnother: () => 
         </div>
       </CardHeader>
       <CardContent className="grid gap-4">
-        <p className="rounded-md bg-subtle p-3 break-words whitespace-pre-wrap text-ink-900">
+        <p className="rounded-md bg-subtle p-3 wrap-anywhere whitespace-pre-wrap text-ink-900">
           {announcement.message}
         </p>
         <AnnouncementProgress announcement={announcement} />
