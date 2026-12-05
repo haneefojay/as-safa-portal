@@ -69,7 +69,7 @@ No component names a colour directly, so nothing else changes.
 
 - **One family for everything:** *Geist* (400, 500, 600, 700), chosen by Haneef on 4 Dec 2026 over Instrument Sans, Figtree and Plus Jakarta Sans. Fraunces is dropped from the web app (v0.4). `font-variant-numeric: tabular-nums` on all numeric table cells and scores.
 - Loaded via `next/font` (self-hosted, `display: swap`), in `apps/web/src/app/layout.tsx` only.
-- **Follow-up:** the report card PDF still embeds Plus Jakarta Sans and Fraunces (`apps/api/assets/fonts/`). Swap those TTFs for Geist so the PDF matches (ADR-0011); do it in the report card work (BE-5/FE-5).
+- The PDFs (report card, broadsheet, credential slips) embed Geist too (`apps/api/assets/fonts/Geist-*.ttf`, OFL), done in BE-5.1 (5 Dec 2026).
 
 | Token | Size / line height | Use |
 |---|---|---|
