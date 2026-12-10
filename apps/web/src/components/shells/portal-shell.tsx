@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import * as React from 'react';
 import { useAuth } from '@/components/providers/auth-provider';
+import { useSchool } from '@/components/providers/school-provider';
 import { Badge } from '@/components/ui/badge';
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import {
@@ -16,15 +17,19 @@ import {
   usesTabBar,
 } from '@/config/navigation';
 import { cn } from '@/lib/utils';
-import { Crest, SCHOOL_NAME } from './crest';
+import { SCHOOL_NAME } from './crest';
+import { type SchoolBrand, SchoolLogo } from './school-logo';
 import { UserMenu } from './user-menu';
 
-function Brand({ href }: { href: string }) {
+function Brand({ href, school }: { href: string; school: SchoolBrand }) {
   return (
-    <Link href={href} className="flex min-h-11 items-center gap-2.5 rounded-md text-ink-900">
-      <Crest className="h-9" />
-      <span className="grid leading-tight">
-        <span className="text-small font-bold">{SCHOOL_NAME}</span>
+    <Link
+      href={href}
+      className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-md text-ink-900"
+    >
+      <SchoolLogo logoUrl={school?.logoUrl} className="h-9 max-w-20" />
+      <span className="grid min-w-0 leading-tight">
+        <span className="text-small font-bold">{school?.name ?? SCHOOL_NAME}</span>
         <span className="text-micro font-normal text-ink-600">School portal</span>
       </span>
     </Link>
@@ -152,11 +157,14 @@ export function PortalShell({
   term?: string | null;
 }) {
   const { user } = useAuth();
+  // Name and uploaded logo from Settings (SchoolProvider); null shows the built-in crest.
+  const school = useSchool();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = React.useState(false);
   const groups = navigationFor(user.role);
   const tabBar = usesTabBar(user.role);
   const home = roleHome(user.role);
+  const schoolName = school?.name ?? SCHOOL_NAME;
 
   return (
     <div className="min-h-dvh bg-canvas">
@@ -173,7 +181,7 @@ export function PortalShell({
         className="fixed inset-y-0 left-0 hidden w-[var(--sidebar-width)] flex-col border-r border-line bg-paper lg:flex"
       >
         <div className="grid gap-3 px-4 pt-4 pb-5">
-          <Brand href={home} />
+          <Brand href={home} school={school} />
           {term ? <TermLine term={term} /> : null}
         </div>
         <div className="flex-1 overflow-y-auto px-3 pb-4">
@@ -189,13 +197,11 @@ export function PortalShell({
         data-print-hide
         className="sticky top-0 z-30 flex h-14 items-center gap-1 border-b border-line bg-paper pr-1 pl-3 lg:hidden"
       >
-        <Link
-          href={home}
-          className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-md text-ink-900"
-        >
-          <Crest className="h-8" />
+        {/* No min-w-0: the link never shrinks past its logo (the name truncates, then the term). */}
+        <Link href={home} className="flex min-h-11 items-center gap-2.5 rounded-md text-ink-900">
+          <SchoolLogo logoUrl={school?.logoUrl} className="h-8 max-w-20" />
           <span className="sr-only sm:not-sr-only sm:truncate sm:text-small sm:font-bold">
-            {SCHOOL_NAME}
+            {schoolName}
           </span>
         </Link>
         <Badge tone="brand" className="ml-1.5 shrink-0">
@@ -218,7 +224,7 @@ export function PortalShell({
               <SheetContent side="right" className="px-3 pt-4 pb-6">
                 <SheetTitle className="sr-only">Menu</SheetTitle>
                 <div className="mb-5 px-1">
-                  <Brand href={home} />
+                  <Brand href={home} school={school} />
                 </div>
                 <NavList
                   groups={groups}

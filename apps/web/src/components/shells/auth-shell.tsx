@@ -1,7 +1,8 @@
 import type { PublicSchool } from '@asafa/shared';
 import Link from 'next/link';
 import type * as React from 'react';
-import { Crest, SCHOOL_NAME } from './crest';
+import { SCHOOL_NAME } from './crest';
+import { SchoolLogo } from './school-logo';
 
 /**
  * Login and change-password: one centred column on white, crest on top, nothing else to distract.
@@ -24,13 +25,7 @@ export function AuthShell({
       >
         <div className="w-full max-w-[25rem]">
           <Link href="/" className="mx-auto mb-8 flex w-fit rounded-md">
-            {school?.logoUrl ? (
-              // A small public file the school uploads; next/image adds nothing at 56 px.
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={school.logoUrl} alt={name} className="h-14 w-auto object-contain" />
-            ) : (
-              <Crest className="h-14" title={name} />
-            )}
+            <SchoolLogo logoUrl={school?.logoUrl} className="h-14 max-w-60" title={name} />
           </Link>
           {children}
         </div>
