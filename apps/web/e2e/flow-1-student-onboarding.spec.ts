@@ -37,8 +37,9 @@ test('Admin adds a student, who logs in and must change the password', async ({
   await page.getByLabel('Home address').fill('12 Igbesa Road, Agbara');
   await page.getByRole('button', { name: 'Add student' }).click();
 
-  // The one-time password, shown once.
-  const dialog = page.getByRole('dialog');
+  // The one-time password, shown once. Named: the state picker's popover is also a dialog while
+  // its close animation runs.
+  const dialog = page.getByRole('dialog', { name: /^Password for / });
   await expect(dialog).toContainText(admissionNumber);
   const temporaryPassword = (await dialog.locator('output').textContent())?.trim() ?? '';
   expect(temporaryPassword).toMatch(/^\S{6}$/);

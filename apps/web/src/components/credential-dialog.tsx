@@ -3,7 +3,9 @@
 import { Printer } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { OneTimeSecret } from '@/components/one-time-secret';
-import { Crest, SCHOOL_NAME } from '@/components/shells/crest';
+import { useSchool } from '@/components/providers/school-provider';
+import { SCHOOL_NAME } from '@/components/shells/crest';
+import { SchoolLogo } from '@/components/shells/school-logo';
 import { Button } from '@/components/ui/button';
 
 export type Credential = {
@@ -60,6 +62,7 @@ export function CredentialDialog({ credential, onAcknowledge }: CredentialDialog
  * (globals.css, `[data-print-slip]`). Never on screen.
  */
 function CredentialSlip({ credential }: { credential: Credential }) {
+  const school = useSchool();
   // Only rendered after a client-side action (never on the server), so the document exists.
   if (typeof document === 'undefined') return null;
   const origin = window.location.origin;
@@ -68,9 +71,9 @@ function CredentialSlip({ credential }: { credential: Credential }) {
     <div data-print-slip className="hidden text-black print:block" aria-hidden="true">
       <div className="max-w-[90mm] border border-black p-5">
         <div className="flex items-center gap-3">
-          <Crest className="h-10" />
+          <SchoolLogo logoUrl={school?.logoUrl} className="h-10 max-w-24" />
           <div>
-            <p className="font-bold">{SCHOOL_NAME}</p>
+            <p className="font-bold">{school?.name ?? SCHOOL_NAME}</p>
             <p className="text-small">Portal login details</p>
           </div>
         </div>

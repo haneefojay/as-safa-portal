@@ -236,7 +236,8 @@ function LogoCard({ initialUrl }: { initialUrl: string | null }) {
         <div>
           <CardLabel>Logo</CardLabel>
           <CardDescription>
-            On report cards and the login page. Until one is uploaded, the crest is used.
+            On report cards, the login page and the portal header. Until one is uploaded, the crest
+            is used.
           </CardDescription>
         </div>
       </CardHeader>
