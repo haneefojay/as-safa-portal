@@ -3,7 +3,7 @@ import { type NestExpressApplication } from '@nestjs/platform-express';
 import { type PrismaService } from '../src/infra/prisma/prisma.service';
 import { type RedisService } from '../src/infra/redis/redis.service';
 import { hashPassword } from '../src/modules/auth/password-hashing';
-import { seedGradeBands, seedResults } from '../src/scripts/seed-results';
+import { seedGradeBands, seedResults, seedSignatures } from '../src/scripts/seed-results';
 import { seedSchool } from '../src/scripts/seed-school';
 import { createTestApp } from './utils/create-test-app';
 import { createUser } from './utils/fixtures';
@@ -40,6 +40,7 @@ describe('BE-7 exit flow', () => {
     await seedSchool(prisma, await hashPassword(SEED_PASSWORD));
     await seedGradeBands(prisma);
     await seedResults(prisma);
+    await seedSignatures(prisma);
   });
 
   afterAll(async () => {

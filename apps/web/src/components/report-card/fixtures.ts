@@ -1,4 +1,5 @@
 import {
+  AFFECTIVE_TRAITS,
   DEFAULT_GRADE_BANDS,
   type PublicReportCard,
   publicReportCardSchema,
@@ -24,16 +25,24 @@ const SUBJECTS = [
   'French',
 ];
 
+/** A 1×1 PNG: stands in for a signature image in tests. */
+export const TINY_PNG =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABc3UBGAAAAABJRU5ErkJggg==';
+
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
-/** Aisha Bello, JSS2 A, First Term: complete, 3rd of 9, one ABS in Test 1 of English. */
+/**
+ * Aisha Bello, JSS2 A, First Term: complete, 3rd of 9, one ABS in Test 1 of English; present
+ * 58 of 62 days; both signatures on file.
+ */
 export function aishaCard(overrides: Partial<ReportCard> = {}): ReportCard {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     status: 'DRAFT',
     school: {
       name: 'As-Safa Academy',
-      motto: 'Knowledge and character',
+      tagline: 'Montessori. English and Arabic speaking.',
+      motto: 'A Journey to Excellence',
       address: 'Agbara-Igbesa, Ogun State',
       phone: null,
       logoUrl: null,
@@ -58,9 +67,9 @@ export function aishaCard(overrides: Partial<ReportCard> = {}): ReportCard {
       test2: 14,
       exam: 45,
       total: i === 0 ? 59 : 74,
-      grade: i === 0 ? 'C' : 'A',
-      remark: i === 0 ? 'Good' : 'Excellent',
+      grade: i === 0 ? 'D' : 'B',
       classAverage: 61.33,
+      position: i === 0 ? 7 : 2,
     })),
     summary: {
       subjectsOffered: 3,
@@ -73,8 +82,17 @@ export function aishaCard(overrides: Partial<ReportCard> = {}): ReportCard {
       complete: true,
     },
     gradeKey: DEFAULT_GRADE_BANDS.map((b) => ({ ...b })),
-    comments: { classTeacher: 'A hardworking student.', principal: null },
-    show: { position: true, classAverage: true, grade: true, principalComment: false },
+    affective: AFFECTIVE_TRAITS.map((t, i) => ({ key: t.key, label: t.label, value: 9 - (i % 3) })),
+    attendance: { opened: 62, present: 58, absent: 4 },
+    comments: {
+      classTeacher: 'A hardworking student.',
+      head: 'Keep it up, Aisha.',
+    },
+    signatures: {
+      classTeacher: { name: 'Fatimah Adewale', image: TINY_PNG },
+      head: { title: 'Head Teacher', image: TINY_PNG },
+    },
+    show: { position: true, classAverage: true, grade: true },
     generatedAt: '2026-12-04T10:00:00.000Z',
     publication: null,
     ...overrides,

@@ -15,12 +15,15 @@ export const settingSchemas = {
   'reportCard.showPosition': z.boolean(),
   'reportCard.showClassAverage': z.boolean(),
   'reportCard.showGrade': z.boolean(),
-  'reportCard.showPrincipalComment': z.boolean(),
+  /** The head of school's title on the report card ("Head Teacher's remark"). */
+  'reportCard.headTitle': text(40),
   'parentLink.requireAdmissionNumber': z.boolean(),
   'limits.maxAdmins': z.number().int().min(1).max(10),
   'school.name': text(120),
   'school.address': text(300),
   'school.motto': z.string().trim().max(160).nullable(),
+  /** Optional line under the school name on the report card. */
+  'school.tagline': z.string().trim().max(120).nullable(),
   'school.phone': z.string().trim().max(40).nullable(),
   /** `{firstName}`, `{term}` and `{link}` are filled in by BE-6. */
   'sms.resultsTemplate': text(320),
@@ -43,14 +46,15 @@ export const SETTING_DEFAULTS: Settings = {
   'reportCard.showPosition': true,
   'reportCard.showClassAverage': true,
   'reportCard.showGrade': true,
-  // Q9: principal's comment hidden unless switched on.
-  'reportCard.showPrincipalComment': false,
+  // Q9 (template, 13 Dec 2026): one head of school for the whole school.
+  'reportCard.headTitle': 'Head Teacher',
   // Q19: no second check on parent links.
   'parentLink.requireAdmissionNumber': false,
   'limits.maxAdmins': 3,
   'school.name': 'As-Safa Academy',
   'school.address': 'Agbara-Igbesa, Ogun State', // TODO(content): full postal address
-  'school.motto': null, // TODO(content): the school's motto
+  'school.motto': 'A Journey to Excellence',
+  'school.tagline': 'Montessori. English and Arabic speaking.',
   'school.phone': null,
   'sms.resultsTemplate': "{firstName}'s {term} results are ready: {link}",
   'sms.resultsUpdatedTemplate': "{firstName}'s {term} results have been updated: {link}",

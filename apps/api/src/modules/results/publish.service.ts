@@ -24,10 +24,9 @@ import { AuditService } from '../audit/audit.service';
 import { notFound } from '../auth/policy.service';
 import { ReportCardService } from '../report-cards/report-card.service';
 import { SmsService, toStatusCounts } from '../sms/sms.service';
-import { classCompleteness } from './class-results';
 import { type PublishSmsCounts, PublishSmsService } from './publish-sms.service';
 import { loadTerm, lockClassTerm, type TermScope } from './results-scope';
-import { ReviewService } from './review.service';
+import { completenessOf, ReviewService } from './review.service';
 
 type Db = PrismaService | Tx;
 type Scope = { classId: string; termId: string };
@@ -149,17 +148,23 @@ export class PublishService {
         if (data.roster.students.length === 0) {
           throw new AppException(409, ErrorCode.RESULTS_INCOMPLETE, 'This class has no students.');
         }
-        const completeness = classCompleteness(
-          data.computed,
-          data.commented,
-          data.anyResultEntered,
-        );
+        if (data.blockers.length > 0) {
+          // Signatures and attendance cannot be skipped, even with "publish anyway" (ADR-0021).
+          throw new AppException(
+            409,
+            ErrorCode.RESULTS_INCOMPLETE,
+            data.blockers.map((b) => b.message).join(' '),
+            data.blockers.map((b) => ({ path: ['blockers', b.code], message: b.message })),
+          );
+        }
+        const completeness = completenessOf(data);
         const missing = data.roster.students.flatMap((s) => {
           const c = completeness.students.get(s.enrollmentId);
           if (!c || c.complete) return [];
           const items = [
             ...(c.missingSubjects.length ? [`${c.missingSubjects.join(', ')} not complete`] : []),
             ...(c.missingComment ? ['no class teacher comment'] : []),
+            ...(c.missingConduct ? ['conduct and attendance not complete'] : []),
           ];
           return [
             {

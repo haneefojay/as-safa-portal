@@ -5,12 +5,14 @@ import { type PrismaService } from '../src/infra/prisma/prisma.service';
 import { type RedisService } from '../src/infra/redis/redis.service';
 import { createTestApp } from './utils/create-test-app';
 import {
+  FULL_CONDUCT,
   addClassSubjects,
   chooseSubjects,
   createClass,
   createClassTeacher,
   createDepartment,
   createSession,
+  createSignedClassTeacher,
   createStudentUser,
   createSubject,
   createTeacherUser,
@@ -116,15 +118,26 @@ describe('session rollover (BE-7.2)', () => {
           termId: firstTerm,
           classTeacherComment: 'Good.',
           classTeacherCommentAt: new Date(),
+          ...FULL_CONDUCT,
         },
       });
     }
     for (const classId of [jss1.id, ss3.id]) {
+      // Publishing needs a signed class teacher; the role ends straight after, so the
+      // copy-from tests below start with no class teachers.
+      const { assignmentId } = await createSignedClassTeacher(prisma, {
+        classId,
+        sessionId: from.id,
+      });
       await api(app, cookie)
         .post(`/classes/${classId}/terms/${firstTerm}/publish`)
         .set('Idempotency-Key', randomUUID())
         .send({ notifyParents: false })
         .expect(200);
+      await prisma.classTeacherAssignment.update({
+        where: { id: assignmentId },
+        data: { endedAt: new Date() },
+      });
     }
     return {
       from,

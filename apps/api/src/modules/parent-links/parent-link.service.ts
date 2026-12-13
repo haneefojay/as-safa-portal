@@ -9,6 +9,7 @@ import {
   normaliseNigerianPhone,
   type PublicReportCard,
   type ReportCard,
+  upgradeReportCard,
   type SmsLogItem,
 } from '@asafa/shared';
 import { type AuthContext } from '../../common/http/auth-context';
@@ -62,12 +63,15 @@ export function toPublicReportCard(card: ReportCard): PublicReportCard {
       exam: s.exam,
       total: s.total,
       grade: s.grade,
-      remark: s.remark,
       classAverage: s.classAverage,
+      position: s.position,
     })),
     summary: card.summary,
     gradeKey: card.gradeKey,
+    affective: card.affective,
+    attendance: card.attendance,
     comments: card.comments,
+    signatures: card.signatures,
     show: card.show,
     publishedAt: card.publication?.publishedAt ?? card.generatedAt,
   };
@@ -159,7 +163,7 @@ export class ParentLinkService {
       linkId: link.id,
       admissionNumber: link.enrollment.student.admissionNumber,
       sourced: {
-        card: snapshot.payload as ReportCard, // Written from reportCardSchema at publish.
+        card: upgradeReportCard(snapshot.payload), // Written from reportCardSchema at publish.
         published: { publicationId: snapshot.publicationId, version: snapshot.version },
       },
     };

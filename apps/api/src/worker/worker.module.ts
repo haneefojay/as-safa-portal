@@ -10,6 +10,7 @@ import { AuditService } from '../modules/audit/audit.service';
 import { ReportCardService } from '../modules/report-cards/report-card.service';
 import { GradeBandsService } from '../modules/settings/grade-bands.service';
 import { SettingsService } from '../modules/settings/settings.service';
+import { SignaturesService } from '../modules/signatures/signatures.service';
 import { SmsCoreModule } from '../modules/sms/sms-core.module';
 import { HeartbeatService } from './heartbeat.service';
 import { MaintenanceProcessor } from './maintenance.processor';
@@ -37,6 +38,7 @@ import { SmsProcessor } from './sms.processor';
     ReportCardService,
     SettingsService,
     GradeBandsService,
+    SignaturesService,
     AuditService,
   ],
 })

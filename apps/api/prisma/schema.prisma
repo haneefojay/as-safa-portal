@@ -105,20 +105,24 @@ enum TeacherStatus {
 
 /// Brief §5.4. The Teacher ID is the user's loginId (ADR-0006).
 model Teacher {
-  id        String        @id @default(uuid()) @db.Uuid
-  userId    String        @unique @db.Uuid
-  firstName String
-  lastName  String
+  id                 String        @id @default(uuid()) @db.Uuid
+  userId             String        @unique @db.Uuid
+  firstName          String
+  lastName           String
   /// E.164, contact only (not the login).
-  phone     String        @unique
-  status    TeacherStatus @default(ACTIVE)
-  createdAt DateTime      @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime      @updatedAt @db.Timestamptz(3)
+  phone              String        @unique
+  status             TeacherStatus @default(ACTIVE)
+  /// FileStorage key of the report card signature (`private/signatures/<uuid>.png`), ADR-0021.
+  signatureKey       String?
+  signatureUpdatedAt DateTime?     @db.Timestamptz(3)
+  createdAt          DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime      @updatedAt @db.Timestamptz(3)
 
   user                    User                     @relation(fields: [userId], references: [id], onDelete: Restrict)
   teachingAssignments     TeachingAssignment[]
   classTeacherAssignments ClassTeacherAssignment[]
-  termComments            TermComment[]
+  termComments            TermComment[]            @relation("ClassTeacherComment")
+  conductEntries          TermComment[]            @relation("ConductBy")
 
   @@index([status])
   @@index([lastName, firstName])
@@ -186,6 +190,8 @@ model Term {
   startDate      DateTime? @db.Date
   endDate        DateTime? @db.Date
   nextTermBegins DateTime? @db.Date
+  /// "Times school opened" on the report card (attendance); CHECK 1–366.
+  daysOpened     Int?
   isActive       Boolean   @default(false)
   createdAt      DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt      DateTime  @updatedAt @db.Timestamptz(3)
@@ -527,13 +533,25 @@ model TermComment {
   principalComment      String?
   principalCommentById  String?   @db.Uuid
   principalCommentAt    DateTime? @db.Timestamptz(3)
+  /// Attendance and affective domain (the school's template): entered by the class teacher.
+  /// Traits CHECK 1–10; daysPresent CHECK 0–366.
+  daysPresent           Int?
+  punctuality           Int?
+  neatness              Int?
+  honesty               Int?
+  cooperation           Int?
+  attentiveness         Int?
+  leadership            Int?
+  conductById           String?   @db.Uuid
+  conductAt             DateTime? @db.Timestamptz(3)
   createdAt             DateTime  @default(now()) @db.Timestamptz(3)
   updatedAt             DateTime  @updatedAt @db.Timestamptz(3)
 
   enrollment         Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Restrict)
   term               Term       @relation(fields: [termId], references: [id], onDelete: Restrict)
-  classTeacher       Teacher?   @relation(fields: [classTeacherId], references: [id], onDelete: Restrict)
+  classTeacher       Teacher?   @relation("ClassTeacherComment", fields: [classTeacherId], references: [id], onDelete: Restrict)
   principalCommentBy User?      @relation("PrincipalCommentBy", fields: [principalCommentById], references: [id], onDelete: Restrict)
+  conductBy          Teacher?   @relation("ConductBy", fields: [conductById], references: [id], onDelete: Restrict)
 
   @@unique([enrollmentId, termId])
   @@index([termId])

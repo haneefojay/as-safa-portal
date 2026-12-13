@@ -48,6 +48,7 @@ export function toTerm(row: TermRow): Term {
     startDate: toDateStringOrNull(row.startDate),
     endDate: toDateStringOrNull(row.endDate),
     nextTermBegins: toDateStringOrNull(row.nextTermBegins),
+    daysOpened: row.daysOpened,
     isActive: row.isActive,
   };
 }
@@ -167,6 +168,7 @@ export class AcademicService {
         endDate: input.endDate === undefined ? was.endDate : input.endDate,
         nextTermBegins:
           input.nextTermBegins === undefined ? was.nextTermBegins : input.nextTermBegins,
+        daysOpened: input.daysOpened === undefined ? was.daysOpened : input.daysOpened,
       };
       if (term.isActive && (changed.startDate === null || changed.endDate === null)) {
         throw invalid('The active term must keep its dates.', [
@@ -193,6 +195,7 @@ export class AcademicService {
           startDate: fromDateStringOrNull(changed.startDate),
           endDate: fromDateStringOrNull(changed.endDate),
           nextTermBegins: fromDateStringOrNull(changed.nextTermBegins),
+          daysOpened: changed.daysOpened,
         },
       });
       return toTerm(row);

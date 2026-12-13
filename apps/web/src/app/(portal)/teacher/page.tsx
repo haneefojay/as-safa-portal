@@ -1,9 +1,15 @@
-import { CLASS_LEVEL_LABELS, type MyAssignments, type MyClassTeacher } from '@asafa/shared';
+import {
+  CLASS_LEVEL_LABELS,
+  type MyAssignments,
+  type MyClassTeacher,
+  type OwnTeacherProfile,
+} from '@asafa/shared';
 import { BookOpen } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { EmptyState } from '@/components/empty-state';
 import { PageHeader } from '@/components/page-header';
+import { SignatureNotice } from '@/components/signature/signature-notice';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { termLabel } from '@/lib/academic';
 import { apiServer, getCurrentUser } from '@/lib/api-server';
@@ -23,15 +29,18 @@ function completionText(completion: { entered: number; total: number } | null): 
 
 /**
  * FE-1.2, FE-4.1: the teacher's classes and subjects this session. Each subject opens its score
- * sheet with this term's completion; each class the teacher leads opens its comments. Past
- * terms reopened for corrections (Q28) are listed first.
+ * sheet with this term's completion; each class the teacher leads opens its comments, and
+ * attendance and ratings. Past terms reopened for corrections (Q28) are listed first. A class
+ * teacher without a signature is asked to add one: publishing needs it.
  */
 export default async function TeacherHomePage() {
-  const [me, assignments, classTeacher] = await Promise.all([
+  const [me, assignments, classTeacher, profile] = await Promise.all([
     getCurrentUser(),
     apiServer<MyAssignments>('/me/assignments'),
     apiServer<MyClassTeacher>('/me/class-teacher'),
+    apiServer<OwnTeacherProfile>('/me/teacher'),
   ]);
+  const needsSignature = classTeacher.items.length > 0 && profile.signatureUpdatedAt === null;
   const term = termLabel({
     activeSession: assignments.session,
     activeTerm: assignments.activeTerm,
@@ -43,6 +52,8 @@ export default async function TeacherHomePage() {
       <PageHeader title={`Welcome, ${firstName ?? 'teacher'}`} description={term ?? undefined} />
 
       <div className="grid gap-6">
+        {needsSignature ? <SignatureNotice /> : null}
+
         <EditWindows windows={assignments.editWindows} />
 
         {classTeacher.items.length > 0 ? (
@@ -66,14 +77,20 @@ export default async function TeacherHomePage() {
                       </CardTitle>
                       <CardDescription>
                         Class teacher, {studentCount(item.studentCount)}. Write report card
-                        comments.
+                        comments, attendance and ratings.
                       </CardDescription>
                     </div>
                   </CardHeader>
-                  <div className="relative z-10 px-4 pb-4 sm:px-6">
+                  <div className="relative z-10 flex flex-wrap gap-x-5 gap-y-1 px-4 pb-4 sm:px-6">
+                    <Link
+                      href={`/teacher/conduct/${item.classId}`}
+                      className="inline-flex min-h-11 items-center text-small font-semibold text-brand-600 hover:underline pointer-fine:min-h-0"
+                    >
+                      Attendance and ratings
+                    </Link>
                     <Link
                       href={`/teacher/classes/${item.classId}`}
-                      className="text-small font-semibold text-brand-600 hover:underline"
+                      className="inline-flex min-h-11 items-center text-small font-semibold text-brand-600 hover:underline pointer-fine:min-h-0"
                     >
                       See the class list
                     </Link>

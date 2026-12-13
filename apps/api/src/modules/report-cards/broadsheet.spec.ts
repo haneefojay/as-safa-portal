@@ -117,7 +117,7 @@ describe('toBroadsheet', () => {
     expect(build().students[0]?.cells[1]?.components).toBeNull();
     expect(build('components').students[0]?.cells[1]).toEqual({
       total: 60,
-      grade: 'B',
+      grade: 'C',
       components: { test1: 15, test2: 'ABS', exam: 45 },
     });
   });

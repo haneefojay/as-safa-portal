@@ -1,4 +1,4 @@
-import type { ClassComments, CommentBank } from '@asafa/shared';
+import type { ClassComments, CommentBank, OwnTeacherProfile } from '@asafa/shared';
 import { CalendarX, Users } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -7,6 +7,7 @@ import { cache } from 'react';
 import { CommentsEditor } from '@/components/comments/comments-editor';
 import { EmptyState } from '@/components/empty-state';
 import { PageHeader } from '@/components/page-header';
+import { SignatureNotice } from '@/components/signature/signature-notice';
 import { isApiError } from '@/lib/api-client';
 import { apiServer, getAcademicContext } from '@/lib/api-server';
 
@@ -62,9 +63,12 @@ export default async function TeacherCommentsPage({ params, searchParams }: Prop
     );
   }
 
-  const [data, bank] = await Promise.all([
+  const { termId: requested } = await searchParams;
+  const termQuery = typeof requested === 'string' && requested ? `?termId=${requested}` : '';
+  const [data, bank, profile] = await Promise.all([
     loadComments(classId, termId),
     apiServer<CommentBank>('/comment-bank'),
+    apiServer<OwnTeacherProfile>('/me/teacher'),
   ]);
   return (
     <>
@@ -72,16 +76,27 @@ export default async function TeacherCommentsPage({ params, searchParams }: Prop
         title={`Comments, ${data.className}`}
         description={`${data.term.name} ${data.term.sessionName}. One comment per student for the report card.`}
         context={back}
+        actions={
+          <Link
+            href={`/teacher/conduct/${data.classId}${termQuery}`}
+            className="inline-flex min-h-11 items-center font-semibold text-brand-600 hover:underline"
+          >
+            Attendance and ratings
+          </Link>
+        }
       />
-      {data.rows.length === 0 ? (
-        <EmptyState
-          icon={<Users />}
-          title={`No students in ${data.className} yet.`}
-          description="The school office adds students to classes."
-        />
-      ) : (
-        <CommentsEditor data={data} kind="classTeacher" bank={bank.items} />
-      )}
+      <div className="grid gap-4">
+        {profile.signatureUpdatedAt === null ? <SignatureNotice /> : null}
+        {data.rows.length === 0 ? (
+          <EmptyState
+            icon={<Users />}
+            title={`No students in ${data.className} yet.`}
+            description="The school office adds students to classes."
+          />
+        ) : (
+          <CommentsEditor data={data} kind="classTeacher" bank={bank.items} />
+        )}
+      </div>
     </>
   );
 }

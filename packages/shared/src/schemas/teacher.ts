@@ -50,6 +50,8 @@ export const teacherSchema = z.object({
   ),
   /** Classes this teacher is class teacher of in the current session. */
   classTeacherOf: z.array(z.object({ classId: z.uuid(), className: z.string() })),
+  /** When the teacher's report card signature was last set; null = none on file. */
+  signatureUpdatedAt: z.string().nullable(),
   account: z.object({
     status: z.enum(['ACTIVE', 'REVOKED']),
     mustChangePassword: z.boolean(),

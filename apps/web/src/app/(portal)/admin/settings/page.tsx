@@ -1,4 +1,4 @@
-import type { GradeBandList, PublicSchool, Settings } from '@asafa/shared';
+import type { GradeBandList, PublicSchool, Settings, SignatureStatus } from '@asafa/shared';
 import { Settings as SettingsIcon } from 'lucide-react';
 import type { Metadata } from 'next';
 import { PageHeader } from '@/components/page-header';
@@ -9,10 +9,11 @@ export const metadata: Metadata = { title: 'Settings' };
 
 /** FE-4.5: school details and logo, what report cards show, and grade bands (Admins). */
 export default async function SettingsPage() {
-  const [settings, bands, school] = await Promise.all([
+  const [settings, bands, school, headSignature] = await Promise.all([
     apiServer<Settings>('/settings'),
     apiServer<GradeBandList>('/grade-bands'),
     apiServer<PublicSchool>('/public/school'),
+    apiServer<SignatureStatus>('/settings/head-signature'),
   ]);
   return (
     <>
@@ -22,7 +23,12 @@ export default async function SettingsPage() {
         description="School details, what report cards show, and grading."
       />
       <div className="max-w-3xl">
-        <SettingsTabs settings={settings} bands={bands} logoUrl={school.logoUrl} />
+        <SettingsTabs
+          settings={settings}
+          bands={bands}
+          logoUrl={school.logoUrl}
+          headSignature={headSignature}
+        />
       </div>
     </>
   );

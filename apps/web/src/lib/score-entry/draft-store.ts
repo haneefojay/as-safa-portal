@@ -6,7 +6,7 @@
 
 const PREFIX = 'asafa:draft';
 
-export type DraftKind = 'scores' | 'comments' | 'principal';
+export type DraftKind = 'scores' | 'comments' | 'principal' | 'conduct';
 
 /** One key per user, sheet and term, so a shared phone never mixes two teachers' drafts. */
 export function draftKey(kind: DraftKind, userId: string, ...parts: string[]): string {

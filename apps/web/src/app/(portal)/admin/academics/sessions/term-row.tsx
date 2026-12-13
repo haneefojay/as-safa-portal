@@ -1,6 +1,6 @@
 'use client';
 
-import type { AcademicSession, Term } from '@asafa/shared';
+import { type AcademicSession, MAX_DAYS_OPENED, type Term } from '@asafa/shared';
 import { CalendarCheck, Pencil } from 'lucide-react';
 import * as React from 'react';
 import { DatePicker } from '@/components/date-picker';
@@ -8,6 +8,7 @@ import { FormAlert } from '@/components/form-alert';
 import { FormControl, FormField } from '@/components/form-field';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { formatDate } from '@/lib/dates';
 import { friendlyMessage } from '@/lib/error-messages';
 import { editedTermProblem } from './term-dates';
@@ -15,11 +16,16 @@ import { editedTermProblem } from './term-dates';
 type TermRowProps = {
   session: AcademicSession;
   term: Term;
-  onSave: (patch: Pick<Term, 'startDate' | 'endDate' | 'nextTermBegins'>) => Promise<void>;
+  onSave: (
+    patch: Pick<Term, 'startDate' | 'endDate' | 'nextTermBegins' | 'daysOpened'>,
+  ) => Promise<void>;
   onActivate: () => void;
 };
 
-/** One term: its dates and status; "Edit dates" turns the row into a small form in place. */
+/**
+ * One term: its dates, days school opened (printed on report cards as attendance) and status;
+ * "Edit term" turns the row into a small form in place.
+ */
 export function TermRow({ session, term, onSave, onActivate }: TermRowProps) {
   const [editing, setEditing] = React.useState(false);
   const dated = term.startDate !== null && term.endDate !== null;
@@ -45,13 +51,21 @@ export function TermRow({ session, term, onSave, onActivate }: TermRowProps) {
                 Next term begins {formatDate(term.nextTermBegins)}
               </>
             ) : null}
+            <br />
+            {term.daysOpened === null ? (
+              <span className={term.isActive ? 'text-warning-600' : undefined}>
+                Days school opened not set
+              </span>
+            ) : (
+              `School opened ${term.daysOpened} days`
+            )}
           </p>
         </div>
         {editing ? null : (
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
               <Pencil aria-hidden="true" />
-              Edit dates<span className="sr-only">, {term.name}</span>
+              Edit term<span className="sr-only">, {term.name}</span>
             </Button>
             {term.isActive ? null : (
               <Button
@@ -97,6 +111,9 @@ function TermDatesForm({
   const [startDate, setStartDate] = React.useState(term.startDate ?? '');
   const [endDate, setEndDate] = React.useState(term.endDate ?? '');
   const [nextTermBegins, setNextTermBegins] = React.useState(term.nextTermBegins ?? '');
+  const [daysOpened, setDaysOpened] = React.useState(
+    term.daysOpened === null ? '' : String(term.daysOpened),
+  );
   // A date typed but not yet valid (e.g. "31/02/2027") blocks saving with its own message.
   const [unreadable, setUnreadable] = React.useState<Set<string>>(new Set());
   const [submitted, setSubmitted] = React.useState(false);
@@ -109,10 +126,15 @@ function TermDatesForm({
     endDate: endDate || null,
     nextTermBegins: nextTermBegins || null,
   };
+  const days = daysOpened.trim() === '' ? null : Number(daysOpened);
+  const daysProblem =
+    days !== null && (!Number.isInteger(days) || days < 1 || days > MAX_DAYS_OPENED)
+      ? `Days school opened must be a whole number from 1 to ${MAX_DAYS_OPENED}.`
+      : null;
   const problem =
     unreadable.size > 0
       ? 'Use a real date, written DD/MM/YYYY.'
-      : editedTermProblem(session, session.terms, edited);
+      : (editedTermProblem(session, session.terms, edited) ?? daysProblem);
   const fromYear = Number(session.startDate.slice(0, 4));
 
   function field(name: string, set: (value: string) => void) {
@@ -138,6 +160,7 @@ function TermDatesForm({
         startDate: edited.startDate,
         endDate: edited.endDate,
         nextTermBegins: edited.nextTermBegins,
+        daysOpened: days,
       });
     } catch (error) {
       setApiError(friendlyMessage(error));
@@ -148,12 +171,12 @@ function TermDatesForm({
   return (
     <form
       noValidate
-      aria-label={`${term.name} dates`}
+      aria-label={`${term.name} details`}
       className="mt-4 grid gap-4 rounded-lg bg-subtle p-4"
       onSubmit={(event) => void submit(event)}
     >
       <FormAlert message={apiError ?? (submitted ? problem : null)} />
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <FormField label="Starts">
           <FormControl>
             <DatePicker
@@ -185,13 +208,29 @@ function TermDatesForm({
             />
           </FormControl>
         </FormField>
+        <FormField
+          label="Days school opened"
+          optional
+          helper="Attendance on report cards. Needed before publishing."
+          error={submitted ? (daysProblem ?? undefined) : undefined}
+        >
+          <FormControl>
+            <Input
+              inputMode="numeric"
+              autoComplete="off"
+              value={daysOpened}
+              onChange={(event) => setDaysOpened(event.target.value.replace(/\D/g, ''))}
+              className="tabular-nums"
+            />
+          </FormControl>
+        </FormField>
       </div>
       <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" variant="secondary" onClick={onCancel} disabled={saving}>
           Cancel
         </Button>
         <Button type="submit" loading={saving} disabled={submitted && problem !== null}>
-          Save dates
+          Save term
         </Button>
       </div>
     </form>

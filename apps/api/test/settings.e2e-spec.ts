@@ -57,7 +57,10 @@ describe('settings, grade bands and public school (BE-4.1)', () => {
       expect(audit[0]).toMatchObject({
         actorUserId: admin.id,
         entityType: 'SchoolSetting',
-        before: { 'reportCard.showPosition': true, 'school.motto': null },
+        before: {
+          'reportCard.showPosition': true,
+          'school.motto': SETTING_DEFAULTS['school.motto'],
+        },
         after: { 'reportCard.showPosition': false, 'school.motto': 'Knowledge and Character' },
       });
 
@@ -186,7 +189,8 @@ describe('settings, grade bands and public school (BE-4.1)', () => {
       const res = await api(app).get('/public/school').expect(200);
       expect(res.body).toEqual({
         name: SETTING_DEFAULTS['school.name'],
-        motto: null,
+        motto: SETTING_DEFAULTS['school.motto'],
+        tagline: SETTING_DEFAULTS['school.tagline'],
         address: SETTING_DEFAULTS['school.address'],
         phone: null,
         logoUrl: null,

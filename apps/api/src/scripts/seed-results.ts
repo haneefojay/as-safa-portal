@@ -1,5 +1,15 @@
-import { CLASS_LEVELS, DEFAULT_GRADE_BANDS, SETTING_DEFAULTS } from '@asafa/shared';
+import { randomUUID } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
+import {
+  AFFECTIVE_TRAITS,
+  CLASS_LEVELS,
+  DEFAULT_GRADE_BANDS,
+  SETTING_DEFAULTS,
+} from '@asafa/shared';
 import { type PrismaClient } from '../generated/prisma/client';
+import { HEAD_SIGNATURE_KEY } from '../modules/signatures/signature';
+import { SAMPLE_SIGNATURE_PNG_BASE64 } from '../modules/report-cards/render/sample-signatures';
 
 /**
  * BE-4 development data: the Q8 default grade bands for every level that has none. Settings
@@ -104,6 +114,13 @@ export async function seedResults(prisma: PrismaClient): Promise<string> {
           classTeacherComment: bank[i % bank.length] ?? 'Good work this term.',
           classTeacherId: classTeacher.teacherId,
           classTeacherCommentAt: new Date(),
+          // Attendance and the affective domain (publish needs them): varied, within range.
+          daysPresent: term.daysOpened === null ? null : term.daysOpened - (i % 5),
+          ...Object.fromEntries(
+            AFFECTIVE_TRAITS.map((trait, t) => [trait.key, 5 + ((i * 3 + t * 2) % 6)]),
+          ),
+          conductById: classTeacher.teacherId,
+          conductAt: new Date(),
         })),
       });
     }
@@ -112,4 +129,39 @@ export async function seedResults(prisma: PrismaClient): Promise<string> {
   return summary.length > 0
     ? `Seeded ${term.name} results: ${summary.join(', ')}.`
     : 'Results not seeded: classes missing.';
+}
+
+/**
+ * Report card signatures (ADR-0021): a made-up sample signature for every class teacher of the
+ * current session and for the head, so seeded classes can be published. Files go to
+ * STORAGE_DIR like real uploads. Existing signatures are left alone.
+ */
+export async function seedSignatures(
+  prisma: PrismaClient,
+  storageDir = process.env.STORAGE_DIR,
+): Promise<string> {
+  if (!storageDir) return 'STORAGE_DIR not set: signatures not seeded.';
+  const root = resolve(storageDir);
+  const store = async (variant: 0 | 1): Promise<string> => {
+    const key = `private/signatures/${randomUUID()}.png`;
+    const path = join(root, key);
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, Buffer.from(SAMPLE_SIGNATURE_PNG_BASE64[variant], 'base64'));
+    return key;
+  };
+  const teachers = await prisma.teacher.findMany({
+    where: { signatureKey: null, classTeacherAssignments: { some: { endedAt: null } } },
+    select: { id: true },
+  });
+  for (const [index, teacher] of teachers.entries()) {
+    await prisma.teacher.update({
+      where: { id: teacher.id },
+      data: { signatureKey: await store(index % 2 === 0 ? 0 : 1), signatureUpdatedAt: new Date() },
+    });
+  }
+  const head = await prisma.schoolSetting.findUnique({ where: { key: HEAD_SIGNATURE_KEY } });
+  if (!head) {
+    await prisma.schoolSetting.create({ data: { key: HEAD_SIGNATURE_KEY, value: await store(1) } });
+  }
+  return `Seeded signatures for ${teachers.length} class teachers${head ? '' : ' and the head'}.`;
 }

@@ -28,7 +28,7 @@ test('A student opens and downloads their published report card', async ({
   await expect(page.getByRole('heading', { name: 'My results' })).toBeVisible();
   await page.getByRole('link', { name: /First Term report card/ }).click();
   await expect(page).toHaveURL(`/student/results/${firstTermId}`);
-  const card = page.getByRole('article', { name: /Report Card: First Term, 2026\/2027/ });
+  const card = page.getByRole('article', { name: /Report card, First Term, 2026\/2027/ });
   await expect(card).toBeVisible();
   await expect(card).not.toContainText('DRAFT');
 

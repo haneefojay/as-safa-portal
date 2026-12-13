@@ -31,6 +31,8 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   [A.ENROLLMENT_SUBJECTS_CHANGED]: 'Student subjects changed',
   [A.SCORE_CHANGED]: 'Score changed',
   [A.COMMENT_CHANGED]: 'Comment changed',
+  [A.CONDUCT_CHANGED]: 'Attendance and ratings changed',
+  [A.SIGNATURE_CHANGED]: 'Signature changed',
   [A.RESULTS_PUBLISHED]: 'Results published',
   [A.RESULTS_UNPUBLISHED]: 'Results unpublished',
   [A.RESULTS_EDIT_WINDOW_GRANTED]: 'Past-term corrections allowed',

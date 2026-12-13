@@ -245,7 +245,7 @@ export function CommentsEditor({ data, kind, bank, api }: CommentsEditorProps) {
                       else boxes.current.delete(id);
                     }}
                     rows={2}
-                    aria-label={`${kind === 'classTeacher' ? 'Comment' : 'Principal’s comment'} for ${name}`}
+                    aria-label={`${kind === 'classTeacher' ? 'Comment' : `${data.headTitle}’s remark`} for ${name}`}
                     aria-describedby={countId}
                     aria-invalid={over ? true : undefined}
                     readOnly={state.locked}

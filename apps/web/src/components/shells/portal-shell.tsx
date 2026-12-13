@@ -242,8 +242,8 @@ export function PortalShell({
           id="main"
           tabIndex={-1}
           className={cn(
-            'mx-auto w-full max-w-[var(--content-max)] px-4 py-6 outline-none sm:px-6 lg:px-10 lg:py-9',
-            tabBar && 'pb-24 lg:pb-10',
+            'mx-auto w-full max-w-[var(--content-max)] px-4 py-6 outline-none sm:px-6 lg:px-10 lg:py-9 print:p-0',
+            tabBar && 'pb-24 lg:pb-10 print:pb-0',
           )}
         >
           {children}

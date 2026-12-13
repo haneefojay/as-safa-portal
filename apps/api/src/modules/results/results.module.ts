@@ -9,19 +9,28 @@ import { ReviewController } from './review.controller';
 import { ReviewService } from './review.service';
 import { CommentsController } from './comments.controller';
 import { CommentsService } from './comments.service';
+import { ConductController } from './conduct.controller';
+import { ConductService } from './conduct.service';
 import { ScoreSheetsController } from './score-sheets.controller';
 import { ScoreSheetsService } from './score-sheets.service';
 
 /**
- * BE-4: score sheets, comments, review, publishing; BE-6.3: publishing texts parents.
+ * BE-4: score sheets, comments, conduct and attendance, review, publishing; BE-6.3: publishing texts parents.
  * (ResultsLookup lives in AcademicModule.)
  */
 @Module({
   imports: [ReportCardsModule, ParentLinksModule, SmsCoreModule],
-  controllers: [ScoreSheetsController, CommentsController, ReviewController, PublicationController],
+  controllers: [
+    ScoreSheetsController,
+    CommentsController,
+    ConductController,
+    ReviewController,
+    PublicationController,
+  ],
   providers: [
     ScoreSheetsService,
     CommentsService,
+    ConductService,
     ReviewService,
     PublishService,
     PublishSmsService,

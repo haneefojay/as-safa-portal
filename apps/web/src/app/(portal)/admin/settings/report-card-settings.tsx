@@ -1,9 +1,15 @@
 'use client';
 
-import { type Settings, type UpdateSettingsRequest } from '@asafa/shared';
+import {
+  settingSchemas,
+  type Settings,
+  type SignatureStatus,
+  type UpdateSettingsRequest,
+} from '@asafa/shared';
 import { Plus, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import * as React from 'react';
+import { SignaturePad } from '@/components/signature/signature-pad';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -14,6 +20,7 @@ import {
   CardLabel,
 } from '@/components/ui/card';
 import { toast } from '@/components/ui/sonner';
+import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { apiClient } from '@/lib/api-client';
@@ -26,14 +33,14 @@ import {
   toBankLines,
 } from './comment-bank';
 
-type ToggleKey =
-  | 'reportCard.showPosition'
-  | 'reportCard.showClassAverage'
-  | 'reportCard.showGrade'
-  | 'reportCard.showPrincipalComment';
+type ToggleKey = 'reportCard.showPosition' | 'reportCard.showClassAverage' | 'reportCard.showGrade';
 
 const TOGGLES: { key: ToggleKey; label: string; helper: string }[] = [
-  { key: 'reportCard.showPosition', label: 'Position in class', helper: 'For example, 3rd of 34.' },
+  {
+    key: 'reportCard.showPosition',
+    label: 'Positions',
+    helper: 'Position in class, and in each subject. For example, 3rd.',
+  },
   {
     key: 'reportCard.showClassAverage',
     label: 'Class average for each subject',
@@ -41,30 +48,36 @@ const TOGGLES: { key: ToggleKey; label: string; helper: string }[] = [
   },
   {
     key: 'reportCard.showGrade',
-    label: 'Grade and remark',
-    helper: 'From the grade bands on the Grading tab, with the grade key at the bottom.',
-  },
-  {
-    key: 'reportCard.showPrincipalComment',
-    label: 'Principal’s comment',
-    helper: 'Admins write it for each student on the class results page.',
+    label: 'Grades',
+    helper: 'From the grade bands on the Grading tab, with the grade key under the subjects.',
   },
 ];
 
 /**
- * FE-4.5 Report card tab: what report cards show (saved on each switch), and the suggested
- * comments teachers can tap while writing (`comments.bank`).
+ * FE-4.5 Report card tab: what report cards show (saved on each switch), the head of school's
+ * title and signature (report card template, Dec 2026), and the suggested comments teachers can
+ * tap while writing (`comments.bank`).
  */
 export function ReportCardSettings({
   settings,
+  headSignature,
   onDirtyChange,
 }: {
   settings: Settings;
+  headSignature: SignatureStatus;
   onDirtyChange: (dirty: boolean) => void;
 }) {
   return (
     <div className="grid gap-5">
       <ReportCardToggles settings={settings} />
+      <HeadTitleCard saved={settings['reportCard.headTitle']} />
+      <SignaturePad
+        title={`${settings['reportCard.headTitle']}’s signature`}
+        description="Printed under the head’s remark on every report card. Results cannot be published without it."
+        savePath="/settings/head-signature"
+        imagePath="/settings/head-signature/image"
+        updatedAt={headSignature.updatedAt}
+      />
       <CommentBankEditor saved={settings['comments.bank']} onDirtyChange={onDirtyChange} />
     </div>
   );
@@ -135,6 +148,82 @@ function ReportCardToggles({ settings }: { settings: Settings }) {
           })}
         </ul>
       </CardContent>
+    </Card>
+  );
+}
+
+/** The head of school's title on the card ("Head Teacher", "Principal"): one head for all levels. */
+function HeadTitleCard({ saved }: { saved: string }) {
+  const router = useRouter();
+  const [value, setValue] = React.useState(saved);
+  const [server, setServer] = React.useState(saved);
+  const [saving, setSaving] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const inputId = React.useId();
+  const errorId = `${inputId}-error`;
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    const parsed = settingSchemas['reportCard.headTitle'].safeParse(value);
+    if (!parsed.success) {
+      setError('Enter a title of up to 40 characters, such as Head Teacher.');
+      return;
+    }
+    setError(null);
+    setSaving(true);
+    try {
+      const result = await apiClient.patch<Settings>('/settings', {
+        'reportCard.headTitle': parsed.data,
+      });
+      setServer(result['reportCard.headTitle']);
+      setValue(result['reportCard.headTitle']);
+      toast.success('Title saved.');
+      router.refresh();
+    } catch (caught) {
+      setError(friendlyMessage(caught));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Card>
+      <form noValidate onSubmit={(event) => void save(event)}>
+        <CardHeader>
+          <div>
+            <CardLabel>Head of school</CardLabel>
+            <CardDescription>
+              The title above the head’s remark and signature, for example Head Teacher or
+              Principal.
+            </CardDescription>
+          </div>
+        </CardHeader>
+        <CardContent className="grid gap-1.5">
+          <label htmlFor={inputId} className="font-semibold text-ink-900">
+            Title
+          </label>
+          <Input
+            id={inputId}
+            autoComplete="off"
+            maxLength={40}
+            value={value}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? errorId : undefined}
+            onChange={(event) => setValue(event.target.value)}
+            className="max-w-sm"
+          />
+          {error ? (
+            <p id={errorId} role="alert" className="text-small font-semibold text-danger-600">
+              {error}
+            </p>
+          ) : null}
+        </CardContent>
+        <CardFooter className="justify-end">
+          <Button type="submit" variant="secondary" loading={saving} disabled={value === server}>
+            Save title
+          </Button>
+        </CardFooter>
+      </form>
     </Card>
   );
 }

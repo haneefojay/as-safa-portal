@@ -7,10 +7,12 @@ import { type PrismaService } from '../src/infra/prisma/prisma.service';
 import { type RedisService } from '../src/infra/redis/redis.service';
 import { createTestApp } from './utils/create-test-app';
 import {
+  FULL_CONDUCT,
   addClassSubjects,
   chooseSubjects,
   createClass,
   createSession,
+  createSignedClassTeacher,
   createStudentUser,
   createSubject,
   createUser,
@@ -37,6 +39,7 @@ describe('broadsheet (BE-5.3)', () => {
     await redis.client.flushdb();
     const session = await createSession(prisma, { current: true });
     const ss1 = await createClass(prisma, { name: 'SS1 A', level: 'SSS', sortOrder: 40 });
+    await createSignedClassTeacher(prisma, { classId: ss1.id, sessionId: session.id });
     const english = await createSubject(prisma, 'English Language');
     const maths = await createSubject(prisma, 'Mathematics');
     const chemistry = await createSubject(prisma, 'Chemistry');
@@ -117,6 +120,7 @@ describe('broadsheet (BE-5.3)', () => {
           termId,
           classTeacherComment: 'Good.',
           classTeacherCommentAt: new Date(),
+          ...FULL_CONDUCT,
         },
       });
       if (lastName === 'Yusuf') studentCookie = await login(app, student.loginId, student.password);

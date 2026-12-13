@@ -20,6 +20,7 @@ import * as React from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { type Credential, CredentialDialog } from '@/components/credential-dialog';
 import { Facts } from '@/components/facts';
+import { SignaturePad } from '@/components/signature/signature-pad';
 import { PageHeader } from '@/components/page-header';
 import { PersonStatusBadge } from '@/components/person-status-badge';
 import { Button } from '@/components/ui/button';
@@ -179,6 +180,15 @@ export function TeacherProfile({
                 />
               </CardContent>
             </Card>
+
+            <SignaturePad
+              title="Teacher’s signature"
+              description="Printed on report cards where this teacher is class teacher. Draw it with the teacher, or upload a photo of their signature on white paper."
+              savePath={`/teachers/${teacher.id}/signature`}
+              imagePath={`/teachers/${teacher.id}/signature/image`}
+              updatedAt={teacher.signatureUpdatedAt}
+              onSaved={() => void queryClient.invalidateQueries({ queryKey })}
+            />
 
             <AssignmentsEditor
               teacher={teacher}

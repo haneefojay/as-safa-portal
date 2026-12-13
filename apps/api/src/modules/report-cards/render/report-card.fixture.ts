@@ -1,4 +1,5 @@
 import {
+  AFFECTIVE_TRAITS,
   type ComponentScore,
   computeTotal,
   DEFAULT_GRADE_BANDS,
@@ -6,6 +7,7 @@ import {
   MAX_TOTAL,
   type ReportCard,
 } from '@asafa/shared';
+import { sampleSignatureDataUri } from './sample-signatures';
 
 /** Fictional students for the PDF spike and renderer tests. Not real data. */
 const SUBJECTS: [string, ComponentScore, ComponentScore, ComponentScore][] = [
@@ -59,8 +61,8 @@ export function fixtureSubjects(count: number): ReportCard['subjects'] {
       exam,
       total,
       grade: band?.grade ?? null,
-      remark: band?.remark ?? null,
       classAverage: 52.4 + (i % 5),
+      position: 1 + ((i * 5) % 17),
     };
   });
 }
@@ -72,11 +74,12 @@ export function buildReportCardFixture(
   const totals = subjects.map((s) => s.total ?? 0);
   const totalObtained = totals.reduce((sum, t) => sum + t, 0);
   const base: ReportCard = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     status: 'PUBLISHED',
     school: {
       name: 'As-Safa Academy',
-      motto: 'Knowledge and Character', // TODO(content): the school's real motto
+      tagline: 'Montessori. English and Arabic speaking.',
+      motto: 'A Journey to Excellence',
       address: 'Agbara-Igbesa, Ogun State', // TODO(content): full postal address
       phone: '0803 123 4567',
       logoUrl: null,
@@ -106,12 +109,22 @@ export function buildReportCardFixture(
       complete: true,
     },
     gradeKey: DEFAULT_GRADE_BANDS.map((b) => ({ ...b })),
+    affective: AFFECTIVE_TRAITS.map(({ key, label }, i) => ({
+      key,
+      label,
+      value: [9, 8, 10, 8, 7, 6][i] ?? 8,
+    })),
+    attendance: { opened: 62, present: 58, absent: 4 },
     comments: {
       classTeacher:
         'Aisha is attentive and works well with others. She should keep practising her Yoruba reading at home, and her Mathematics this term was excellent.',
-      principal: 'A good result. Keep it up.',
+      head: 'A good result. Keep it up.',
     },
-    show: { position: true, classAverage: true, grade: true, principalComment: true },
+    signatures: {
+      classTeacher: { name: 'Fatimah Adewale', image: sampleSignatureDataUri(0) },
+      head: { title: 'Head Teacher', image: sampleSignatureDataUri(1) },
+    },
+    show: { position: true, classAverage: true, grade: true },
     generatedAt: '2026-12-11T09:00:00.000Z',
     publication: { version: 1, publishedAt: '2026-12-11T09:00:00.000Z' },
   };

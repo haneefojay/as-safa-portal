@@ -54,7 +54,7 @@ export class CommentsController {
 
   @Roles('ADMIN', 'SUPER_ADMIN')
   @Put('classes/:classId/terms/:termId/principal-comments')
-  @ApiOperation({ summary: "Principal's comments (shown only when the setting is on)" })
+  @ApiOperation({ summary: "Head teacher's remarks (stored as principalComment)" })
   @ZodResponse({ type: SaveCommentsResponseDto })
   savePrincipal(
     @CurrentUser() user: AuthContext,

@@ -22,6 +22,8 @@ import { type ClassRoster } from './results-scope';
  * - Position: competition ranking by average among students with every offered subject
  *   complete; anyone else gets `null`.
  * - Class average per subject: mean of the complete totals in that subject.
+ * - Subject position: competition ranking by total among the students offering the subject who
+ *   are complete in it (the school's template, 13 Dec 2026); anyone else gets `null`.
  */
 
 export interface ResultRecord extends StoredScores {
@@ -40,6 +42,8 @@ export interface SubjectResult {
   complete: boolean;
   grade: string | null;
   remark: string | null;
+  /** Position in the subject; null when incomplete. */
+  position: number | null;
 }
 
 export interface StudentResults {
@@ -91,6 +95,7 @@ export function computeClassResults(
         complete,
         grade: grade?.grade ?? null,
         remark: grade?.remark ?? null,
+        position: null,
       };
     });
     const completeTotals = subjects.flatMap((s) => (s.total === null ? [] : [s.total]));
@@ -110,6 +115,20 @@ export function computeClassResults(
 
   const ranked = rankCompetition(students, (s) => (s.allComplete ? s.average : null));
   for (const { item, position } of ranked) item.position = position;
+
+  const bySubject = new Map<string, SubjectResult[]>();
+  for (const student of students) {
+    for (const subject of student.subjects) {
+      const list = bySubject.get(subject.subjectId) ?? [];
+      list.push(subject);
+      bySubject.set(subject.subjectId, list);
+    }
+  }
+  for (const entries of bySubject.values()) {
+    for (const { item, position } of rankCompetition(entries, (s) => s.total)) {
+      item.position = position;
+    }
+  }
 
   const subjectAverages = new Map<string, number | null>();
   for (const [subjectId, totals] of subjectTotals) {
@@ -143,11 +162,24 @@ export const progress = (complete: number, total: number): Progress => ({
 export interface ClassCompleteness {
   scores: Progress;
   comments: Progress;
+  /** Students with every trait and the days present filled in. */
+  conduct: Progress;
   /** Something entered (a score component or a comment). */
   started: boolean;
-  /** At least one student, every offered subject complete and every class teacher comment written. */
+  /**
+   * At least one student, every offered subject complete, every class teacher comment written
+   * and every student's conduct and attendance filled in. Class-level blockers (signatures,
+   * days opened) are checked separately (`publishBlockers`).
+   */
   ready: boolean;
-  students: Map<string, { complete: boolean; missingSubjects: string[]; missingComment: boolean }>;
+  students: Map<string, StudentCompleteness>;
+}
+
+export interface StudentCompleteness {
+  complete: boolean;
+  missingSubjects: string[];
+  missingComment: boolean;
+  missingConduct: boolean;
 }
 
 /** Publish preconditions (ADR-0010) and the review's progress figures. */
@@ -155,29 +187,32 @@ export function classCompleteness(
   computed: ClassResults,
   commented: ReadonlySet<string>,
   anyResultEntered: boolean,
+  conductDone: ReadonlySet<string>,
 ): ClassCompleteness {
   let scoresComplete = 0;
   let scoresTotal = 0;
   let commentsComplete = 0;
-  const students = new Map<
-    string,
-    { complete: boolean; missingSubjects: string[]; missingComment: boolean }
-  >();
+  let conductComplete = 0;
+  const students = new Map<string, StudentCompleteness>();
   for (const s of computed.students.values()) {
     scoresComplete += s.completeSubjects;
     scoresTotal += s.offeredSubjects;
     const hasComment = commented.has(s.enrollmentId);
     if (hasComment) commentsComplete += 1;
+    const hasConduct = conductDone.has(s.enrollmentId);
+    if (hasConduct) conductComplete += 1;
     students.set(s.enrollmentId, {
-      complete: s.allComplete && hasComment,
+      complete: s.allComplete && hasComment && hasConduct,
       missingSubjects: s.missingSubjects,
       missingComment: !hasComment,
+      missingConduct: !hasConduct,
     });
   }
   const count = computed.students.size;
   return {
     scores: progress(scoresComplete, scoresTotal),
     comments: progress(commentsComplete, count),
+    conduct: progress(conductComplete, count),
     started: anyResultEntered || commentsComplete > 0,
     ready: count > 0 && [...students.values()].every((s) => s.complete),
     students,

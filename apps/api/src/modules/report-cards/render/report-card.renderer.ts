@@ -5,49 +5,58 @@ import {
   ordinal,
   type ReportCard,
   SCORE_LIMITS,
+  TRAIT_MAX,
   todayInLagos,
 } from '@asafa/shared';
 import { A4, fitLine, PDF_COLOR, PDF_FONTS, renderPdf } from '../../../infra/pdf/pdf.util';
 
 // ---------------------------------------------------------------------------------------------
-// Layout constants (ADR-0011: keep them here so the layout can follow the school's template, Q7).
-// Units are PDF points (1/72 inch). A4 portrait = 595.28 x 841.89.
+// Layout constants (ADR-0011): the school's template (13 Dec 2026) in our own design tokens.
+// Units are PDF points (1/72 inch). A4 portrait = 595.28 x 841.89. One page holds up to 14
+// subjects with every section; more subjects shrink the rows, then continue on a second page.
 // ---------------------------------------------------------------------------------------------
 const FONTS = PDF_FONTS;
 const COLOR = PDF_COLOR;
 
-const MARGIN = 42;
+const MARGIN = 36;
 const CONTENT_WIDTH = A4.width - MARGIN * 2;
-const FOOTER_HEIGHT = 18;
+const FOOTER_HEIGHT = 14;
 /** Lowest y content may reach; the footer sits below it. */
 const CONTENT_BOTTOM = A4.height - MARGIN - FOOTER_HEIGHT;
 
-const CREST = { size: 58 };
-const STUDENT_BLOCK = { rowHeight: 32, nameMinFont: 8, nameFont: 10.5 };
+const CREST = { size: 56 };
+const TITLE_BLOCK_WIDTH = 170;
+const STUDENT_BLOCK = { rowHeight: 26, padding: 8, labelFont: 7, valueFont: 10, minFont: 8 };
+const GAP = 10;
 
 /**
  * Subject rows. Up to `roomyRows` subjects use the roomy size; from there to `maxRowsPerPage`
- * the size shrinks linearly to the compact size (9 pt minimum). More subjects than
- * `maxRowsPerPage` continue on the next page with the headers repeated.
+ * the size shrinks linearly to the compact size. More subjects than `maxRowsPerPage` continue
+ * on the next page with the headers repeated.
  */
 const TABLE = {
-  headerHeight: 26,
-  cellPaddingX: 6,
-  roomyRows: 12,
+  headerHeight: 24,
+  cellPaddingX: 5,
+  roomyRows: 10,
   maxRowsPerPage: 20,
-  roomy: { rowHeight: 21, fontSize: 10 },
-  compact: { rowHeight: 16, fontSize: 9 },
+  roomy: { rowHeight: 18, fontSize: 9.5 },
+  compact: { rowHeight: 14, fontSize: 8.5 },
   widths: {
-    subject: 150,
-    score: 48,
-    total: 50,
-    classAverage: 46,
-    grade: 40,
+    serial: 30,
+    score: 40,
+    total: 44,
+    grade: 38,
+    classAverage: 42,
+    position: 46,
   },
 } as const;
 
-/** Long subject names and remarks shrink to this before being cut. */
-const CELL_MIN_FONT = 8;
+/** Long subject names shrink to this before being cut. */
+const CELL_MIN_FONT = 7.5;
+
+const PANEL = { headerHeight: 18, rowHeight: 15, padding: 8, fontSize: 8.5, valueWidth: 30 };
+const SIGNATURE = { width: 110, height: 30 };
+const REMARK = { font: 9, lineGap: 1.5, minTextHeight: 24 };
 
 const WATERMARK = { text: 'DRAFT, NOT PUBLISHED', fontSize: 54, angle: -40, opacity: 0.55 };
 
@@ -65,7 +74,15 @@ export interface ReportCardRenderOptions {
 }
 
 type ColumnKey =
-  'subject' | 'test1' | 'test2' | 'exam' | 'total' | 'classAverage' | 'grade' | 'remark';
+  | 'serial'
+  | 'subject'
+  | 'test1'
+  | 'test2'
+  | 'exam'
+  | 'total'
+  | 'grade'
+  | 'classAverage'
+  | 'position';
 
 interface Column {
   key: ColumnKey;
@@ -80,16 +97,20 @@ export function formatComponent(value: ComponentScore): string {
   return String(value);
 }
 
-/** Columns follow the school's show settings: no class average or grade columns when hidden. */
+/** Columns follow the school's show settings; the subject name takes the spare width. */
 function columnsFor(card: ReportCard): Column[] {
   const w = TABLE.widths;
   const columns: Column[] = [
-    { key: 'subject', label: 'Subject', width: w.subject, align: 'left' },
+    { key: 'serial', label: 'S/N', width: w.serial, align: 'left' },
+    { key: 'subject', label: 'Subject', width: 0, align: 'left' },
     { key: 'test1', label: `Test 1 (${SCORE_LIMITS.test1})`, width: w.score, align: 'right' },
     { key: 'test2', label: `Test 2 (${SCORE_LIMITS.test2})`, width: w.score, align: 'right' },
     { key: 'exam', label: `Exam (${SCORE_LIMITS.exam})`, width: w.score, align: 'right' },
     { key: 'total', label: `Total (${MAX_TOTAL})`, width: w.total, align: 'right' },
   ];
+  if (card.show.grade) {
+    columns.push({ key: 'grade', label: 'Grade', width: w.grade, align: 'center' });
+  }
   if (card.show.classAverage) {
     columns.push({
       key: 'classAverage',
@@ -98,16 +119,11 @@ function columnsFor(card: ReportCard): Column[] {
       align: 'right',
     });
   }
-  if (card.show.grade) {
-    columns.push({ key: 'grade', label: 'Grade', width: w.grade, align: 'center' });
+  if (card.show.position) {
+    columns.push({ key: 'position', label: 'Position', width: w.position, align: 'right' });
   }
   const used = columns.reduce((sum, c) => sum + c.width, 0);
-  if (card.show.grade) {
-    columns.push({ key: 'remark', label: 'Remark', width: CONTENT_WIDTH - used, align: 'left' });
-  } else {
-    // Give the spare width to the subject name.
-    columns[0] = { ...columns[0]!, width: w.subject + CONTENT_WIDTH - used };
-  }
+  columns[1] = { ...columns[1]!, width: CONTENT_WIDTH - used };
   return columns;
 }
 
@@ -127,13 +143,38 @@ function fullName(card: ReportCard): string {
   return `${card.student.surname.toUpperCase()} ${card.student.otherNames}`.trim();
 }
 
-function rule(doc: Doc, y: number, width: number, color: string = COLOR.brand): void {
+function hline(
+  doc: Doc,
+  y: number,
+  width: number,
+  color: string = COLOR.brand,
+  x = MARGIN,
+  length = CONTENT_WIDTH,
+): void {
   doc
-    .moveTo(MARGIN, y)
-    .lineTo(MARGIN + CONTENT_WIDTH, y)
+    .moveTo(x, y)
+    .lineTo(x + length, y)
     .lineWidth(width)
     .strokeColor(color)
     .stroke();
+}
+
+function box(doc: Doc, x: number, y: number, w: number, h: number): void {
+  doc.roundedRect(x, y, w, h, 4).lineWidth(0.6).strokeColor(COLOR.line).stroke();
+}
+
+/** A heading inside a panel: brand text over a thin brand rule. */
+function panelHeading(doc: Doc, label: string, x: number, y: number, w: number): number {
+  doc
+    .font(FONTS.semibold)
+    .fontSize(8.5)
+    .fillColor(COLOR.brandDark)
+    .text(label, x + PANEL.padding, y + 5, {
+      width: w - PANEL.padding * 2,
+      lineBreak: false,
+    });
+  hline(doc, y + PANEL.headerHeight, 0.6, COLOR.line, x, w);
+  return y + PANEL.headerHeight;
 }
 
 /** Placeholder crest until the school sends its logo (Q16). */
@@ -168,6 +209,13 @@ function drawCrest(doc: Doc, logo: Buffer | null, x: number, y: number): void {
     }
   }
   drawPlaceholderCrest(doc, x, y);
+}
+
+/** A data URI's image as a Buffer for PDFKit, or null if it is not one. */
+function imageBuffer(dataUri: string | null): Buffer | null {
+  if (!dataUri) return null;
+  const comma = dataUri.indexOf(',');
+  return comma > 0 ? Buffer.from(dataUri.slice(comma + 1), 'base64') : null;
 }
 
 /** Drawn under the content of every page: watermark (drafts) and footer. */
@@ -205,27 +253,46 @@ function decoratePage(doc: Doc, card: ReportCard, opts: ReportCardRenderOptions)
   doc.page.margins = margins;
 }
 
+/** Crest, school details on the left; the card's title, term and session on the right. */
 function drawHeader(doc: Doc, card: ReportCard, opts: ReportCardRenderOptions): number {
   const top = MARGIN;
   drawCrest(doc, opts.logo, MARGIN, top);
-  const textX = MARGIN + CREST.size + 16;
-  const textWidth = CONTENT_WIDTH - CREST.size - 16;
+  const textX = MARGIN + CREST.size + 12;
+  const textWidth = CONTENT_WIDTH - CREST.size - 12 - TITLE_BLOCK_WIDTH - 8;
 
-  doc.font(FONTS.displayBold).fontSize(20).fillColor(COLOR.brandDark);
-  doc.text(card.school.name, textX, top + 2, { width: textWidth });
-  doc.font(FONTS.body).fontSize(9.5).fillColor(COLOR.inkMuted);
-  if (card.school.motto) doc.text(card.school.motto, textX, doc.y + 2, { width: textWidth });
+  doc.font(FONTS.displayBold).fontSize(19).fillColor(COLOR.brandDark);
+  doc.text(card.school.name, textX, top, { width: textWidth });
+  doc.font(FONTS.medium).fontSize(8.5).fillColor(COLOR.brand);
+  if (card.school.tagline) doc.text(card.school.tagline, textX, doc.y + 1, { width: textWidth });
+  doc.font(FONTS.body).fontSize(8.5).fillColor(COLOR.inkMuted);
+  if (card.school.motto) {
+    doc.text(`Motto: ${card.school.motto}`, textX, doc.y + 1, { width: textWidth });
+  }
   const contact = [card.school.address, card.school.phone].filter(Boolean).join('. ');
   doc.text(contact, textX, doc.y + 1, { width: textWidth });
+  const leftBottom = doc.y;
 
-  let y = Math.max(doc.y, top + CREST.size * 1.05) + 12;
-  rule(doc, y, 1.2);
-  y += 12;
-  doc.font(FONTS.displayBold).fontSize(15).fillColor(COLOR.brandDark);
-  doc.text(`Report Card: ${card.term.name}, ${card.term.sessionName}`, MARGIN, y, {
-    width: CONTENT_WIDTH,
-  });
-  return doc.y + 10;
+  const titleX = MARGIN + CONTENT_WIDTH - TITLE_BLOCK_WIDTH;
+  doc
+    .font(FONTS.displayBold)
+    .fontSize(13)
+    .fillColor(COLOR.brandDark)
+    .text("Student's Report Card", titleX, top + 4, {
+      width: TITLE_BLOCK_WIDTH,
+      align: 'right',
+    });
+  doc
+    .font(FONTS.semibold)
+    .fontSize(10)
+    .fillColor(COLOR.ink)
+    .text(`${card.term.name}, ${card.term.sessionName}`, titleX, doc.y + 2, {
+      width: TITLE_BLOCK_WIDTH,
+      align: 'right',
+    });
+
+  const y = Math.max(leftBottom, doc.y, top + CREST.size * 1.05) + 8;
+  hline(doc, y, 1.4);
+  return y + GAP;
 }
 
 /** Continuation pages: a one-line header so a loose page still says whose card it is. */
@@ -254,7 +321,7 @@ function drawContinuationHeader(doc: Doc, card: ReportCard): number {
       },
     );
   const y = doc.y + 8;
-  rule(doc, y, 1);
+  hline(doc, y, 1);
   return y + 12;
 }
 
@@ -268,45 +335,60 @@ function fitText(
   font: string,
   size: number,
   minSize: number,
+  align: 'left' | 'right' | 'center' = 'left',
 ): void {
   doc.font(font);
   const text = fitLine(doc, value, width, size, minSize);
-  doc.text(text, x, y, { width, lineBreak: false });
+  doc.text(text, x, y, { width, lineBreak: false, align });
 }
 
+/** Name, Admission Number, Class; Session, Term. The term is text, never checkboxes. */
 function drawStudentBlock(doc: Doc, card: ReportCard, top: number): number {
-  const fields: [string, string][] = [
-    ['Name', fullName(card)],
-    ['Admission Number', card.student.admissionNumber],
-    ['Class', card.class.name],
-    ['Session', card.term.sessionName],
-    ['Term', card.term.name],
+  const rows: [string, string, number][][] = [
+    [
+      ['Student’s name', fullName(card), 2],
+      ['Admission Number', card.student.admissionNumber, 1],
+      ['Class', card.class.name, 1],
+    ],
+    [
+      ['Session', card.term.sessionName, 1],
+      ['Term', card.term.name, 1],
+    ],
   ];
-  const columnWidth = CONTENT_WIDTH / 3;
-  fields.forEach(([label, value], index) => {
-    // Name spans two columns on the first row.
-    const col = index === 0 ? 0 : (index + 1) % 3;
-    const row = index === 0 ? 0 : Math.floor((index + 1) / 3);
-    const x = MARGIN + col * columnWidth;
-    const y = top + row * STUDENT_BLOCK.rowHeight;
-    const width = index === 0 ? columnWidth * 2 - 8 : columnWidth - 8;
-    doc.font(FONTS.body).fontSize(7.5).fillColor(COLOR.inkMuted).text(label, x, y, { width });
-    doc.fillColor(COLOR.ink);
-    fitText(
-      doc,
-      value,
-      x,
-      y + 10,
-      width,
-      FONTS.semibold,
-      STUDENT_BLOCK.nameFont,
-      STUDENT_BLOCK.nameMinFont,
-    );
+  const height = rows.length * STUDENT_BLOCK.rowHeight + STUDENT_BLOCK.padding;
+  box(doc, MARGIN, top, CONTENT_WIDTH, height);
+  const inner = CONTENT_WIDTH - STUDENT_BLOCK.padding * 2;
+  const colWidth = inner / 4;
+  rows.forEach((fields, row) => {
+    let col = 0;
+    for (const [label, value, span] of fields) {
+      const x = MARGIN + STUDENT_BLOCK.padding + col * colWidth;
+      const y = top + STUDENT_BLOCK.padding / 2 + 3 + row * STUDENT_BLOCK.rowHeight;
+      const width = colWidth * span - 8;
+      doc
+        .font(FONTS.body)
+        .fontSize(STUDENT_BLOCK.labelFont)
+        .fillColor(COLOR.inkMuted)
+        .text(label, x, y, { width, lineBreak: false });
+      doc.fillColor(COLOR.ink);
+      fitText(
+        doc,
+        value,
+        x,
+        y + 9,
+        width,
+        FONTS.semibold,
+        STUDENT_BLOCK.valueFont,
+        STUDENT_BLOCK.minFont,
+      );
+      col += span;
+    }
   });
-  return top + 2 * STUDENT_BLOCK.rowHeight + 8;
+  return top + height + GAP;
 }
 
 function drawTableHeader(doc: Doc, columns: Column[], top: number): number {
+  doc.save().rect(MARGIN, top, CONTENT_WIDTH, TABLE.headerHeight).fill(COLOR.fill).restore();
   let x = MARGIN;
   doc.font(FONTS.semibold).fontSize(7.5).fillColor(COLOR.brandDark);
   for (const column of columns) {
@@ -319,7 +401,7 @@ function drawTableHeader(doc: Doc, columns: Column[], top: number): number {
         ? [column.label.slice(0, split), column.label.slice(split + 1)]
         : [column.label];
     lines.forEach((line, i) => {
-      doc.text(line, x + TABLE.cellPaddingX, top + (lines.length === 2 ? 4 + i * 9 : 13), {
+      doc.text(line, x + TABLE.cellPaddingX, top + (lines.length === 2 ? 4 + i * 9 : 12), {
         width,
         align: column.align,
         lineBreak: false,
@@ -327,22 +409,26 @@ function drawTableHeader(doc: Doc, columns: Column[], top: number): number {
     });
     x += column.width;
   }
-  rule(doc, top, 1);
+  hline(doc, top, 1);
   const y = top + TABLE.headerHeight;
-  rule(doc, y, 1);
+  hline(doc, y, 1);
   return y;
 }
 
-function cellsFor(subject: ReportCard['subjects'][number]): Record<ColumnKey, string> {
+function cellsFor(
+  subject: ReportCard['subjects'][number],
+  index: number,
+): Record<ColumnKey, string> {
   return {
+    serial: String(index + 1),
     subject: subject.name,
     test1: formatComponent(subject.test1),
     test2: formatComponent(subject.test2),
     exam: formatComponent(subject.exam),
     total: subject.total === null ? '—' : String(subject.total),
-    classAverage: subject.classAverage === null ? '—' : subject.classAverage.toFixed(1),
     grade: subject.grade ?? '—',
-    remark: subject.remark ?? '—',
+    classAverage: subject.classAverage === null ? '—' : subject.classAverage.toFixed(1),
+    position: subject.position === null ? '—' : ordinal(subject.position),
   };
 }
 
@@ -356,20 +442,21 @@ function drawRow(
   let x = MARGIN;
   const textY = y + (metrics.rowHeight - metrics.fontSize) / 2 - 1;
   for (const column of columns) {
-    const strong = column.key === 'total' || column.key === 'grade';
+    const strong = column.key === 'total' || column.key === 'grade' || column.key === 'subject';
+    const muted = column.key === 'serial';
     const width = column.width - TABLE.cellPaddingX * 2;
-    doc.font(strong ? FONTS.semibold : FONTS.body).fillColor(COLOR.ink);
+    doc.font(strong ? FONTS.semibold : FONTS.body).fillColor(muted ? COLOR.inkMuted : COLOR.ink);
     const text = fitLine(doc, cells[column.key], width, metrics.fontSize, CELL_MIN_FONT);
     doc.text(text, x + TABLE.cellPaddingX, textY, {
       width,
       align: column.align,
       lineBreak: false,
-      features: column.align === 'right' ? TNUM : [],
+      features: column.align === 'left' ? [] : TNUM,
     });
     x += column.width;
   }
   const bottom = y + metrics.rowHeight;
-  rule(doc, bottom, 0.4, COLOR.line);
+  hline(doc, bottom, 0.4, COLOR.line);
   return bottom;
 }
 
@@ -382,125 +469,257 @@ function drawTable(doc: Doc, card: ReportCard, cursor: Cursor, newPage: () => nu
   const metrics = rowMetrics(card.subjects.length);
   let y = drawTableHeader(doc, columns, cursor.y);
   let rowsOnPage = 0;
-  for (const subject of card.subjects) {
+  card.subjects.forEach((subject, index) => {
     if (rowsOnPage === TABLE.maxRowsPerPage || y + metrics.rowHeight > CONTENT_BOTTOM) {
-      rule(doc, y, 1);
+      hline(doc, y, 1);
       y = drawTableHeader(doc, columns, newPage());
       rowsOnPage = 0;
     }
-    y = drawRow(doc, columns, cellsFor(subject), y, metrics);
+    y = drawRow(doc, columns, cellsFor(subject, index), y, metrics);
     rowsOnPage += 1;
+  });
+  hline(doc, y, 1);
+  cursor.y = y + 5;
+}
+
+/** Grade key (one line) and, for an incomplete card, why some cells show a dash. */
+function drawTableNotes(doc: Doc, card: ReportCard, cursor: Cursor, newPage: () => number): void {
+  const notes = [
+    card.show.grade && card.gradeKey.length > 0
+      ? `Grade key:  ${card.gradeKey.map((b) => `${b.grade} ${b.minScore}–${b.maxScore} ${b.remark}`).join('   ·   ')}`
+      : null,
+    card.summary.complete
+      ? null
+      : `Subjects marked "—" were not complete (${card.summary.subjectsComplete} of ${card.summary.subjectsOffered} complete).`,
+  ].filter((t): t is string => t !== null);
+  doc.font(FONTS.medium).fontSize(7.5);
+  const height = notes.reduce((h, t) => h + doc.heightOfString(t, { width: CONTENT_WIDTH }) + 3, 0);
+  if (cursor.y + height > CONTENT_BOTTOM) cursor.y = newPage();
+  for (const note of notes) {
+    doc
+      .font(FONTS.medium)
+      .fontSize(7.5)
+      .fillColor(COLOR.inkMuted)
+      .text(note, MARGIN, cursor.y, { width: CONTENT_WIDTH });
+    cursor.y = doc.y + 3;
   }
-  rule(doc, y, 1);
-  cursor.y = y + 14;
+  cursor.y += GAP - 3;
 }
 
 function summaryItems(card: ReportCard): [string, string][] {
   const { summary } = card;
   const items: [string, string][] = [
-    ['Total', `${summary.totalObtained} / ${summary.totalPossible}`],
+    ['Total score', `${summary.totalObtained} / ${summary.totalPossible}`],
     ['Average', summary.average === null ? '—' : summary.average.toFixed(2)],
-    ['Subjects offered', String(summary.subjectsOffered)],
   ];
-  if (summary.position !== null) {
-    items.push(['Position in class', `${ordinal(summary.position)} of ${summary.outOf}`]);
+  if (card.show.position) {
+    items.push([
+      'Position in class',
+      summary.position === null ? 'Not ranked' : ordinal(summary.position),
+    ]);
   }
+  items.push(['Number of students', String(summary.outOf)]);
   return items;
 }
 
-const SUMMARY_HEIGHT = 36;
+const SUMMARY_HEIGHT = 34;
 
+/** Total, average, position and number of students, between two thin rules. */
 function drawSummary(doc: Doc, card: ReportCard, cursor: Cursor, newPage: () => number): void {
+  if (cursor.y + SUMMARY_HEIGHT > CONTENT_BOTTOM) cursor.y = newPage();
   const items = summaryItems(card);
-  const gradeKey = card.show.grade
-    ? `Grade key:  ${card.gradeKey.map((b) => `${b.grade} ${b.minScore}–${b.maxScore} ${b.remark}`).join('    ')}`
-    : null;
-  const incomplete = card.summary.complete
-    ? null
-    : 'Subjects marked "—" were not complete when the results were published.';
-  doc.font(FONTS.medium).fontSize(7.5);
-  const notesHeight = [gradeKey, incomplete]
-    .filter((t): t is string => t !== null)
-    .reduce((h, t) => h + doc.heightOfString(t, { width: CONTENT_WIDTH }) + 4, 0);
-  if (cursor.y + SUMMARY_HEIGHT + notesHeight > CONTENT_BOTTOM) cursor.y = newPage();
-
   const top = cursor.y;
   const width = CONTENT_WIDTH / items.length;
+  box(doc, MARGIN, top, CONTENT_WIDTH, SUMMARY_HEIGHT);
   items.forEach(([label, value], index) => {
-    const x = MARGIN + index * width;
-    doc.font(FONTS.body).fontSize(7.5).fillColor(COLOR.inkMuted).text(label, x, top, { width });
+    const x = MARGIN + index * width + 10;
+    doc
+      .font(FONTS.body)
+      .fontSize(7)
+      .fillColor(COLOR.inkMuted)
+      .text(label, x, top + 6, { width: width - 14, lineBreak: false });
     doc
       .font(FONTS.bold)
-      .fontSize(13)
+      .fontSize(12)
       .fillColor(COLOR.brandDark)
-      .text(value, x, top + 10, { width, features: TNUM, lineBreak: false });
+      .text(value, x, top + 16, { width: width - 14, features: TNUM, lineBreak: false });
   });
-  let y = top + SUMMARY_HEIGHT;
-  for (const note of [gradeKey, incomplete]) {
-    if (!note) continue;
-    doc
-      .font(FONTS.medium)
-      .fontSize(7.5)
-      .fillColor(COLOR.inkMuted)
-      .text(note, MARGIN, y, { width: CONTENT_WIDTH });
-    y = doc.y + 4;
-  }
-  cursor.y = y + 10;
+  cursor.y = top + SUMMARY_HEIGHT + GAP;
 }
 
-function drawComment(
+/**
+ * One ruled line in a panel: label from `labelX`, figure right-aligned at `right`, and a thin
+ * rule from `ruleX1` to `ruleX2` under it unless it is the last line of its column.
+ */
+function ruledRow(
   doc: Doc,
-  label: string,
-  text: string,
-  cursor: Cursor,
-  newPage: () => number,
+  row: { label: string; value: number | null; y: number; ruled: boolean },
+  labelX: number,
+  right: number,
+  ruleX1: number,
+  ruleX2: number,
 ): void {
-  doc.font(FONTS.body).fontSize(9.5);
-  const height = 12 + doc.heightOfString(text, { width: CONTENT_WIDTH, lineGap: 2 }) + 20;
-  if (cursor.y + height > CONTENT_BOTTOM) cursor.y = newPage();
-  doc
-    .font(FONTS.semibold)
-    .fontSize(8.5)
-    .fillColor(COLOR.brandDark)
-    .text(label, MARGIN, cursor.y, { width: CONTENT_WIDTH });
+  const textY = row.y + (PANEL.rowHeight - PANEL.fontSize) / 2;
   doc
     .font(FONTS.body)
-    .fontSize(9.5)
+    .fontSize(PANEL.fontSize)
     .fillColor(COLOR.ink)
-    .text(text, MARGIN, doc.y + 3, { width: CONTENT_WIDTH, lineGap: 2 });
-  const bottom = doc.y + 8;
-  rule(doc, bottom, 0.4, COLOR.line);
-  cursor.y = bottom + 12;
+    .text(row.label, labelX, textY, {
+      width: right - labelX - PANEL.valueWidth - 4,
+      lineBreak: false,
+    });
+  doc
+    .font(FONTS.semibold)
+    .text(row.value === null ? '—' : String(row.value), right - PANEL.valueWidth, textY, {
+      width: PANEL.valueWidth,
+      align: 'right',
+      lineBreak: false,
+      features: TNUM,
+    });
+  if (row.ruled) hline(doc, row.y + PANEL.rowHeight, 0.4, COLOR.line, ruleX1, ruleX2 - ruleX1);
 }
 
-function drawClosing(doc: Doc, card: ReportCard, cursor: Cursor, newPage: () => number): void {
-  drawComment(
-    doc,
-    "Class teacher's comment",
-    card.comments.classTeacher ?? 'No comment.',
-    cursor,
-    newPage,
-  );
-  if (card.show.principalComment) {
-    drawComment(
+/**
+ * Affective domain beside attendance (days). Scores only (the heading says out of 10), in two
+ * ruled columns of three, with no bars to save ink; attendance has the same ruled lines, so both
+ * panels are three lines tall.
+ */
+function drawPanels(doc: Doc, card: ReportCard, cursor: Cursor, newPage: () => number): void {
+  const traitRows = Math.ceil(card.affective.length / 2);
+  const rows = Math.max(traitRows, 3);
+  const height = PANEL.headerHeight + rows * PANEL.rowHeight + PANEL.padding / 2;
+  if (cursor.y + height > CONTENT_BOTTOM) cursor.y = newPage();
+  const top = cursor.y;
+  const leftWidth = CONTENT_WIDTH * 0.58;
+  const rightX = MARGIN + leftWidth + GAP;
+  const rightWidth = CONTENT_WIDTH - leftWidth - GAP;
+  const bodyTop = top + PANEL.headerHeight;
+
+  box(doc, MARGIN, top, leftWidth, height);
+  panelHeading(doc, `Affective domain (out of ${TRAIT_MAX})`, MARGIN, top, leftWidth);
+  const columnWidth = leftWidth / 2;
+  const middle = MARGIN + columnWidth;
+  card.affective.forEach((trait, index) => {
+    const second = index >= traitRows;
+    const line = second ? index - traitRows : index;
+    const last = line === traitRows - 1 || index === card.affective.length - 1;
+    ruledRow(
       doc,
-      "Principal's comment",
-      card.comments.principal ?? 'No comment.',
-      cursor,
-      newPage,
+      { label: trait.label, value: trait.value, y: bodyTop + line * PANEL.rowHeight, ruled: !last },
+      (second ? middle : MARGIN) + PANEL.padding,
+      second ? MARGIN + leftWidth - PANEL.padding : middle - PANEL.padding,
+      second ? middle : MARGIN + PANEL.padding,
+      second ? MARGIN + leftWidth - PANEL.padding : middle,
     );
-  }
-  if (card.term.nextTermBegins) {
-    if (cursor.y + 14 > CONTENT_BOTTOM) cursor.y = newPage();
+  });
+  if (card.affective.length > traitRows) {
     doc
-      .font(FONTS.semibold)
-      .fontSize(9.5)
-      .fillColor(COLOR.ink)
-      .text(`Next term begins: ${formatDisplayDate(card.term.nextTermBegins)}`, MARGIN, cursor.y, {
-        width: CONTENT_WIDTH,
-      });
-    cursor.y = doc.y + 8;
+      .moveTo(middle, bodyTop + 3)
+      .lineTo(middle, bodyTop + traitRows * PANEL.rowHeight - 3)
+      .lineWidth(0.4)
+      .strokeColor(COLOR.line)
+      .stroke();
   }
+
+  box(doc, rightX, top, rightWidth, height);
+  panelHeading(doc, 'Attendance (days)', rightX, top, rightWidth);
+  const { attendance } = card;
+  const figures: [string, number | null][] = [
+    ['Times school opened', attendance.opened],
+    ['Times present', attendance.present],
+    ['Times absent', attendance.absent],
+  ];
+  figures.forEach(([label, value], index) => {
+    ruledRow(
+      doc,
+      { label, value, y: bodyTop + index * PANEL.rowHeight, ruled: index < figures.length - 1 },
+      rightX + PANEL.padding,
+      rightX + rightWidth - PANEL.padding,
+      rightX + PANEL.padding,
+      rightX + rightWidth - PANEL.padding,
+    );
+  });
+  cursor.y = top + height + GAP;
+}
+
+/** Both remarks side by side, each signed: the class teacher's and the head teacher's. */
+function drawRemarks(doc: Doc, card: ReportCard, cursor: Cursor, newPage: () => number): void {
+  const width = (CONTENT_WIDTH - GAP) / 2;
+  const textWidth = width - PANEL.padding * 2;
+  const { classTeacher, head } = card.signatures;
+  const boxes = [
+    {
+      title: "Class teacher's remark",
+      text: card.comments.classTeacher ?? 'No remark.',
+      image: classTeacher?.image ?? null,
+      caption: classTeacher ? `${classTeacher.name}, Class teacher` : 'Class teacher',
+    },
+    {
+      title: `${head.title}'s remark`,
+      text: card.comments.head ?? 'No remark.',
+      image: head.image,
+      caption: head.title,
+    },
+  ];
+  doc.font(FONTS.body).fontSize(REMARK.font);
+  const textHeight = Math.max(
+    REMARK.minTextHeight,
+    ...boxes.map((b) => doc.heightOfString(b.text, { width: textWidth, lineGap: REMARK.lineGap })),
+  );
+  const height = PANEL.headerHeight + 6 + textHeight + 6 + SIGNATURE.height + 16;
+  if (cursor.y + height > CONTENT_BOTTOM) cursor.y = newPage();
+  const top = cursor.y;
+
+  boxes.forEach((b, i) => {
+    const x = MARGIN + i * (width + GAP);
+    box(doc, x, top, width, height);
+    let y = panelHeading(doc, b.title, x, top, width) + 6;
+    doc
+      .font(FONTS.body)
+      .fontSize(REMARK.font)
+      .fillColor(COLOR.ink)
+      .text(b.text, x + PANEL.padding, y, { width: textWidth, lineGap: REMARK.lineGap });
+    y += textHeight + 6;
+    const signatureX = x + PANEL.padding;
+    const buffer = imageBuffer(b.image);
+    if (buffer) {
+      try {
+        doc.image(buffer, signatureX, y, {
+          fit: [SIGNATURE.width, SIGNATURE.height],
+          valign: 'bottom',
+        });
+      } catch {
+        // An unreadable signature must not stop a report card printing: leave the line blank.
+      }
+    }
+    const lineY = y + SIGNATURE.height + 1;
+    hline(doc, lineY, 0.6, COLOR.inkMuted, signatureX, SIGNATURE.width + 30);
+    fitText(
+      doc.fillColor(COLOR.inkMuted),
+      `Signature: ${b.caption}`,
+      signatureX,
+      lineY + 3,
+      textWidth,
+      FONTS.body,
+      7.5,
+      6.5,
+    );
+  });
+  cursor.y = top + height + GAP;
+}
+
+function drawNextTerm(doc: Doc, card: ReportCard, cursor: Cursor, newPage: () => number): void {
+  if (!card.term.nextTermBegins) return;
+  if (cursor.y + 14 > CONTENT_BOTTOM) cursor.y = newPage();
+  doc
+    .font(FONTS.semibold)
+    .fontSize(9.5)
+    .fillColor(COLOR.brandDark)
+    .text(`Next term begins: ${formatDisplayDate(card.term.nextTermBegins)}`, MARGIN, cursor.y, {
+      width: CONTENT_WIDTH,
+      align: 'right',
+    });
+  cursor.y = doc.y + 6;
 }
 
 /**
@@ -517,8 +736,11 @@ export function drawReportCard(doc: Doc, card: ReportCard, opts: ReportCardRende
   const cursor: Cursor = { y: drawHeader(doc, card, opts) };
   cursor.y = drawStudentBlock(doc, card, cursor.y);
   drawTable(doc, card, cursor, newPage);
+  drawTableNotes(doc, card, cursor, newPage);
   drawSummary(doc, card, cursor, newPage);
-  drawClosing(doc, card, cursor, newPage);
+  drawPanels(doc, card, cursor, newPage);
+  drawRemarks(doc, card, cursor, newPage);
+  drawNextTerm(doc, card, cursor, newPage);
 }
 
 export function documentOptions(title: string, author: string): PDFKit.PDFDocumentOptions {

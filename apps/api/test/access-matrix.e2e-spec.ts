@@ -446,6 +446,53 @@ const ROWS: Row[] = [
     body: { rows: [] },
     expect: ADMINS_ONLY,
   },
+  // BE-5.4 attendance and ratings (conduct). Same scope as comments: class teacher only.
+  {
+    method: 'get',
+    path: (ids) => `/classes/${ids.ssClass}/terms/${ids.term}/conduct`,
+    expect: { teacher: 404, admin: 'ok', superAdmin: 'ok', default: 403 },
+  },
+  {
+    method: 'put',
+    path: (ids) => `/classes/${ids.ssClass}/terms/${ids.term}/conduct`,
+    body: {
+      rows: [
+        {
+          enrollmentId: MISSING_ID,
+          daysPresent: null,
+          punctuality: null,
+          neatness: null,
+          honesty: null,
+          cooperation: null,
+          attentiveness: null,
+          leadership: null,
+        },
+      ],
+    },
+    expect: { teacher: 404, default: 403 },
+  },
+
+  // BE-5.4 signatures (ADR-0021). A PUT with no file is a 400 past the role check. Matrix
+  // teachers and the head have signatures on file, so the image routes answer.
+  { method: 'put', path: () => '/me/signature', expect: { teacher: 'ok', default: 403 } },
+  { method: 'get', path: () => '/me/signature/image', expect: { teacher: 'ok', default: 403 } },
+  {
+    method: 'put',
+    path: (ids) => `/teachers/${ids.victimTeacher}/signature`,
+    expect: ADMINS_ONLY,
+  },
+  {
+    method: 'get',
+    path: (ids) => `/teachers/${ids.victimTeacher}/signature/image`,
+    expect: ADMINS_ONLY,
+  },
+  { method: 'get', path: () => '/settings/head-signature', expect: ADMINS_ONLY },
+  { method: 'put', path: () => '/settings/head-signature', expect: ADMINS_ONLY },
+  {
+    method: 'get',
+    path: () => '/settings/head-signature/image',
+    expect: ADMINS_ONLY,
+  },
   {
     method: 'get',
     path: () => '/comment-bank',
@@ -793,6 +840,7 @@ describe('access matrix (BE-1 to BE-7)', () => {
     // BE-6: 5 SMS log routes (retry-failed twice: announcements and results texts differ),
     // resend, publish SMS preview, 4 announcement routes.
     // BE-7: 4 promotion routes, 2 rollover routes, copy assignments.
-    expect(ROWS).toHaveLength(31 + 40 + 10 + 5 + 2 + 4 + 3 + 5 + 2 + 2 + 3 + 3 + 12 + 7);
+    // BE-5.4: 2 conduct routes, 7 signature routes.
+    expect(ROWS).toHaveLength(31 + 40 + 10 + 5 + 2 + 4 + 3 + 5 + 2 + 2 + 3 + 3 + 12 + 7 + 9);
   });
 });

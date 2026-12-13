@@ -53,6 +53,7 @@ export type ReplaceGradeBandsRequest = z.infer<typeof replaceGradeBandsRequestSc
 /** `GET /public/school`: for the login page, parent page and website. */
 export const publicSchoolSchema = z.object({
   name: z.string(),
+  tagline: z.string().nullable(),
   motto: z.string().nullable(),
   address: z.string(),
   phone: z.string().nullable(),

@@ -7,7 +7,6 @@ const SUBJECT_FIELDS = [
   'exam',
   'total',
   'grade',
-  'remark',
 ] as const satisfies readonly (keyof ReportCardSubject)[];
 
 function ownResultsDiffer(previous: ReportCard, next: ReportCard): boolean {
@@ -18,20 +17,32 @@ function ownResultsDiffer(previous: ReportCard, next: ReportCard): boolean {
     if (!old) return true;
     if (SUBJECT_FIELDS.some((field) => old[field] !== subject[field])) return true;
   }
+  const traits = new Map(previous.affective.map((t) => [t.key, t.value]));
+  if (next.affective.some((t) => (traits.get(t.key) ?? null) !== t.value)) return true;
   return (
     previous.summary.average !== next.summary.average ||
     previous.summary.complete !== next.summary.complete ||
+    previous.attendance.present !== next.attendance.present ||
+    previous.attendance.opened !== next.attendance.opened ||
     previous.comments.classTeacher !== next.comments.classTeacher ||
-    previous.comments.principal !== next.comments.principal
+    previous.comments.head !== next.comments.head
   );
+}
+
+/** Any position on the card: in class, or in a subject. */
+function positionsDiffer(previous: ReportCard, next: ReportCard): boolean {
+  if (previous.summary.position !== next.summary.position) return true;
+  const before = new Map(previous.subjects.map((s) => [s.subjectId, s.position]));
+  return next.subjects.some((s) => (before.get(s.subjectId) ?? null) !== s.position);
 }
 
 /**
  * ADR-0020 §2: which students' results changed between two published versions, and why.
  * `RESULTS`: any value printed for that student alone (subjects, components, total, grade,
- * remark, average, complete, comments). `POSITION`: only the position moved (it is null on both
- * sides when `reportCard.showPosition` is off). Class averages, out-of, grade key, school,
- * show flags and times are not compared: they move for the whole class.
+ * average, complete, affective domain, attendance, comments). `POSITION`: only a position moved,
+ * in class or in a subject (null on both sides when `reportCard.showPosition` is off). Class
+ * averages, out-of, grade key, school, signatures, show flags and times are not compared: they
+ * move for the whole class.
  *
  * Students only in `next` (new since the previous version) or only in `previous` are not
  * listed: the never-texted rule covers the first, and the second get no card.
@@ -45,7 +56,7 @@ export function changedReportCards(
     const old = previous.get(enrollmentId);
     if (!old) continue;
     if (ownResultsDiffer(old, card)) changed.set(enrollmentId, 'RESULTS');
-    else if (old.summary.position !== card.summary.position) changed.set(enrollmentId, 'POSITION');
+    else if (positionsDiffer(old, card)) changed.set(enrollmentId, 'POSITION');
   }
   return changed;
 }
