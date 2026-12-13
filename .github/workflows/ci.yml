@@ -143,6 +143,9 @@ jobs:
         run: pnpm turbo run build --filter=@asafa/api --filter=@asafa/web
 
       - name: Migrate and seed
+        env:
+          # The seed writes sample signatures here; the API below serves the same folder.
+          STORAGE_DIR: ${{ runner.temp }}/storage
         run: |
           pnpm --filter @asafa/api db:deploy
           pnpm --filter @asafa/api db:seed

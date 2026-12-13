@@ -139,12 +139,15 @@ Build these once in FE-0 / FE-1 and reuse:
 - Mobile: one student per card with large numeric inputs (`inputMode="numeric"`), next/previous buttons.
 - Locked (published) state: read-only with a banner explaining who can unpublish.
 
-**Report card (HTML and PDF)**
-- A4 portrait. Header: crest, school name (display weight of the chosen family), motto, address; title "Report Card: First Term, 2026/2027".
-- Student block: name (SURNAME first in caps), Admission Number, class, session, term.
-- Table: Subject | Test 1 (20) | Test 2 (20) | Exam (60) | Total (100) | Grade | Remark. Numbers right-aligned, tabular.
-- Summary: total, average, position (if enabled), grade key.
-- Comments: class teacher; principal (if enabled). Next term begins (if set).
+**Report card (HTML and PDF)** (the school's template, 13 Dec 2026; ADR-0021 for signatures)
+- A4 portrait, one page for up to about 16 subjects. Header: crest, school name (display weight of the chosen family), tagline (if set), "Motto: …", address; on the right "Student’s Report Card" and "First Term, 2026/2027". The term is text, never checkboxes.
+- Student block: Student’s name (SURNAME first in caps), Admission Number, Class, Session, Term.
+- Table: S/N | Subject | Test 1 (20) | Test 2 (20) | Exam (60) | Total (100) | Grade | Class average | Position. Only the subjects the student offers. No per-subject remark: the grade key replaces it. Numbers right-aligned, tabular. Grade, class average and position follow the Settings switches. Below 640 px each subject is a compact block (name, total and grade; T1/T2/Exam; class average and position).
+- Grade key: one line under the table ("A 80–100 Excellent · B 70–79 Very Good · …"), each band kept on one line.
+- Summary strip: Total score (x of y), Average, Position in class, Number of students. "n of m subjects complete" only while the card is incomplete.
+- Two panels side by side (stacked on phones): "Affective domain (out of 10)", six traits as "8/10" with a thin bar (`ink-600` in print); "Attendance (days)": times school opened, present, absent.
+- Remarks: class teacher’s and head’s (title from Settings, default "Head Teacher"), each with its signature image over a line and the signer underneath.
+- Next term begins (if set), last.
 - Print CSS: no navigation, no colours that waste ink (thin brand or black lines only), page breaks avoided inside rows.
 
 ## Content style

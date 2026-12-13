@@ -53,6 +53,23 @@
 
 ---
 
+## FE-5.5 Report card template
+
+Added 13 Dec 2026, with BE-5.4.
+
+**Routes:** `/teacher/conduct/[classId]` (new); changes to `/teacher`, `/teacher/profile`, `/admin/teachers/[id]`, `/admin/settings`, `/admin/academics/sessions`, `/admin/results/[classId]`.
+
+**Build**
+- Report card component rebuilt to the school's layout (design system, "Report card"); still a server component, so the parent page works without JavaScript.
+- Attendance and ratings sheet for class teachers: one reflowing grid (a card per student on phones), autosave, stale rows and publish lock as in the comments editor.
+- Signature pad (canvas with pointer events, or upload a photo) on the teacher profile, the Admin teacher profile and Settings → Report card (head's signature and title). A notice for class teachers without a signature.
+- "Days school opened" on the term row; school tagline in Settings → School.
+- Class review: third progress bar, blockers with a link to fix each, Publish disabled while any remain; the head's remarks tab uses the title setting.
+
+**API:** BE-5.4.
+
+---
+
 ## Phase exit criteria
 
 - The same student's numbers match across report card HTML, PDF, broadsheet screen and Excel (manual spot-check of 3 students recorded in the PR).
