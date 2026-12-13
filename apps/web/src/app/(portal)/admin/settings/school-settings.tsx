@@ -29,6 +29,7 @@ import { uploadWithProgress } from '@/lib/upload';
 
 const schoolFormSchema = z.object({
   name: settingSchemas['school.name'],
+  tagline: z.string().trim().max(120, 'Keep the tagline under 120 characters.'),
   motto: z.string().trim().max(160, 'Keep the motto under 160 characters.'),
   address: settingSchemas['school.address'],
   /** E.164, empty, or what was typed when it is not a valid number. */
@@ -43,8 +44,12 @@ type SchoolForm = z.infer<typeof schoolFormSchema>;
 type Field = keyof SchoolForm;
 
 /** Form fields → setting keys (the keys have dots, which react-hook-form reads as nesting). */
-const KEY_OF: Record<Field, 'school.name' | 'school.motto' | 'school.address' | 'school.phone'> = {
+const KEY_OF: Record<
+  Field,
+  'school.name' | 'school.tagline' | 'school.motto' | 'school.address' | 'school.phone'
+> = {
   name: 'school.name',
+  tagline: 'school.tagline',
   motto: 'school.motto',
   address: 'school.address',
   phone: 'school.phone',
@@ -54,6 +59,7 @@ const FIELDS = Object.keys(KEY_OF) as Field[];
 function toForm(settings: Settings): SchoolForm {
   return {
     name: settings['school.name'],
+    tagline: settings['school.tagline'] ?? '',
     motto: settings['school.motto'] ?? '',
     address: settings['school.address'],
     phone: settings['school.phone'] ?? '',
@@ -95,6 +101,7 @@ export function SchoolSettings({
     setFormError(null);
     const body: UpdateSettingsRequest = {
       'school.name': values.name,
+      'school.tagline': values.tagline === '' ? null : values.tagline,
       'school.motto': values.motto === '' ? null : values.motto,
       'school.address': values.address,
       'school.phone': values.phone === '' ? null : values.phone,
@@ -137,6 +144,16 @@ export function SchoolSettings({
             <FormField label="School name" error={errors.name?.message}>
               <FormControl>
                 <Input autoComplete="organization" {...register('name')} />
+              </FormControl>
+            </FormField>
+            <FormField
+              label="Tagline"
+              optional
+              helper="A short line under the school name on report cards."
+              error={errors.tagline?.message}
+            >
+              <FormControl>
+                <Input autoComplete="off" {...register('tagline')} />
               </FormControl>
             </FormField>
             <FormField label="Motto" optional error={errors.motto?.message}>

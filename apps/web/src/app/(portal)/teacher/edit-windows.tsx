@@ -55,6 +55,12 @@ export function EditWindows({ windows }: { windows: readonly MyEditWindow[] }) {
                   label="Class teacher’s comments"
                 />
               ) : null}
+              {window.isClassTeacher ? (
+                <CorrectionLink
+                  href={withTerm(`/teacher/conduct/${window.classId}`, window.term.id)}
+                  label="Attendance and ratings"
+                />
+              ) : null}
             </ul>
           </Card>
         );

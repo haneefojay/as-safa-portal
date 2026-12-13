@@ -268,7 +268,17 @@ function PublishClassBody({
       onPublished(publication);
       onOpenChange(false);
     } catch (caught) {
-      if (isApiError(caught) && caught.code === 'RESULTS_INCOMPLETE' && caught.details.length > 0) {
+      const blockers = isApiError(caught)
+        ? caught.details.filter((detail) => detail.path[0] === 'blockers')
+        : [];
+      if (blockers.length > 0) {
+        // Class-level gaps (days opened, signatures): publishing anyway cannot skip them.
+        setError(`Cannot publish yet. ${blockers.map((b) => b.message).join(' ')}`);
+      } else if (
+        isApiError(caught) &&
+        caught.code === 'RESULTS_INCOMPLETE' &&
+        caught.details.length > 0
+      ) {
         setIncomplete(
           caught.details.map((detail) => ({
             id: String(detail.path[1] ?? detail.message),
@@ -297,8 +307,9 @@ function PublishClassBody({
           <div className="grid gap-2">
             {forcing ? (
               <p>
-                Their report cards will print a dash where a score or comment is missing. Finish
-                them first if you can; publish anyway only if they cannot be completed.
+                Their report cards will print a dash where a score, comment, attendance or rating is
+                missing. Finish them first if you can; publish anyway only if they cannot be
+                completed.
               </p>
             ) : (
               <p>

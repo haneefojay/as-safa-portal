@@ -18,7 +18,7 @@ describe('bandSegments', () => {
     const segments = bandSegments(toDrafts(DEFAULT_GRADE_BANDS));
     expect(segments.map((s) => s.kind)).toEqual(['band', 'band', 'band', 'band', 'band', 'band']);
     expect(segments[0]).toMatchObject({ from: 0, to: 39, grade: 'F' });
-    expect(segments.at(-1)).toMatchObject({ from: 70, to: 100, grade: 'A' });
+    expect(segments.at(-1)).toMatchObject({ from: 80, to: 100, grade: 'A' });
     expect(describeSegments(segments)).toBe('The grades cover 0 to 100 with no gaps or overlaps.');
   });
 

@@ -19,6 +19,7 @@ vi.mock('@/components/ui/sonner', () => ({
 }));
 
 const settings: Settings = { ...SETTING_DEFAULTS, 'comments.bank': ['Well done.', 'Keep it up.'] };
+const noSignature = { hasSignature: false, updatedAt: null };
 
 describe('GradingSettings', () => {
   beforeEach(() => refresh.mockClear());
@@ -37,9 +38,9 @@ describe('GradingSettings', () => {
     ).toBeInTheDocument();
     const lowestA = screen.getByLabelText('Lowest total for A');
     await user.clear(lowestA);
-    await user.type(lowestA, '75');
-    expect(screen.getByRole('img', { name: 'Not covered: 70–74.' })).toBeInTheDocument();
-    expect(screen.getByText('No grade covers 70–74.')).toBeInTheDocument();
+    await user.type(lowestA, '85');
+    expect(screen.getByRole('img', { name: 'Not covered: 80–84.' })).toBeInTheDocument();
+    expect(screen.getByText('No grade covers 80–84.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save Early Years grades' }));
     expect(put).not.toHaveBeenCalled();
   });
@@ -82,8 +83,14 @@ describe('ReportCardSettings', () => {
       .spyOn(apiClient, 'patch')
       .mockRejectedValueOnce(new ApiError({ status: 0, code: 'NETWORK_ERROR', message: 'x' }))
       .mockResolvedValueOnce({ ...settings, 'reportCard.showPosition': false });
-    render(<ReportCardSettings settings={settings} onDirtyChange={vi.fn()} />);
-    const position = screen.getByRole('switch', { name: 'Position in class' });
+    render(
+      <ReportCardSettings
+        settings={settings}
+        headSignature={noSignature}
+        onDirtyChange={vi.fn()}
+      />,
+    );
+    const position = screen.getByRole('switch', { name: 'Positions' });
     expect(position).toBeChecked();
     await user.click(position);
     await waitFor(() => expect(position).toBeChecked());
@@ -99,7 +106,13 @@ describe('ReportCardSettings', () => {
       ...settings,
       'comments.bank': ['Keep it up.', 'A pleasure to teach.'],
     });
-    render(<ReportCardSettings settings={settings} onDirtyChange={onDirtyChange} />);
+    render(
+      <ReportCardSettings
+        settings={settings}
+        headSignature={noSignature}
+        onDirtyChange={onDirtyChange}
+      />,
+    );
     expect(screen.getByRole('button', { name: 'Save suggestions' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Remove suggested comment 1' }));
     await user.click(screen.getByRole('button', { name: 'Add a suggestion' }));
@@ -117,7 +130,13 @@ describe('ReportCardSettings', () => {
   it('will not save a repeated suggestion', async () => {
     const user = userEvent.setup();
     const patch = vi.spyOn(apiClient, 'patch');
-    render(<ReportCardSettings settings={settings} onDirtyChange={vi.fn()} />);
+    render(
+      <ReportCardSettings
+        settings={settings}
+        headSignature={noSignature}
+        onDirtyChange={vi.fn()}
+      />,
+    );
     await user.click(screen.getByRole('button', { name: 'Add a suggestion' }));
     await user.type(screen.getByLabelText('Suggested comment 3'), 'well done.');
     await user.click(screen.getByRole('button', { name: 'Save suggestions' }));
@@ -138,11 +157,13 @@ describe('SchoolSettings', () => {
         Promise.resolve({ ...settings, ...(body as object) } as never),
       );
     render(<SchoolSettings settings={settings} logoUrl={null} onDirtyChange={vi.fn()} />);
+    await user.clear(screen.getByLabelText('Motto (optional)'));
     await user.type(screen.getByLabelText('Phone number (optional)'), '0803 123 4567');
     await user.click(screen.getByRole('button', { name: 'Save school details' }));
     await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
     expect(patch).toHaveBeenCalledWith('/settings', {
       'school.name': 'As-Safa Academy',
+      'school.tagline': 'Montessori. English and Arabic speaking.',
       'school.motto': null,
       'school.address': 'Agbara-Igbesa, Ogun State',
       'school.phone': '+2348031234567',

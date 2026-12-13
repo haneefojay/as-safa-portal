@@ -1,8 +1,9 @@
 import {
+  MAX_TOTAL,
   type PublicReportCard,
   type ReportCard as ReportCardModel,
   SCORE_LIMITS,
-  MAX_TOTAL,
+  TRAIT_MAX,
 } from '@asafa/shared';
 import { Crest } from '@/components/shells/crest';
 import { formatDate } from '@/lib/dates';
@@ -23,15 +24,17 @@ type ReportCardProps = {
   card: ReportCardView;
   /** Shows a DRAFT ribbon (unpublished preview for Admins, FE-4.3). Defaults to the card's status. */
   draft?: boolean;
-  /** Tighter spacing and no grade key: the parent page on a phone (FE-6.1). */
+  /** Tighter spacing: the parent page on a phone (FE-6.1). */
   compact?: boolean;
   className?: string;
 };
 
 type Score = ReportCardView['subjects'][number]['test1'];
 
+const dash = '—';
+
 function score(value: Score): string {
-  return value === null ? '—' : String(value);
+  return value === null ? dash : String(value);
 }
 
 /** `BELLO Aisha Zainab`: surname first in capitals (design system, report card). */
@@ -39,21 +42,61 @@ export function reportCardName(student: ReportCardView['student']): string {
   return `${student.surname.toUpperCase()} ${student.otherNames}`;
 }
 
+/** A labelled box (affective domain, attendance, remarks): thin lines, no ink-heavy fills. */
+function Panel({
+  title,
+  className,
+  children,
+}: {
+  title: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section
+      className={cn('rounded-md border border-line p-3 print:border-black/60 print:p-2', className)}
+      aria-label={title}
+    >
+      <h3 className="text-small font-semibold text-ink-600 print:text-black">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+function Signature({ image, label }: { image: string | null; label: string }) {
+  return (
+    <div className="mt-3 flex flex-col items-start print:mt-1">
+      <div className="flex h-12 items-end print:h-10">
+        {image ? (
+          // An inline data URI frozen into the card: next/image adds nothing here.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={image} alt={`Signature: ${label}`} className="max-h-12 w-auto print:max-h-10" />
+        ) : null}
+      </div>
+      <p className="mt-1 w-full max-w-56 border-t border-line-strong pt-1 text-micro text-ink-600 print:border-black">
+        {label}
+      </p>
+    </div>
+  );
+}
+
 /**
- * FE-5.1 report card (design system "Report card"), from the BE-4.4 view model. A server
- * component with no client JavaScript, so it also works on the parent page without JS.
+ * The report card, laid out to the school's template (13 Dec 2026), from the view model. A
+ * server component with no client JavaScript, so it also works on the parent page without JS.
  * Values the school hides by setting arrive as null with `show.*` false and are left out.
- * On phones the subject table becomes one compact block per subject; print is always A4 table.
+ * On phones the subject table becomes one compact block per subject; print is always the table.
  */
 export function ReportCard({ card, draft, compact = false, className }: ReportCardProps) {
   const isDraft = draft ?? card.status === 'DRAFT';
-  const { show, summary } = card;
-  const title = `Report Card: ${card.term.name}, ${card.term.sessionName}`;
+  const { show, summary, attendance, signatures } = card;
+  const termLine = `${card.term.name}, ${card.term.sessionName}`;
+  // Print packs rows tighter so up to 16 subjects fit one A4 page with everything else.
+  const cell = 'px-2 py-1.5 text-right tabular-nums print:py-0.5';
 
   return (
     <article
       data-report-card
-      aria-label={`${title} for ${card.student.otherNames} ${card.student.surname}`}
+      aria-label={`Report card, ${termLine}, for ${card.student.otherNames} ${card.student.surname}`}
       className={cn(
         'relative overflow-hidden rounded-lg border border-line bg-paper text-ink-900 shadow-1',
         'print:overflow-visible print:rounded-none print:border-0 print:p-0 print:shadow-none',
@@ -73,35 +116,42 @@ export function ReportCard({ card, draft, compact = false, className }: ReportCa
         </>
       ) : null}
 
-      <header className="flex items-center gap-4 border-b-2 border-brand-600 pb-4 print:border-black">
-        {card.school.logoUrl ? (
-          // A small school-supplied file; next/image adds nothing for a 64 px crest.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={card.school.logoUrl}
-            alt=""
-            className="size-14 shrink-0 object-contain sm:size-16"
-          />
-        ) : (
-          <Crest className="h-14 sm:h-16" />
-        )}
-        <div className="min-w-0">
-          <p className="text-h2 font-bold sm:text-h1">{card.school.name}</p>
-          {card.school.motto ? (
-            <p className="text-small text-ink-600 italic">{card.school.motto}</p>
-          ) : null}
-          <p className="text-small text-ink-600">
-            {card.school.address}
-            {card.school.phone ? `. ${card.school.phone}` : ''}
-          </p>
+      <header className="flex flex-col gap-3 border-b-2 border-brand-600 pb-4 sm:flex-row print:pb-2 sm:items-center sm:justify-between print:flex-row print:border-black">
+        <div className="flex items-center gap-4">
+          {card.school.logoUrl ? (
+            // A small school-supplied file; next/image adds nothing for a 64 px crest.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={card.school.logoUrl}
+              alt=""
+              className="size-14 shrink-0 object-contain sm:size-16"
+            />
+          ) : (
+            <Crest className="h-14 shrink-0 sm:h-16" />
+          )}
+          <div className="min-w-0">
+            <p className="text-h3 font-bold sm:text-h2">{card.school.name}</p>
+            {card.school.tagline ? (
+              <p className="text-small text-ink-600">{card.school.tagline}</p>
+            ) : null}
+            {card.school.motto ? (
+              <p className="text-small text-ink-600 italic">Motto: {card.school.motto}</p>
+            ) : null}
+            <p className="text-small text-ink-600">
+              {card.school.address}
+              {card.school.phone ? `. ${card.school.phone}` : ''}
+            </p>
+          </div>
+        </div>
+        <div className="sm:text-right print:text-right">
+          <h2 className="text-h3 text-brand-700 print:text-black">Student’s Report Card</h2>
+          <p className="text-small font-semibold">{termLine}</p>
         </div>
       </header>
 
-      <h2 className="mt-4 text-h3 sm:text-h2">{title}</h2>
-
-      <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 text-small sm:grid-cols-4">
+      <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 text-small sm:grid-cols-6 print:mt-3 print:grid-cols-6">
         <div className="col-span-2">
-          <dt className="text-ink-600">Name</dt>
+          <dt className="text-ink-600">Student’s name</dt>
           <dd className="text-body font-semibold">{reportCardName(card.student)}</dd>
         </div>
         {card.student.admissionNumber ? (
@@ -114,14 +164,27 @@ export function ReportCard({ card, draft, compact = false, className }: ReportCa
           <dt className="text-ink-600">Class</dt>
           <dd className="font-semibold">{card.class.name}</dd>
         </div>
+        <div>
+          <dt className="text-ink-600">Session</dt>
+          <dd className="font-semibold tabular-nums">{card.term.sessionName}</dd>
+        </div>
+        <div>
+          <dt className="text-ink-600">Term</dt>
+          <dd className="font-semibold">{card.term.name}</dd>
+        </div>
       </dl>
 
       {/* Subject table: tablet, desktop and print. */}
-      <table className="mt-5 hidden w-full border-collapse text-small sm:table print:table">
+      <table className="mt-5 hidden w-full border-collapse text-small sm:table print:mt-3 print:table">
         <caption className="sr-only">Subjects and scores</caption>
         <thead>
-          <tr className="border-y border-line-strong text-left text-ink-600 print:border-black">
-            <th scope="col" className="py-2 pr-2 font-semibold">
+          <tr className="border-y border-line-strong bg-subtle text-ink-600 print:border-black print:bg-transparent">
+            <th scope="col" className="w-8 py-2 pl-2 text-right font-semibold">
+              <abbr title="Serial number" className="no-underline">
+                S/N
+              </abbr>
+            </th>
+            <th scope="col" className="px-2 py-2 text-left font-semibold">
               Subject
             </th>
             <th scope="col" className="px-2 py-2 text-right font-semibold">
@@ -137,47 +200,50 @@ export function ReportCard({ card, draft, compact = false, className }: ReportCa
               Total ({MAX_TOTAL})
             </th>
             {show.grade ? (
-              <>
-                <th scope="col" className="px-2 py-2 text-center font-semibold">
-                  Grade
-                </th>
-                <th scope="col" className="py-2 pl-2 font-semibold">
-                  Remark
-                </th>
-              </>
+              <th scope="col" className="px-2 py-2 text-center font-semibold">
+                Grade
+              </th>
             ) : null}
             {show.classAverage ? (
-              <th scope="col" className="py-2 pl-2 text-right font-semibold">
+              <th scope="col" className="px-2 py-2 text-right font-semibold">
                 Class average
+              </th>
+            ) : null}
+            {show.position ? (
+              <th scope="col" className="py-2 pr-2 pl-2 text-right font-semibold">
+                Position
               </th>
             ) : null}
           </tr>
         </thead>
         <tbody>
-          {card.subjects.map((subject) => (
+          {card.subjects.map((subject, i) => (
             <tr
               key={subject.subjectId ?? subject.name}
-              className="border-b border-line print:border-black/40"
+              className="border-b border-line break-inside-avoid print:border-black/40"
             >
-              <th scope="row" className="py-2 pr-2 text-left font-semibold">
+              <td className="py-1.5 pl-2 text-right text-ink-600 tabular-nums print:py-0.5">
+                {i + 1}
+              </td>
+              <th scope="row" className="px-2 py-1.5 text-left font-semibold print:py-0.5">
                 {subject.name}
               </th>
-              <td className="px-2 py-2 text-right tabular-nums">{score(subject.test1)}</td>
-              <td className="px-2 py-2 text-right tabular-nums">{score(subject.test2)}</td>
-              <td className="px-2 py-2 text-right tabular-nums">{score(subject.exam)}</td>
-              <td className="px-2 py-2 text-right font-semibold tabular-nums">
-                {subject.total ?? '—'}
-              </td>
+              <td className={cell}>{score(subject.test1)}</td>
+              <td className={cell}>{score(subject.test2)}</td>
+              <td className={cell}>{score(subject.exam)}</td>
+              <td className={cn(cell, 'font-semibold')}>{subject.total ?? dash}</td>
               {show.grade ? (
-                <>
-                  <td className="px-2 py-2 text-center font-semibold">{subject.grade ?? '—'}</td>
-                  <td className="py-2 pl-2">{subject.remark ?? '—'}</td>
-                </>
+                <td className="px-2 py-1.5 text-center font-semibold print:py-0.5">
+                  {subject.grade ?? dash}
+                </td>
               ) : null}
               {show.classAverage ? (
-                <td className="py-2 pl-2 text-right tabular-nums">
-                  {subject.classAverage === null ? '—' : formatAverage(subject.classAverage)}
+                <td className={cell}>
+                  {subject.classAverage === null ? dash : formatAverage(subject.classAverage)}
                 </td>
+              ) : null}
+              {show.position ? (
+                <td className={cn(cell, 'pr-2')}>{formatPosition(subject.position)}</td>
               ) : null}
             </tr>
           ))}
@@ -191,7 +257,7 @@ export function ReportCard({ card, draft, compact = false, className }: ReportCa
             <div className="flex items-baseline justify-between gap-3">
               <p className="font-semibold">{subject.name}</p>
               <p className="shrink-0 text-body font-bold tabular-nums">
-                {subject.total ?? '—'}
+                {subject.total ?? dash}
                 {show.grade && subject.grade ? (
                   <span className="ml-2 text-ink-600">{subject.grade}</span>
                 ) : null}
@@ -210,20 +276,45 @@ export function ReportCard({ card, draft, compact = false, className }: ReportCa
                 <dt>Exam</dt>
                 <dd className="font-semibold text-ink-900">{score(subject.exam)}</dd>
               </div>
-              {show.grade && subject.remark ? (
-                <div className="flex gap-1">
-                  <dt className="sr-only">Remark</dt>
-                  <dd>{subject.remark}</dd>
-                </div>
-              ) : null}
             </dl>
+            {(show.classAverage && subject.classAverage !== null) ||
+            (show.position && subject.position !== null) ? (
+              <dl className="flex flex-wrap gap-x-3 text-small text-ink-600 tabular-nums">
+                {show.classAverage && subject.classAverage !== null ? (
+                  <div className="flex gap-1">
+                    <dt>Class average</dt>
+                    <dd className="text-ink-900">{formatAverage(subject.classAverage)}</dd>
+                  </div>
+                ) : null}
+                {show.position && subject.position !== null ? (
+                  <div className="flex gap-1">
+                    <dt>Position</dt>
+                    <dd className="text-ink-900">{formatPosition(subject.position)}</dd>
+                  </div>
+                ) : null}
+              </dl>
+            ) : null}
           </li>
         ))}
       </ul>
 
-      <dl className="mt-5 grid grid-cols-2 gap-3 rounded-md bg-subtle p-3 text-small sm:grid-cols-4 print:bg-transparent print:p-0">
+      {show.grade && card.gradeKey.length > 0 ? (
+        <p className="mt-2 text-micro text-ink-600 tabular-nums">
+          <span className="font-semibold">Grades: </span>
+          {card.gradeKey.map((band, i) => (
+            <span key={band.grade}>
+              {i > 0 ? ' · ' : null}
+              <span className="whitespace-nowrap">
+                {band.grade} {band.minScore}–{band.maxScore} {band.remark}
+              </span>
+            </span>
+          ))}
+        </p>
+      ) : null}
+
+      <dl className="mt-4 grid grid-cols-2 gap-3 rounded-md border border-line p-3 text-small sm:grid-cols-4 print:mt-3 print:grid-cols-4 print:p-2 print:border-black/60">
         <div>
-          <dt className="text-ink-600">Total</dt>
+          <dt className="text-ink-600">Total score</dt>
           <dd className="text-body font-bold tabular-nums">
             {summary.totalObtained} of {summary.totalPossible}
           </dd>
@@ -231,60 +322,106 @@ export function ReportCard({ card, draft, compact = false, className }: ReportCa
         <div>
           <dt className="text-ink-600">Average</dt>
           <dd className="text-body font-bold tabular-nums">
-            {summary.average === null ? '—' : formatAverage(summary.average)}
+            {summary.average === null ? dash : formatAverage(summary.average)}
           </dd>
         </div>
         {show.position ? (
           <div>
-            <dt className="text-ink-600">Position</dt>
+            <dt className="text-ink-600">Position in class</dt>
             <dd className="text-body font-bold tabular-nums">
-              {summary.position === null
-                ? 'Not ranked'
-                : formatPosition(summary.position, summary.outOf)}
+              {summary.position === null ? 'Not ranked' : formatPosition(summary.position)}
             </dd>
           </div>
         ) : null}
         <div>
-          <dt className="text-ink-600">Subjects</dt>
-          <dd className="text-body font-bold tabular-nums">
-            {summary.complete
-              ? summary.subjectsOffered
-              : `${summary.subjectsComplete} of ${summary.subjectsOffered} complete`}
-          </dd>
+          <dt className="text-ink-600">Number of students</dt>
+          <dd className="text-body font-bold tabular-nums">{summary.outOf}</dd>
         </div>
+        {summary.complete ? null : (
+          <div className="col-span-2 sm:col-span-4 print:col-span-4">
+            <dt className="sr-only">Subjects</dt>
+            <dd className="text-ink-600">
+              {summary.subjectsComplete} of {summary.subjectsOffered} subjects complete
+            </dd>
+          </div>
+        )}
       </dl>
 
-      <section className="mt-5 grid gap-3 text-small">
-        <div>
-          <h3 className="font-semibold text-ink-600">Class teacher’s comment</h3>
-          <p className="mt-0.5 text-body">{card.comments.classTeacher ?? '—'}</p>
-        </div>
-        {show.principalComment ? (
-          <div>
-            <h3 className="font-semibold text-ink-600">Principal’s comment</h3>
-            <p className="mt-0.5 text-body">{card.comments.principal ?? '—'}</p>
-          </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-[3fr_2fr] print:mt-3 print:grid-cols-[3fr_2fr]">
+        {card.affective.length > 0 ? (
+          <Panel title={`Affective domain (out of ${TRAIT_MAX})`}>
+            <dl className="mt-2 grid gap-1.5 text-small print:mt-1 print:gap-0.5">
+              {card.affective.map((trait) => (
+                <div
+                  key={trait.key}
+                  className="grid grid-cols-[7rem_2.5rem_1fr] items-center gap-2"
+                >
+                  <dt>{trait.label}</dt>
+                  <dd className="text-right font-semibold tabular-nums">
+                    {trait.value === null ? dash : `${trait.value}/${TRAIT_MAX}`}
+                  </dd>
+                  <dd
+                    aria-hidden="true"
+                    className="h-1.5 rounded-full bg-subtle print:border print:border-black/40 print:bg-transparent"
+                  >
+                    {trait.value === null ? null : (
+                      <div
+                        className="h-full rounded-full bg-brand-500 [print-color-adjust:exact] print:bg-ink-600"
+                        style={{ width: `${(trait.value / TRAIT_MAX) * 100}%` }}
+                      />
+                    )}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </Panel>
         ) : null}
-        {card.term.nextTermBegins ? (
-          <p>
-            <span className="font-semibold text-ink-600">Next term begins: </span>
-            <span className="font-semibold">{formatDate(card.term.nextTermBegins)}</span>
-          </p>
-        ) : null}
-      </section>
-
-      {show.grade && !compact && card.gradeKey.length > 0 ? (
-        <section className="mt-5 border-t border-line pt-3 print:border-black/40">
-          <h3 className="text-small font-semibold text-ink-600">Grade key</h3>
-          <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-small tabular-nums">
-            {card.gradeKey.map((band) => (
-              <li key={band.grade}>
-                <span className="font-semibold">{band.grade}</span> {band.minScore}–{band.maxScore}{' '}
-                {band.remark}
-              </li>
+        <Panel title="Attendance (days)">
+          <dl className="mt-2 grid gap-1.5 text-small print:mt-1 print:gap-0.5">
+            {(
+              [
+                ['Times school opened', attendance.opened],
+                ['Times present', attendance.present],
+                ['Times absent', attendance.absent],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label} className="flex justify-between gap-3">
+                <dt>{label}</dt>
+                <dd className="font-semibold tabular-nums">{value ?? dash}</dd>
+              </div>
             ))}
-          </ul>
-        </section>
+          </dl>
+        </Panel>
+      </div>
+
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 print:grid-cols-2 print:break-inside-avoid">
+        <Panel title="Class teacher’s remark">
+          <p className="mt-1 text-body print:text-small">{card.comments.classTeacher ?? dash}</p>
+          <Signature
+            image={signatures.classTeacher?.image ?? null}
+            label={
+              signatures.classTeacher
+                ? `${signatures.classTeacher.name}, Class teacher`
+                : 'Class teacher'
+            }
+          />
+        </Panel>
+        <Panel title={`${signatures.head.title}’s remark`}>
+          <p className="mt-1 text-body print:text-small">{card.comments.head ?? dash}</p>
+          <Signature image={signatures.head.image} label={signatures.head.title} />
+        </Panel>
+      </div>
+
+      {card.term.nextTermBegins ? (
+        <p
+          className={cn(
+            'mt-4 text-small sm:text-right print:mt-1.5 print:text-right',
+            compact && 'mt-3',
+          )}
+        >
+          <span className="font-semibold text-ink-600">Next term begins: </span>
+          <span className="font-semibold">{formatDate(card.term.nextTermBegins)}</span>
+        </p>
       ) : null}
     </article>
   );

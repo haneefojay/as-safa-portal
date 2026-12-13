@@ -93,7 +93,7 @@ export function SessionsManager({ initial }: { initial: Paginated<AcademicSessio
           }
         : old,
     );
-    toast.success(`${saved.name} dates saved.`);
+    toast.success(`${saved.name} saved.`);
   }
 
   async function activate() {

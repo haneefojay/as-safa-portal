@@ -1,6 +1,6 @@
 'use client';
 
-import type { GradeBandList, Settings } from '@asafa/shared';
+import type { GradeBandList, Settings, SignatureStatus } from '@asafa/shared';
 import * as React from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useListParams } from '@/lib/use-list-params';
@@ -23,10 +23,12 @@ export function SettingsTabs({
   settings,
   bands,
   logoUrl,
+  headSignature,
 }: {
   settings: Settings;
   bands: GradeBandList;
   logoUrl: string | null;
+  headSignature: SignatureStatus;
 }) {
   const { values, update } = useListParams(['tab'] as const);
   const tab: Tab = TABS.some((t) => t.value === values.tab) ? (values.tab as Tab) : 'school';
@@ -55,7 +57,11 @@ export function SettingsTabs({
           <SchoolSettings settings={settings} logoUrl={logoUrl} onDirtyChange={setDirty} />
         </TabsContent>
         <TabsContent value="report-card">
-          <ReportCardSettings settings={settings} onDirtyChange={setDirty} />
+          <ReportCardSettings
+            settings={settings}
+            headSignature={headSignature}
+            onDirtyChange={setDirty}
+          />
         </TabsContent>
         <TabsContent value="grading">
           <GradingSettings list={bands} onDirtyChange={setDirty} guard={guard} />

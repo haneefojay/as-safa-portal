@@ -21,7 +21,7 @@ describe('score state', () => {
     expect(rowView(state, ids.ngozi, bands)).toMatchObject({
       status: 'complete',
       total: 68,
-      grade: 'B',
+      grade: 'C',
       texts: { test1: '18', test2: 'ABS', exam: '50' },
     });
   });
@@ -34,8 +34,8 @@ describe('score state', () => {
     expect(rowView(state, ids.aisha, bands)).toMatchObject({
       texts: { test1: '17', test2: 'ABS', exam: '55' },
       total: 72,
-      grade: 'A',
-      remark: 'Excellent',
+      grade: 'B',
+      remark: 'Very Good',
       complete: true,
     });
     state = scoreReducer(state, { type: 'edit', id: ids.aisha, component: 'exam', text: '61' });

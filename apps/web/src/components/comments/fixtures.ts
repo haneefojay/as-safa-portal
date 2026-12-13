@@ -32,7 +32,7 @@ export function jss2Comments(overrides: Partial<ClassComments> = {}): ClassComme
     lockedReason: null,
     canEdit: true,
     canEditPrincipal: false,
-    showPrincipalComment: false,
+    headTitle: 'Head Teacher',
     completion: { comments: 1, total: 2 },
     rows: [
       row({ enrollmentId: cids.aisha }),

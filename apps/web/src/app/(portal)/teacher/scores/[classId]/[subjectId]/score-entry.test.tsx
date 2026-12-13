@@ -85,7 +85,7 @@ describe('ScoreEntry (grid)', () => {
 
     const row = cell('Test 1 for Aisha Bello').closest('tr')!;
     expect(within(row).getByText('52')).toBeInTheDocument();
-    expect(within(row).getByText('C')).toBeInTheDocument();
+    expect(within(row).getByText('D')).toBeInTheDocument();
     expect(within(row).getByText('Complete')).toBeInTheDocument();
   });
 

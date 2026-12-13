@@ -1,6 +1,11 @@
 'use client';
 
-import { formatPhoneForDisplay, type Publication } from '@asafa/shared';
+import {
+  formatPhoneForDisplay,
+  type Publication,
+  type PublishBlocker,
+  type PublishBlockerCode,
+} from '@asafa/shared';
 import { Eye, Phone } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -77,10 +82,60 @@ function PublicationNotice({ publication }: { publication: Publication }) {
   return null;
 }
 
+/** Where an Admin fixes each class-level publish blocker (report card template, Dec 2026). */
+function blockerFix(code: PublishBlockerCode, classId: string): { href: string; label: string } {
+  switch (code) {
+    case 'DAYS_OPENED_MISSING':
+      return { href: '/admin/academics/sessions', label: 'Set days school opened' };
+    case 'NO_CLASS_TEACHER':
+      return {
+        href: `/admin/academics/classes/${classId}?tab=teachers`,
+        label: 'Assign a class teacher',
+      };
+    case 'CLASS_TEACHER_SIGNATURE_MISSING':
+      return {
+        href: `/admin/academics/classes/${classId}?tab=teachers`,
+        label: 'See the class teacher',
+      };
+    case 'HEAD_SIGNATURE_MISSING':
+      return { href: '/admin/settings?tab=report-card', label: 'Add the signature' };
+    case 'DAYS_PRESENT_EXCEED_OPENED':
+      return { href: '/admin/academics/sessions', label: 'Check days school opened' };
+  }
+}
+
+function BlockersNotice({ blockers, classId }: { blockers: PublishBlocker[]; classId: string }) {
+  if (blockers.length === 0) return null;
+  return (
+    <Notice
+      tone="warning"
+      title={
+        blockers.length === 1
+          ? 'One thing to fix before publishing'
+          : `${blockers.length} things to fix before publishing`
+      }
+    >
+      <ul className="grid gap-1.5">
+        {blockers.map((blocker) => (
+          <li key={blocker.code}>
+            {blocker.message}{' '}
+            <Link
+              href={blockerFix(blocker.code, classId).href}
+              className="font-semibold text-brand-600 underline underline-offset-4"
+            >
+              {blockerFix(blocker.code, classId).label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Notice>
+  );
+}
+
 /**
  * FE-4.3 class review and FE-4.4 publish. What is missing per subject (with the teacher's
- * number to call), per student, the principal's comments when that setting is on, previews,
- * and the publish or unpublish action.
+ * number to call), per student, class-level blockers, the head's remarks, previews, and the
+ * publish or unpublish action.
  */
 export function ClassReview({
   data,
@@ -131,7 +186,7 @@ export function ClassReview({
                 Unpublish results
               </Button>
             ) : review.students.length > 0 ? (
-              <Button onClick={() => setPublishOpen(true)}>
+              <Button disabled={review.blockers.length > 0} onClick={() => setPublishOpen(true)}>
                 {publication.version > 0 ? 'Publish again' : 'Publish results'}
               </Button>
             ) : null}
@@ -141,6 +196,7 @@ export function ClassReview({
 
       <div className="grid gap-4">
         <PublicationNotice publication={publication} />
+        {published ? null : <BlockersNotice blockers={review.blockers} classId={review.classId} />}
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-3">
@@ -148,13 +204,13 @@ export function ClassReview({
               <CardLabel>Progress</CardLabel>
               <CardDescription>
                 {review.readyToPublish
-                  ? 'Every score and comment is in. Ready to publish.'
-                  : `${review.students.length} students. Publishing needs every score and a class teacher comment.`}
+                  ? 'Every score, comment and rating is in. Ready to publish.'
+                  : `${review.students.length} students. Publishing needs every score, a class teacher comment, attendance and the affective domain.`}
               </CardDescription>
             </div>
             <StatusBadge status={review.status} />
           </CardHeader>
-          <CardContent className="grid gap-3 sm:grid-cols-2">
+          <CardContent className="grid gap-3 sm:grid-cols-3">
             <div className="grid gap-1">
               <p className="text-small text-ink-600">
                 Scores entered{' '}
@@ -172,6 +228,15 @@ export function ClassReview({
                 </span>
               </p>
               <ProgressBar percent={review.comments.percent} label="Class teacher comments" />
+            </div>
+            <div className="grid gap-1">
+              <p className="text-small text-ink-600">
+                Attendance and ratings{' '}
+                <span className="tabular-nums">
+                  ({review.conduct.complete} of {review.conduct.total})
+                </span>
+              </p>
+              <ProgressBar percent={review.conduct.percent} label="Attendance and ratings" />
             </div>
           </CardContent>
         </Card>
@@ -200,9 +265,7 @@ export function ClassReview({
           <TabsList>
             <TabsTrigger value="subjects">Subjects</TabsTrigger>
             <TabsTrigger value="students">Students</TabsTrigger>
-            {comments.showPrincipalComment ? (
-              <TabsTrigger value="principal">Principal’s comments</TabsTrigger>
-            ) : null}
+            <TabsTrigger value="principal">{comments.headTitle}’s remarks</TabsTrigger>
           </TabsList>
 
           <TabsContent value="subjects">
@@ -294,6 +357,7 @@ export function ClassReview({
                             {[
                               ...student.missingSubjects,
                               ...(student.missingComment ? ['class teacher comment'] : []),
+                              ...(student.missingConduct ? ['attendance and ratings'] : []),
                             ].join(', ')}
                           </span>
                         )}
@@ -317,11 +381,9 @@ export function ClassReview({
             </Card>
           </TabsContent>
 
-          {comments.showPrincipalComment ? (
-            <TabsContent value="principal">
-              <CommentsEditor data={comments} kind="principal" bank={bank} />
-            </TabsContent>
-          ) : null}
+          <TabsContent value="principal">
+            <CommentsEditor data={comments} kind="principal" bank={bank} />
+          </TabsContent>
         </Tabs>
       </div>
 
