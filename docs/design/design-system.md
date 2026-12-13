@@ -145,7 +145,7 @@ Build these once in FE-0 / FE-1 and reuse:
 - Table: S/N | Subject | Test 1 (20) | Test 2 (20) | Exam (60) | Total (100) | Grade | Class average | Position. Only the subjects the student offers. No per-subject remark: the grade key replaces it. Numbers right-aligned, tabular. Grade, class average and position follow the Settings switches. Below 640 px each subject is a compact block (name, total and grade; T1/T2/Exam; class average and position).
 - Grade key: one line under the table ("A 80–100 Excellent · B 70–79 Very Good · …"), each band kept on one line.
 - Summary strip: Total score (x of y), Average, Position in class, Number of students. "n of m subjects complete" only while the card is incomplete.
-- Two panels side by side (stacked on phones): "Affective domain (out of 10)", six traits as "8/10" with a thin bar (`ink-600` in print); "Attendance (days)": times school opened, present, absent.
+- Two panels side by side (stacked on phones), each three ruled lines tall: "Affective domain (out of 10)", six traits in two columns of three with the score only ("8", not "8/10") and no bars, to save ink; "Attendance (days)": times school opened, present, absent. Thin rules between lines, and between the two trait columns.
 - Remarks: class teacher’s and head’s (title from Settings, default "Head Teacher"), each with its signature image over a line and the signer underneath.
 - Next term begins (if set), last.
 - Print CSS: no navigation, no colours that waste ink (thin brand or black lines only), page breaks avoided inside rows.

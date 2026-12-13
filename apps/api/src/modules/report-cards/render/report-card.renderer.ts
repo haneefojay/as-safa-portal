@@ -54,7 +54,7 @@ const TABLE = {
 /** Long subject names shrink to this before being cut. */
 const CELL_MIN_FONT = 7.5;
 
-const PANEL = { headerHeight: 18, rowHeight: 13, padding: 8, barWidth: 70, barHeight: 4 };
+const PANEL = { headerHeight: 18, rowHeight: 15, padding: 8, fontSize: 8.5, valueWidth: 30 };
 const SIGNATURE = { width: 110, height: 30 };
 const REMARK = { font: 9, lineGap: 1.5, minTextHeight: 24 };
 
@@ -547,79 +547,98 @@ function drawSummary(doc: Doc, card: ReportCard, cursor: Cursor, newPage: () => 
   cursor.y = top + SUMMARY_HEIGHT + GAP;
 }
 
-/** Affective domain (six traits out of 10, with bars) beside attendance (days). */
+/**
+ * One ruled line in a panel: label from `labelX`, figure right-aligned at `right`, and a thin
+ * rule from `ruleX1` to `ruleX2` under it unless it is the last line of its column.
+ */
+function ruledRow(
+  doc: Doc,
+  row: { label: string; value: number | null; y: number; ruled: boolean },
+  labelX: number,
+  right: number,
+  ruleX1: number,
+  ruleX2: number,
+): void {
+  const textY = row.y + (PANEL.rowHeight - PANEL.fontSize) / 2;
+  doc
+    .font(FONTS.body)
+    .fontSize(PANEL.fontSize)
+    .fillColor(COLOR.ink)
+    .text(row.label, labelX, textY, {
+      width: right - labelX - PANEL.valueWidth - 4,
+      lineBreak: false,
+    });
+  doc
+    .font(FONTS.semibold)
+    .text(row.value === null ? '—' : String(row.value), right - PANEL.valueWidth, textY, {
+      width: PANEL.valueWidth,
+      align: 'right',
+      lineBreak: false,
+      features: TNUM,
+    });
+  if (row.ruled) hline(doc, row.y + PANEL.rowHeight, 0.4, COLOR.line, ruleX1, ruleX2 - ruleX1);
+}
+
+/**
+ * Affective domain beside attendance (days). Scores only (the heading says out of 10), in two
+ * ruled columns of three, with no bars to save ink; attendance has the same ruled lines, so both
+ * panels are three lines tall.
+ */
 function drawPanels(doc: Doc, card: ReportCard, cursor: Cursor, newPage: () => number): void {
-  const rows = Math.max(card.affective.length, 3);
-  const height = PANEL.headerHeight + PANEL.padding / 2 + rows * PANEL.rowHeight + PANEL.padding;
+  const traitRows = Math.ceil(card.affective.length / 2);
+  const rows = Math.max(traitRows, 3);
+  const height = PANEL.headerHeight + rows * PANEL.rowHeight + PANEL.padding / 2;
   if (cursor.y + height > CONTENT_BOTTOM) cursor.y = newPage();
   const top = cursor.y;
   const leftWidth = CONTENT_WIDTH * 0.58;
   const rightX = MARGIN + leftWidth + GAP;
   const rightWidth = CONTENT_WIDTH - leftWidth - GAP;
+  const bodyTop = top + PANEL.headerHeight;
 
   box(doc, MARGIN, top, leftWidth, height);
-  let y = panelHeading(doc, `Affective domain (out of ${TRAIT_MAX})`, MARGIN, top, leftWidth);
-  y += PANEL.padding / 2;
-  const labelX = MARGIN + PANEL.padding;
-  const barX = MARGIN + leftWidth - PANEL.padding - PANEL.barWidth;
-  const valueX = barX - 34;
-  for (const trait of card.affective) {
+  panelHeading(doc, `Affective domain (out of ${TRAIT_MAX})`, MARGIN, top, leftWidth);
+  const columnWidth = leftWidth / 2;
+  const middle = MARGIN + columnWidth;
+  card.affective.forEach((trait, index) => {
+    const second = index >= traitRows;
+    const line = second ? index - traitRows : index;
+    const last = line === traitRows - 1 || index === card.affective.length - 1;
+    ruledRow(
+      doc,
+      { label: trait.label, value: trait.value, y: bodyTop + line * PANEL.rowHeight, ruled: !last },
+      (second ? middle : MARGIN) + PANEL.padding,
+      second ? MARGIN + leftWidth - PANEL.padding : middle - PANEL.padding,
+      second ? middle : MARGIN + PANEL.padding,
+      second ? MARGIN + leftWidth - PANEL.padding : middle,
+    );
+  });
+  if (card.affective.length > traitRows) {
     doc
-      .font(FONTS.body)
-      .fontSize(8.5)
-      .fillColor(COLOR.ink)
-      .text(trait.label, labelX, y + 2, { width: valueX - labelX - 4, lineBreak: false });
-    doc
-      .font(FONTS.semibold)
-      .text(trait.value === null ? '—' : `${trait.value}/${TRAIT_MAX}`, valueX, y + 2, {
-        width: 28,
-        align: 'right',
-        lineBreak: false,
-        features: TNUM,
-      });
-    const barY = y + PANEL.rowHeight / 2 - PANEL.barHeight / 2 + 1;
-    doc
-      .save()
-      .roundedRect(barX, barY, PANEL.barWidth, PANEL.barHeight, 2)
-      .fill(COLOR.fill)
-      .restore();
-    if (trait.value !== null) {
-      doc
-        .save()
-        .roundedRect(barX, barY, (PANEL.barWidth * trait.value) / TRAIT_MAX, PANEL.barHeight, 2)
-        .fill(COLOR.brand)
-        .restore();
-    }
-    y += PANEL.rowHeight;
+      .moveTo(middle, bodyTop + 3)
+      .lineTo(middle, bodyTop + traitRows * PANEL.rowHeight - 3)
+      .lineWidth(0.4)
+      .strokeColor(COLOR.line)
+      .stroke();
   }
 
   box(doc, rightX, top, rightWidth, height);
-  y = panelHeading(doc, 'Attendance (days)', rightX, top, rightWidth) + PANEL.padding / 2;
+  panelHeading(doc, 'Attendance (days)', rightX, top, rightWidth);
   const { attendance } = card;
   const figures: [string, number | null][] = [
     ['Times school opened', attendance.opened],
     ['Times present', attendance.present],
     ['Times absent', attendance.absent],
   ];
-  for (const [label, value] of figures) {
-    doc
-      .font(FONTS.body)
-      .fontSize(8.5)
-      .fillColor(COLOR.ink)
-      .text(label, rightX + PANEL.padding, y + 2, {
-        width: rightWidth - PANEL.padding * 2 - 40,
-        lineBreak: false,
-      });
-    doc
-      .font(FONTS.semibold)
-      .text(value === null ? '—' : String(value), rightX + rightWidth - PANEL.padding - 40, y + 2, {
-        width: 40,
-        align: 'right',
-        lineBreak: false,
-        features: TNUM,
-      });
-    y += PANEL.rowHeight + 4;
-  }
+  figures.forEach(([label, value], index) => {
+    ruledRow(
+      doc,
+      { label, value, y: bodyTop + index * PANEL.rowHeight, ruled: index < figures.length - 1 },
+      rightX + PANEL.padding,
+      rightX + rightWidth - PANEL.padding,
+      rightX + PANEL.padding,
+      rightX + rightWidth - PANEL.padding,
+    );
+  });
   cursor.y = top + height + GAP;
 }
 

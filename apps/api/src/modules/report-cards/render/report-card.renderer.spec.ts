@@ -79,7 +79,8 @@ describe('renderReportCard', () => {
     ]) {
       expect(text).toContain(label);
     }
-    expect(text).toContain('10/10');
+    // Scores only: the heading says out of 10.
+    expect(text).not.toMatch(/\d\/10/);
     expect(text).toMatch(/Times school opened[\s\S]*62/);
     expect(text).toMatch(/Times present[\s\S]*58/);
     expect(text).toMatch(/Times absent[\s\S]*4/);
@@ -118,7 +119,7 @@ describe('renderReportCard', () => {
     expect(draft.text).toContain('DRAFT, NOT PUBLISHED');
   });
 
-  it.each([10, 14])('fits %i subjects and every section on one page', async (count) => {
+  it.each([10, 14, 18, 20])('fits %i subjects and every section on one page', async (count) => {
     const result = await render(buildReportCardFixture({ subjects: fixtureSubjects(count) }));
     expect(result.pages).toBe(1);
     expect(result.text).toContain('Next term begins');
@@ -128,11 +129,15 @@ describe('renderReportCard', () => {
     expect(rowMetrics(20).fontSize).toBe(8.5);
   });
 
-  it('moves the closing sections to page 2 for 18 subjects', async () => {
-    const card = buildReportCardFixture({ subjects: fixtureSubjects(18) });
+  it('moves the closing sections to page 2 when 20 subjects and long remarks do not fit', async () => {
+    const long = 'Works hard and is well behaved, and helps others in class every day. '.repeat(7);
+    const card = buildReportCardFixture({
+      subjects: fixtureSubjects(20),
+      comments: { classTeacher: long.trim(), head: long.trim() },
+    });
     const result = await render(card);
     expect(result.pages).toBe(2);
-    expect(result.pageTexts[0]).toContain(card.subjects[17]?.name);
+    expect(result.pageTexts[0]).toContain(card.subjects[19]?.name);
     expect(result.pageTexts[1]).toContain('(continued)');
   });
 

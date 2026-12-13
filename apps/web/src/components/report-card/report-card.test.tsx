@@ -62,8 +62,15 @@ describe('ReportCard', () => {
     render(<ReportCard card={aishaCard()} />);
     const affective = screen.getByRole('region', { name: 'Affective domain (out of 10)' });
     expect(within(affective).getByText('Punctuality')).toBeInTheDocument();
-    expect(within(affective).getByText('Punctuality').nextSibling).toHaveTextContent('9/10');
-    expect(within(affective).getAllByText(/^\d+\/10$/)).toHaveLength(6);
+    expect(within(affective).getByText('Punctuality').nextSibling).toHaveTextContent(/^9$/);
+    // Score only: the heading says out of 10, and there are no bars.
+    expect(within(affective).queryByText(/\/10/)).not.toBeInTheDocument();
+    expect(affective.querySelector('[style*="width"]')).toBeNull();
+    expect(
+      within(affective)
+        .getAllByRole('term')
+        .map((term) => term.textContent),
+    ).toEqual(['Punctuality', 'Neatness', 'Honesty', 'Cooperation', 'Attentiveness', 'Leadership']);
     const attendance = screen.getByRole('region', { name: 'Attendance (days)' });
     expect(within(attendance).getByText('Times school opened').nextSibling).toHaveTextContent('62');
     expect(within(attendance).getByText('Times present').nextSibling).toHaveTextContent('58');

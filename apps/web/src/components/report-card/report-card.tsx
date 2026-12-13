@@ -42,6 +42,10 @@ export function reportCardName(student: ReportCardView['student']): string {
   return `${student.surname.toUpperCase()} ${student.otherNames}`;
 }
 
+/** One ruled line in the affective domain or attendance panel: label left, figure right. */
+const ROW =
+  'flex items-baseline justify-between gap-2 border-b border-line py-1.5 print:border-black/30 print:py-0.5';
+
 /** A labelled box (affective domain, attendance, remarks): thin lines, no ink-heavy fills. */
 function Panel({
   title,
@@ -89,6 +93,8 @@ function Signature({ image, label }: { image: string | null; label: string }) {
 export function ReportCard({ card, draft, compact = false, className }: ReportCardProps) {
   const isDraft = draft ?? card.status === 'DRAFT';
   const { show, summary, attendance, signatures } = card;
+  /** The traits sit in two ruled columns: Punctuality to Honesty, then Cooperation to Leadership. */
+  const traitRows = Math.ceil(card.affective.length / 2);
   const termLine = `${card.term.name}, ${card.term.sessionName}`;
   // Print packs rows tighter so up to 16 subjects fit one A4 page with everything else.
   const cell = 'px-2 py-1.5 text-right tabular-nums print:py-0.5';
@@ -350,34 +356,32 @@ export function ReportCard({ card, draft, compact = false, className }: ReportCa
       <div className="mt-4 grid gap-3 sm:grid-cols-[3fr_2fr] print:mt-3 print:grid-cols-[3fr_2fr]">
         {card.affective.length > 0 ? (
           <Panel title={`Affective domain (out of ${TRAIT_MAX})`}>
-            <dl className="mt-2 grid gap-1.5 text-small print:mt-1 print:gap-0.5">
-              {card.affective.map((trait) => (
-                <div
-                  key={trait.key}
-                  className="grid grid-cols-[7rem_2.5rem_1fr] items-center gap-2"
-                >
-                  <dt>{trait.label}</dt>
-                  <dd className="text-right font-semibold tabular-nums">
-                    {trait.value === null ? dash : `${trait.value}/${TRAIT_MAX}`}
-                  </dd>
-                  <dd
-                    aria-hidden="true"
-                    className="h-1.5 rounded-full bg-subtle print:border print:border-black/40 print:bg-transparent"
-                  >
-                    {trait.value === null ? null : (
-                      <div
-                        className="h-full rounded-full bg-brand-500 [print-color-adjust:exact] print:bg-ink-600"
-                        style={{ width: `${(trait.value / TRAIT_MAX) * 100}%` }}
-                      />
+            <dl
+              className="mt-1 grid grid-flow-col grid-cols-2 text-small print:mt-0.5"
+              style={{ gridTemplateRows: `repeat(${traitRows}, auto)` }}
+            >
+              {card.affective.map((trait, index) => {
+                const secondColumn = index >= traitRows;
+                const lastInColumn = index === traitRows - 1 || index === card.affective.length - 1;
+                return (
+                  <div
+                    key={trait.key}
+                    className={cn(
+                      ROW,
+                      secondColumn ? 'border-l pl-3' : 'pr-3',
+                      lastInColumn && 'border-b-0',
                     )}
-                  </dd>
-                </div>
-              ))}
+                  >
+                    <dt className="min-w-0">{trait.label}</dt>
+                    <dd className="font-semibold tabular-nums">{trait.value ?? dash}</dd>
+                  </div>
+                );
+              })}
             </dl>
           </Panel>
         ) : null}
         <Panel title="Attendance (days)">
-          <dl className="mt-2 grid gap-1.5 text-small print:mt-1 print:gap-0.5">
+          <dl className="mt-1 text-small print:mt-0.5">
             {(
               [
                 ['Times school opened', attendance.opened],
@@ -385,7 +389,7 @@ export function ReportCard({ card, draft, compact = false, className }: ReportCa
                 ['Times absent', attendance.absent],
               ] as const
             ).map(([label, value]) => (
-              <div key={label} className="flex justify-between gap-3">
+              <div key={label} className={cn(ROW, 'last:border-b-0')}>
                 <dt>{label}</dt>
                 <dd className="font-semibold tabular-nums">{value ?? dash}</dd>
               </div>
