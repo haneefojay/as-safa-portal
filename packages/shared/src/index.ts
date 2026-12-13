@@ -36,3 +36,6 @@ export * from './schemas/parent-links.js';
 export * from './schemas/announcements.js';
 export * from './promotion.js';
 export * from './schemas/promotion.js';
+export * from './slug.js';
+export * from './schemas/news.js';
+export * from './schemas/enquiries.js';

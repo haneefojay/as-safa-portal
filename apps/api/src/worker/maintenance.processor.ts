@@ -11,6 +11,7 @@ import { IdempotencyService } from '../infra/idempotency/idempotency.service';
 import { PrismaService } from '../infra/prisma/prisma.service';
 import { JobQueue } from '../infra/queue/job-queue.service';
 import { RedisService } from '../infra/redis/redis.service';
+import { expireEnquiries } from '../modules/enquiries/enquiry-expiry';
 import { expireImportBatches } from '../modules/imports/import-expiry';
 import { SmsService } from '../modules/sms/sms.service';
 import { expireTmpFiles } from './tmp-expiry';
@@ -19,6 +20,7 @@ export const MAINTENANCE_JOBS = {
   IMPORTS_EXPIRE: 'imports.expire',
   TMP_EXPIRE: 'tmp.expire',
   SMS_RECOVER: 'sms.recover',
+  ENQUIRIES_EXPIRE: 'enquiries.expire',
 } as const;
 
 /** Repeating maintenance jobs: name → cron pattern (server time is UTC). */
@@ -27,6 +29,8 @@ const SCHEDULES: Record<string, string> = {
   [MAINTENANCE_JOBS.TMP_EXPIRE]: '30 * * * *',
   // ADR-0013: re-queue SMS rows stuck PENDING or QUEUED.
   [MAINTENANCE_JOBS.SMS_RECOVER]: '*/5 * * * *',
+  // BE-8.2: enquiries are kept 12 months (security doc). Daily, 03:15 Lagos time.
+  [MAINTENANCE_JOBS.ENQUIRIES_EXPIRE]: '15 2 * * *',
 };
 
 /**
@@ -81,6 +85,11 @@ export class MaintenanceProcessor implements OnApplicationBootstrap, OnApplicati
       case MAINTENANCE_JOBS.SMS_RECOVER: {
         const result = await this.sms.recoverStuck();
         if (result.checked > 0) this.logger.log(result, 'sms.recover done');
+        return result;
+      }
+      case MAINTENANCE_JOBS.ENQUIRIES_EXPIRE: {
+        const result = await expireEnquiries(this.prisma);
+        this.logger.log(result, 'enquiries.expire done');
         return result;
       }
       default:

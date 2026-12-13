@@ -24,6 +24,8 @@ import { ParentLinksModule } from './modules/parent-links/parent-links.module';
 import { PromotionModule } from './modules/promotion/promotion.module';
 import { AnnouncementsModule } from './modules/announcements/announcements.module';
 import { JobsModule } from './modules/jobs/jobs.module';
+import { NewsModule } from './modules/news/news.module';
+import { EnquiriesModule } from './modules/enquiries/enquiries.module';
 import { ReportCardsModule } from './modules/report-cards/report-cards.module';
 import { ResultsModule } from './modules/results/results.module';
 import { SettingsModule } from './modules/settings/settings.module';
@@ -64,6 +66,8 @@ import { UsersModule } from './modules/users/users.module';
     PromotionModule,
     AnnouncementsModule,
     JobsModule,
+    NewsModule,
+    EnquiriesModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: ZodValidationPipe },

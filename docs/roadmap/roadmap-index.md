@@ -134,8 +134,8 @@ Tick when merged to `main`.
 | BE-6.4 Announcements | [x] | | | |
 | BE-7.1 Decisions | [x] | | FE-7.1 Promotion | [x] |
 | BE-7.2 Rollover | [x] | | FE-7.2 Rollover | [x] |
-| BE-8.1 News | [ ] | | FE-8.1 Site pages | [ ] |
-| BE-8.2 Enquiries | [ ] | | FE-8.2 Enquiry form | [ ] |
+| BE-8.1 News | [x] | | FE-8.1 Site pages | [ ] |
+| BE-8.2 Enquiries | [x] | | FE-8.2 Enquiry form | [ ] |
 | | | | FE-8.3 News admin | [ ] |
 | BE-9.1 Images, staging | [ ] | | FE-9.1 Consistency, a11y | [ ] |
 | BE-9.2 Backups | [ ] | | FE-9.2 Performance | [ ] |
