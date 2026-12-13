@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { type MyResults, type ReportCard } from '@asafa/shared';
+import { type MyResults, type ReportCard, upgradeReportCard } from '@asafa/shared';
 import { type AuthContext } from '../../common/http/auth-context';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { notFound } from '../auth/policy.service';
@@ -73,7 +73,7 @@ export class StudentResultsService {
     });
     if (!snapshot) throw notFound();
     return {
-      card: snapshot.payload as ReportCard, // Written from reportCardSchema at publish.
+      card: upgradeReportCard(snapshot.payload), // Written from reportCardSchema at publish.
       published: { publicationId: snapshot.publicationId, version: snapshot.version },
     };
   }

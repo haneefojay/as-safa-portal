@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { classLevelSchema } from './academic.js';
 
 // ------------------------------------------------- BE-4.4 report card view model (ADR-0010)
+// v2 (Dec 2026) follows the school's template: subject positions instead of remarks, the
+// affective domain, attendance, the head teacher's remark and both signatures.
 
 /** A number, `ABS` or not entered (null). */
 export const componentScoreSchema = z.union([z.number().int(), z.literal('ABS'), z.null()]);
@@ -16,11 +18,42 @@ export const reportCardSubjectSchema = z.object({
   total: z.number().int().nullable(),
   /** Null when incomplete or when grades are hidden by the setting. */
   grade: z.string().nullable(),
-  remark: z.string().nullable(),
   /** Class average for the subject; null when hidden by the setting or nobody is complete. */
   classAverage: z.number().nullable(),
+  /**
+   * Position in the subject among students who offer it and are complete in it (competition
+   * ranking). Null when incomplete or when positions are hidden by the setting.
+   */
+  position: z.number().int().nullable(),
 });
 export type ReportCardSubject = z.infer<typeof reportCardSubjectSchema>;
+
+/** A signature image as a `data:image/png;base64,…` URI (frozen into published snapshots). */
+export const signatureImageSchema = z.string().startsWith('data:image/png;base64,');
+
+export const reportCardSignaturesSchema = z.object({
+  /** The class's class teacher; image null until they add a signature. Null if none assigned. */
+  classTeacher: z.object({ name: z.string(), image: signatureImageSchema.nullable() }).nullable(),
+  /** The head of school; `title` from `reportCard.headTitle`. */
+  head: z.object({ title: z.string(), image: signatureImageSchema.nullable() }),
+});
+export type ReportCardSignatures = z.infer<typeof reportCardSignaturesSchema>;
+
+export const reportCardAttendanceSchema = z.object({
+  /** Days school opened this term (set by an Admin); null until set. */
+  opened: z.number().int().nullable(),
+  present: z.number().int().nullable(),
+  /** `opened − present`; null when either is missing. */
+  absent: z.number().int().nullable(),
+});
+export type ReportCardAttendance = z.infer<typeof reportCardAttendanceSchema>;
+
+export const reportCardTraitSchema = z.object({
+  key: z.string(),
+  label: z.string(),
+  /** 1–10, or null when not rated. */
+  value: z.number().int().nullable(),
+});
 
 /**
  * Everything a report card shows, already computed (ReportCardService.buildViewModel). The
@@ -29,10 +62,12 @@ export type ReportCardSubject = z.infer<typeof reportCardSubjectSchema>;
  * No phone, address, date of birth or Student ID: only what the card prints.
  */
 export const reportCardSchema = z.object({
-  schemaVersion: z.literal(1),
+  schemaVersion: z.literal(2),
   status: z.enum(['DRAFT', 'PUBLISHED']),
   school: z.object({
     name: z.string(),
+    /** Optional line under the name, e.g. "Montessori. English and Arabic speaking." */
+    tagline: z.string().nullable(),
     motto: z.string().nullable(),
     address: z.string(),
     phone: z.string().nullable(),
@@ -75,22 +110,58 @@ export const reportCardSchema = z.object({
       remark: z.string(),
     }),
   ),
+  /** The six traits in template order. */
+  affective: z.array(reportCardTraitSchema),
+  attendance: reportCardAttendanceSchema,
   comments: z.object({
     classTeacher: z.string().nullable(),
-    /** Null unless `reportCard.showPrincipalComment` is on. */
-    principal: z.string().nullable(),
+    /** The head teacher's remark (written by an Admin). */
+    head: z.string().nullable(),
   }),
+  signatures: reportCardSignaturesSchema,
   show: z.object({
     position: z.boolean(),
     classAverage: z.boolean(),
     grade: z.boolean(),
-    principalComment: z.boolean(),
   }),
   /** ISO time the card was computed (for a published card: when it was published). */
   generatedAt: z.string(),
   publication: z.object({ version: z.number().int(), publishedAt: z.string() }).nullable(),
 });
 export type ReportCard = z.infer<typeof reportCardSchema>;
+
+/**
+ * Snapshots are stored JSON. Version 1 (before the school's template) lacks the v2 fields:
+ * fill them as empty so cards published before the change still render. Pure.
+ */
+export function upgradeReportCard(payload: unknown): ReportCard {
+  const card = payload as Record<string, unknown> & { schemaVersion?: number };
+  if (card.schemaVersion === 2) return payload as ReportCard;
+  const v1 = payload as Omit<
+    ReportCard,
+    'schemaVersion' | 'subjects' | 'school' | 'comments' | 'show'
+  > & {
+    subjects: (Omit<ReportCardSubject, 'position'> & { remark?: string | null })[];
+    school: Omit<ReportCard['school'], 'tagline'>;
+    comments: { classTeacher: string | null; principal?: string | null };
+    show: ReportCard['show'] & { principalComment?: boolean };
+  };
+  return {
+    ...v1,
+    schemaVersion: 2,
+    school: { ...v1.school, tagline: null },
+    subjects: v1.subjects.map(({ remark: _remark, ...s }) => ({ ...s, position: null })),
+    affective: [],
+    attendance: { opened: null, present: null, absent: null },
+    comments: { classTeacher: v1.comments.classTeacher, head: v1.comments.principal ?? null },
+    signatures: { classTeacher: null, head: { title: 'Head Teacher', image: null } },
+    show: {
+      position: v1.show.position,
+      classAverage: v1.show.classAverage,
+      grade: v1.show.grade,
+    },
+  };
+}
 
 /** `GET /me/results` (BE-4.6): terms with published results, newest first. */
 export const myResultsSchema = z.object({

@@ -7,9 +7,11 @@ import { type RedisService } from '../src/infra/redis/redis.service';
 import { cachedCardKey } from '../src/modules/report-cards/report-card-pdf.service';
 import { createTestApp } from './utils/create-test-app';
 import {
+  FULL_CONDUCT,
   addClassSubjects,
   createClass,
   createSession,
+  createSignedClassTeacher,
   createStudentUser,
   createSubject,
   createUser,
@@ -55,6 +57,7 @@ describe('report card PDFs (BE-5.1)', () => {
     await redis.client.flushdb();
     const session = await createSession(prisma, { current: true });
     const jss2 = await createClass(prisma, { name: 'JSS2 A', level: 'JSS', sortOrder: 20 });
+    await createSignedClassTeacher(prisma, { classId: jss2.id, sessionId: session.id });
     const math = await createSubject(prisma, 'Mathematics');
     const english = await createSubject(prisma, 'English Language');
     await addClassSubjects(prisma, jss2.id, session.id, [math.id, english.id]);
@@ -94,6 +97,7 @@ describe('report card PDFs (BE-5.1)', () => {
           termId: session.termIds[0],
           classTeacherComment: 'A steady term.',
           classTeacherCommentAt: new Date(),
+          ...FULL_CONDUCT,
         },
       });
     }

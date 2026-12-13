@@ -2,7 +2,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { normaliseLoginId, Role } from '@asafa/shared';
 import { PrismaClient } from '../generated/prisma/client';
 import { hashPassword } from '../modules/auth/password-hashing';
-import { seedGradeBands, seedResults } from './seed-results';
+import { seedGradeBands, seedResults, seedSignatures } from './seed-results';
 import { seedSchool } from './seed-school';
 
 /**
@@ -48,6 +48,7 @@ async function main(): Promise<void> {
     process.stdout.write(`${await seedSchool(prisma, passwordHash)}\n`);
     process.stdout.write(`${await seedGradeBands(prisma)}\n`);
     process.stdout.write(`${await seedResults(prisma)}\n`);
+    process.stdout.write(`${await seedSignatures(prisma)}\n`);
   } finally {
     await prisma.$disconnect();
   }

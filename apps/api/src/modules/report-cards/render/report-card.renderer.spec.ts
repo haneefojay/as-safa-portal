@@ -36,7 +36,8 @@ describe('renderReportCard', () => {
   });
 
   it('shows the title, the student with the surname first in capitals, and the class', () => {
-    expect(text).toContain('Report Card: First Term, 2026/2027');
+    expect(text).toContain("Student's Report Card");
+    expect(text).toContain('First Term, 2026/2027');
     expect(text).toContain('BELLO Aisha Oluwaseun');
     expect(text).toContain('ASA/2023/0142');
     expect(text).toContain('JSS2 A');
@@ -48,12 +49,57 @@ describe('renderReportCard', () => {
     expect(text).toContain('ABS');
   });
 
-  it('shows the summary, position, grade key, comments and next term date', () => {
-    expect(text).toContain('4th of 31');
-    expect(text).toContain('A 70–100 Excellent');
-    expect(text).toContain("Class teacher's comment");
-    expect(text).toContain("Principal's comment");
+  it('shows the summary, position, number of students, grade key, remarks and next term date', () => {
+    expect(text).toMatch(/Position in class[\s\S]*4th/);
+    expect(text).toMatch(/Number of students[\s\S]*31/);
+    expect(text).toContain('A 80–100 Excellent');
+    expect(text).toContain("Class teacher's remark");
+    expect(text).toContain("Head Teacher's remark");
+    expect(text).toContain('Signature: Fatimah Adewale, Class teacher');
     expect(text).toContain('Next term begins: 5 Jan 2027');
+  });
+
+  it('numbers the subjects and shows each subject position, with no remark column', () => {
+    expect(text).toContain('S/N');
+    expect(text).toMatch(/1\s+English Language/);
+    expect(text).toContain('Position');
+    expect(text).not.toContain('Remark\n');
+    expect(text).not.toMatch(/Excellent\s*\n.*Very Good\s*\n/);
+  });
+
+  it('shows the affective domain out of 10 and attendance in days', () => {
+    expect(text).toContain('Affective domain (out of 10)');
+    for (const label of [
+      'Punctuality',
+      'Neatness',
+      'Honesty',
+      'Cooperation',
+      'Attentiveness',
+      'Leadership',
+    ]) {
+      expect(text).toContain(label);
+    }
+    expect(text).toContain('10/10');
+    expect(text).toMatch(/Times school opened[\s\S]*62/);
+    expect(text).toMatch(/Times present[\s\S]*58/);
+    expect(text).toMatch(/Times absent[\s\S]*4/);
+  });
+
+  it('embeds both signature images', () => {
+    const images = pdf.toString('latin1').match(/\/Subtype \/Image/g) ?? [];
+    expect(images.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('still prints when a signature is missing or unreadable', async () => {
+    const card = buildReportCardFixture({
+      signatures: {
+        classTeacher: { name: 'Fatimah Adewale', image: null },
+        head: { title: 'Principal', image: 'data:image/png;base64,bm90IGFuIGltYWdl' },
+      },
+    });
+    const result = await render(card);
+    expect(result.pages).toBe(1);
+    expect(result.text).toContain("Principal's remark");
   });
 
   it('embeds Geist', () => {
@@ -72,10 +118,22 @@ describe('renderReportCard', () => {
     expect(draft.text).toContain('DRAFT, NOT PUBLISHED');
   });
 
-  it('fits 20 subjects on one page', async () => {
-    const result = await render(buildReportCardFixture({ subjects: fixtureSubjects(20) }));
+  it.each([10, 14])('fits %i subjects and every section on one page', async (count) => {
+    const result = await render(buildReportCardFixture({ subjects: fixtureSubjects(count) }));
     expect(result.pages).toBe(1);
-    expect(rowMetrics(20).fontSize).toBe(9);
+    expect(result.text).toContain('Next term begins');
+  });
+
+  it('shrinks the rows down to the compact size at 20 subjects', () => {
+    expect(rowMetrics(20).fontSize).toBe(8.5);
+  });
+
+  it('moves the closing sections to page 2 for 18 subjects', async () => {
+    const card = buildReportCardFixture({ subjects: fixtureSubjects(18) });
+    const result = await render(card);
+    expect(result.pages).toBe(2);
+    expect(result.pageTexts[0]).toContain(card.subjects[17]?.name);
+    expect(result.pageTexts[1]).toContain('(continued)');
   });
 
   it('continues 22 subjects on page 2 with the header repeated', async () => {
@@ -98,7 +156,7 @@ describe('renderReportCard', () => {
       exam: 'ABS' as const,
       total: 0,
       grade: 'F',
-      remark: 'Fail',
+      position: 1,
     }));
     const card = buildReportCardFixture({ subjects });
     const result = await render({
@@ -128,20 +186,24 @@ describe('renderReportCard', () => {
     const card = buildReportCardFixture();
     const result = await render({
       ...card,
-      show: { position: false, classAverage: false, grade: false, principalComment: false },
+      show: { position: false, classAverage: false, grade: false },
       summary: { ...card.summary, position: null },
-      subjects: card.subjects.map((s) => ({ ...s, grade: null, remark: null, classAverage: null })),
-      comments: { ...card.comments, principal: null },
+      subjects: card.subjects.map((s) => ({
+        ...s,
+        grade: null,
+        classAverage: null,
+        position: null,
+      })),
     });
-    expect(result.text).not.toContain('Position in class');
+    expect(result.text).not.toContain('Position');
     expect(result.text).not.toContain('Class avg');
     expect(result.text).not.toContain('Grade key');
-    expect(result.text).not.toContain("Principal's comment");
+    expect(result.text).toContain('Number of students');
   });
 
   it('marks incomplete subjects with a dash and explains it', async () => {
     const subjects = fixtureSubjects(12);
-    subjects[0] = { ...subjects[0]!, exam: null, total: null, grade: null, remark: null };
+    subjects[0] = { ...subjects[0]!, exam: null, total: null, grade: null, position: null };
     const card = buildReportCardFixture({ subjects });
     const result = await render({ ...card, summary: { ...card.summary, complete: false } });
     expect(result.text).toContain('were not complete');

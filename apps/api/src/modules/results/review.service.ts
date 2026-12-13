@@ -13,12 +13,22 @@ const termOf = (term: TermScope) => ({
   isActive: term.isActive,
 });
 
-/** Overview status: PUBLISHED wins; otherwise from completeness. */
-export function statusOf(completeness: ClassCompleteness, published: boolean): ClassResultsStatus {
+/**
+ * Overview status: PUBLISHED wins; otherwise from completeness. A class with every student
+ * complete but a class-level blocker (signatures, days opened) is not READY.
+ */
+export function statusOf(
+  completeness: ClassCompleteness,
+  published: boolean,
+  blockers = 0,
+): ClassResultsStatus {
   if (published) return 'PUBLISHED';
-  if (completeness.ready) return 'READY';
+  if (completeness.ready && blockers === 0) return 'READY';
   return completeness.started ? 'IN_PROGRESS' : 'NOT_STARTED';
 }
+
+export const completenessOf = (data: ClassReportCards): ClassCompleteness =>
+  classCompleteness(data.computed, data.commented, data.anyResultEntered, data.conductDone);
 
 /** Admin review (BE-4.4): what is missing, per class and per subject. */
 @Injectable()
@@ -41,8 +51,8 @@ export class ReviewService {
     // One class at a time: a few small queries each, gentle on the small VPS.
     for (const { id } of classes) {
       const data = await this.reportCards.buildClassViewModels(id, termId);
-      const completeness = classCompleteness(data.computed, data.commented, data.anyResultEntered);
-      const status = statusOf(completeness, published.has(id));
+      const completeness = completenessOf(data);
+      const status = statusOf(completeness, published.has(id), data.blockers.length);
       items.push({
         classId: id,
         className: data.roster.className,
@@ -51,6 +61,8 @@ export class ReviewService {
         subjects: data.roster.subjects.length,
         scores: completeness.scores,
         comments: completeness.comments,
+        conduct: completeness.conduct,
+        blockers: data.blockers.length,
         status,
         readyToPublish: status === 'READY',
       });
@@ -60,8 +72,9 @@ export class ReviewService {
 
   async classReview(classId: string, termId: string): Promise<ClassReview> {
     const data = await this.reportCards.buildClassViewModels(classId, termId);
-    const completeness = classCompleteness(data.computed, data.commented, data.anyResultEntered);
-    const status = statusOf(completeness, (await this.publishedClasses(termId)).has(classId));
+    const completeness = completenessOf(data);
+    const published = (await this.publishedClasses(termId)).has(classId);
+    const status = statusOf(completeness, published, data.blockers.length);
     return {
       classId,
       className: data.roster.className,
@@ -71,6 +84,8 @@ export class ReviewService {
       readyToPublish: status === 'READY',
       scores: completeness.scores,
       comments: completeness.comments,
+      conduct: completeness.conduct,
+      blockers: published ? [] : data.blockers,
       subjects: await this.subjects(data),
       students: data.roster.students.map((s) => {
         const c = completeness.students.get(s.enrollmentId);
@@ -80,6 +95,7 @@ export class ReviewService {
           complete: c?.complete ?? false,
           missingSubjects: c?.missingSubjects ?? [],
           missingComment: c?.missingComment ?? true,
+          missingConduct: c?.missingConduct ?? true,
           average: r?.average ?? null,
           position: r?.position ?? null,
         };

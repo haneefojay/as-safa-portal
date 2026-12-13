@@ -75,6 +75,31 @@ describe('computeClassResults', () => {
     expect(out.rankedCount).toBe(4);
   });
 
+  it('ranks each subject among the students offering it who are complete, with ties', () => {
+    const r = roster([
+      student('a', ['eng', 'chm']),
+      student('b', ['eng', 'chm']),
+      student('c', ['eng']),
+      student('d', ['eng', 'chm']),
+    ]);
+    const out = computeClassResults(
+      r,
+      [
+        scored('a', 'eng', 15, 15, 40), // 70
+        scored('b', 'eng', 20, 20, 50), // 90
+        scored('c', 'eng', 15, 15, 40), // 70
+        { ...scored('d', 'eng', 20, 20, 60), exam: null }, // incomplete
+        scored('a', 'chm', 10, 10, 30), // 50
+        scored('b', 'chm', 5, 5, 20), // 30
+      ],
+      DEFAULT_GRADE_BANDS,
+    );
+    const at = (id: string, subjectId: string) =>
+      out.students.get(id)?.subjects.find((s) => s.subjectId === subjectId)?.position;
+    expect(['a', 'b', 'c', 'd'].map((id) => at(id, 'eng'))).toEqual([2, 1, 2, null]);
+    expect(['a', 'b', 'd'].map((id) => at(id, 'chm'))).toEqual([1, 2, null]);
+  });
+
   it('leaves incomplete students unranked, with an average of their complete subjects only', () => {
     const r = roster([student('a', ['eng', 'mth']), student('b', ['eng', 'mth'])]);
     const out = computeClassResults(
@@ -127,7 +152,7 @@ describe('computeClassResults', () => {
     expect(out.students.get('a')?.subjects[0]).toMatchObject({
       scores: { test1: 'ABS', test2: 15, exam: 40 },
       total: 55,
-      grade: 'C',
+      grade: 'D',
       complete: true,
     });
     expect(out.students.get('a')?.position).toBe(1);
@@ -174,37 +199,43 @@ describe('computeClassResults', () => {
 describe('classCompleteness', () => {
   const r = roster([student('a', ['eng']), student('b', ['eng'])]);
 
-  it('is ready only when every subject is complete and every student has a comment', () => {
+  it('is ready only when every subject, comment, and conduct and attendance row is complete', () => {
     const computed = computeClassResults(
       r,
       [scored('a', 'eng', 1, 1, 1), scored('b', 'eng', 1, 1, 1)],
       DEFAULT_GRADE_BANDS,
     );
-    const partial = classCompleteness(computed, new Set(['a']), true);
+    const both = new Set(['a', 'b']);
+    const partial = classCompleteness(computed, new Set(['a']), true, new Set(['b']));
     expect(partial).toMatchObject({
       ready: false,
       started: true,
       scores: { complete: 2, total: 2, percent: 100 },
       comments: { complete: 1, total: 2, percent: 50 },
+      conduct: { complete: 1, total: 2, percent: 50 },
     });
     expect(partial.students.get('b')).toEqual({
       complete: false,
       missingSubjects: [],
       missingComment: true,
+      missingConduct: false,
     });
-    expect(classCompleteness(computed, new Set(['a', 'b']), true).ready).toBe(true);
+    expect(partial.students.get('a')).toMatchObject({ missingConduct: true, complete: false });
+    expect(classCompleteness(computed, both, true, new Set(['a'])).ready).toBe(false);
+    expect(classCompleteness(computed, both, true, both).ready).toBe(true);
   });
 
   it('lists missing subjects, rounds percent down, and is never ready for an empty class', () => {
     const three = roster([student('a', ['eng', 'mth', 'chm'])]);
     const computed = computeClassResults(three, [scored('a', 'eng', 1, 1, 1)], DEFAULT_GRADE_BANDS);
-    const out = classCompleteness(computed, new Set(), true);
+    const out = classCompleteness(computed, new Set(), true, new Set());
     expect(out.scores).toEqual({ complete: 1, total: 3, percent: 33 });
     expect(out.students.get('a')?.missingSubjects).toEqual(['Mathematics', 'Chemistry']);
     const empty = classCompleteness(
       computeClassResults(roster([]), [], DEFAULT_GRADE_BANDS),
       new Set(),
       false,
+      new Set(),
     );
     expect(empty).toMatchObject({ ready: false, started: false, scores: { percent: 0 } });
   });

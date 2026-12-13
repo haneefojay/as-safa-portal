@@ -27,6 +27,7 @@ import { JobsModule } from './modules/jobs/jobs.module';
 import { ReportCardsModule } from './modules/report-cards/report-cards.module';
 import { ResultsModule } from './modules/results/results.module';
 import { SettingsModule } from './modules/settings/settings.module';
+import { SignaturesModule } from './modules/signatures/signatures.module';
 import { SmsModule } from './modules/sms/sms.module';
 import { StudentsModule } from './modules/students/students.module';
 import { TeachersModule } from './modules/teachers/teachers.module';
@@ -43,6 +44,7 @@ import { UsersModule } from './modules/users/users.module';
     IdempotencyModule,
     AuditModule,
     SettingsModule,
+    SignaturesModule,
     AuthModule,
     UsersModule,
     HealthModule,

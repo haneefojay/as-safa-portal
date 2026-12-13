@@ -1,7 +1,13 @@
 import { DEFAULT_GRADE_BANDS, SETTING_DEFAULTS } from '@asafa/shared';
+import { sampleSignatureDataUri } from './render/sample-signatures';
 import { computeClassResults, type ResultRecord } from '../results/class-results';
 import { type ClassRoster } from '../results/results-scope';
-import { toReportCard } from './report-card.service';
+import {
+  conductComplete,
+  publishBlockers,
+  type StudentTermRecord,
+  toReportCard,
+} from './report-card.service';
 
 const E = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const S = (n: number) => `10000000-0000-4000-8000-00000000000${n}`;
@@ -60,14 +66,35 @@ const term = {
   sessionName: '2026/2027',
   isActive: true,
   nextTermBegins: new Date('2027-01-04T00:00:00Z'),
+  daysOpened: 62,
 };
 
 const school = {
   name: 'As-Safa Academy',
+  tagline: null,
   motto: null,
   address: 'Agbara-Igbesa',
   phone: null,
   logoUrl: null,
+};
+
+const record = (overrides: Partial<StudentTermRecord> = {}): StudentTermRecord => ({
+  enrollmentId: E(1),
+  classTeacherComment: 'Neat work.',
+  principalComment: 'Well done.',
+  daysPresent: 58,
+  punctuality: 9,
+  neatness: 8,
+  honesty: 10,
+  cooperation: 8,
+  attentiveness: 7,
+  leadership: 6,
+  ...overrides,
+});
+
+const signatures = {
+  classTeacher: { name: 'Fatimah Adewale', image: sampleSignatureDataUri(0) },
+  head: { title: 'Head Teacher', image: sampleSignatureDataUri(1) },
 };
 
 const build = (settings = SETTING_DEFAULTS, enrollment = 1) => {
@@ -80,9 +107,8 @@ const build = (settings = SETTING_DEFAULTS, enrollment = 1) => {
       bands: DEFAULT_GRADE_BANDS,
       settings,
       school,
-      comments: new Map([
-        [E(1), { classTeacherComment: 'Neat work.', principalComment: 'Well done.' }],
-      ]),
+      comments: new Map([[E(1), record()]]),
+      signatures,
       generatedAt: new Date('2026-12-10T09:00:00Z'),
     },
     roster.students[enrollment - 1]!,
@@ -92,7 +118,7 @@ const build = (settings = SETTING_DEFAULTS, enrollment = 1) => {
 describe('toReportCard', () => {
   it('builds the full view model with ties, ABS and the class averages', () => {
     expect(build()).toEqual({
-      schemaVersion: 1,
+      schemaVersion: 2,
       status: 'DRAFT',
       school,
       term: {
@@ -117,8 +143,8 @@ describe('toReportCard', () => {
           exam: 50,
           total: 85,
           grade: 'A',
-          remark: 'Excellent',
           classAverage: 80,
+          position: 1,
         },
         {
           subjectId: S(2),
@@ -127,9 +153,9 @@ describe('toReportCard', () => {
           test2: 15,
           exam: 45,
           total: 60,
-          grade: 'B',
-          remark: 'Very Good',
+          grade: 'C',
           classAverage: 60,
+          position: 2,
         },
       ],
       summary: {
@@ -143,8 +169,18 @@ describe('toReportCard', () => {
         complete: true,
       },
       gradeKey: DEFAULT_GRADE_BANDS,
-      comments: { classTeacher: 'Neat work.', principal: null },
-      show: { position: true, classAverage: true, grade: true, principalComment: false },
+      affective: [
+        { key: 'punctuality', label: 'Punctuality', value: 9 },
+        { key: 'neatness', label: 'Neatness', value: 8 },
+        { key: 'honesty', label: 'Honesty', value: 10 },
+        { key: 'cooperation', label: 'Cooperation', value: 8 },
+        { key: 'attentiveness', label: 'Attentiveness', value: 7 },
+        { key: 'leadership', label: 'Leadership', value: 6 },
+      ],
+      attendance: { opened: 62, present: 58, absent: 4 },
+      comments: { classTeacher: 'Neat work.', head: 'Well done.' },
+      signatures,
+      show: { position: true, classAverage: true, grade: true },
       generatedAt: '2026-12-10T09:00:00.000Z',
       publication: null,
     });
@@ -165,28 +201,79 @@ describe('toReportCard', () => {
     expect(card.subjects[0]).toMatchObject({ exam: null, total: null, grade: null });
   });
 
-  it('hides what the settings switch off, and shows the principal comment when on', () => {
+  it('hides what the settings switch off, subject positions included', () => {
     const card = build({
       ...SETTING_DEFAULTS,
       'reportCard.showPosition': false,
       'reportCard.showClassAverage': false,
       'reportCard.showGrade': false,
-      'reportCard.showPrincipalComment': true,
     });
     expect(card.summary.position).toBeNull();
     expect(
-      card.subjects.every((s) => s.grade === null && s.remark === null && s.classAverage === null),
+      card.subjects.every(
+        (s) => s.grade === null && s.position === null && s.classAverage === null,
+      ),
     ).toBe(true);
-    expect(card.comments.principal).toBe('Well done.');
-    expect(card.show).toEqual({
-      position: false,
-      classAverage: false,
-      grade: false,
-      principalComment: true,
-    });
+    expect(card.comments.head).toBe('Well done.');
+    expect(card.show).toEqual({ position: false, classAverage: false, grade: false });
+  });
+
+  it('leaves attendance and traits empty for a student with nothing entered', () => {
+    const card = build(SETTING_DEFAULTS, 2);
+    expect(card.attendance).toEqual({ opened: 62, present: null, absent: null });
+    expect(card.affective.every((t) => t.value === null)).toBe(true);
+    expect(card.comments).toEqual({ classTeacher: null, head: null });
   });
 
   it('contains no personal data beyond what the card prints', () => {
     expect(JSON.stringify(build())).not.toMatch(/student-1|parentPhone|dateOfBirth|homeAddress/);
+  });
+});
+
+describe('conductComplete', () => {
+  it('needs every trait and the days present', () => {
+    expect(conductComplete(record())).toBe(true);
+    expect(conductComplete(record({ leadership: null }))).toBe(false);
+    expect(conductComplete(record({ daysPresent: null }))).toBe(false);
+    expect(conductComplete(undefined)).toBe(false);
+  });
+});
+
+describe('publishBlockers', () => {
+  const codes = (overrides: Partial<Parameters<typeof publishBlockers>[0]> = {}) =>
+    publishBlockers({
+      term,
+      className: 'JSS2 A',
+      signatures,
+      records: [record()],
+      ...overrides,
+    }).map((b) => b.code);
+
+  it('has none when the days opened and both signatures are set', () => {
+    expect(codes()).toEqual([]);
+  });
+
+  it('needs the days school opened', () => {
+    expect(codes({ term: { ...term, daysOpened: null } })).toEqual(['DAYS_OPENED_MISSING']);
+  });
+
+  it('flags days present above the days opened', () => {
+    expect(codes({ records: [record({ daysPresent: 63 })] })).toEqual([
+      'DAYS_PRESENT_EXCEED_OPENED',
+    ]);
+  });
+
+  it('needs a class teacher with a signature, and the head signature', () => {
+    expect(codes({ signatures: { ...signatures, classTeacher: null } })).toEqual([
+      'NO_CLASS_TEACHER',
+    ]);
+    expect(
+      codes({
+        signatures: {
+          classTeacher: { name: 'Fatimah Adewale', image: null },
+          head: { title: 'Head Teacher', image: null },
+        },
+      }),
+    ).toEqual(['CLASS_TEACHER_SIGNATURE_MISSING', 'HEAD_SIGNATURE_MISSING']);
   });
 });

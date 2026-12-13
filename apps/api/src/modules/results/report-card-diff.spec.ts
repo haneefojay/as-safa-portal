@@ -12,16 +12,27 @@ function card(overrides: {
   average?: number | null;
   classAverage?: number | null;
   classTeacher?: string | null;
-  principal?: string | null;
+  head?: string | null;
+  subjectPosition?: number | null;
+  daysPresent?: number | null;
+  punctuality?: number | null;
+  signature?: string | null;
   subjects?: string[];
   outOf?: number;
   generatedAt?: string;
 }): ReportCard {
   const subjectIds = overrides.subjects ?? [SUBJECT_A, SUBJECT_B];
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     status: 'PUBLISHED',
-    school: { name: 'As-Safa Academy', motto: null, address: 'Agbara', phone: null, logoUrl: null },
+    school: {
+      name: 'As-Safa Academy',
+      tagline: null,
+      motto: null,
+      address: 'Agbara',
+      phone: null,
+      logoUrl: null,
+    },
     term: {
       id: '00000000-0000-4000-8000-000000000001',
       name: 'First Term',
@@ -43,8 +54,8 @@ function card(overrides: {
       exam: i === 0 && overrides.exam !== undefined ? overrides.exam : 40,
       total: 70,
       grade: i === 0 && overrides.grade !== undefined ? overrides.grade : 'A',
-      remark: 'Excellent',
       classAverage: overrides.classAverage === undefined ? 65 : overrides.classAverage,
+      position: i === 0 && overrides.subjectPosition !== undefined ? overrides.subjectPosition : 3,
     })),
     summary: {
       subjectsOffered: subjectIds.length,
@@ -57,11 +68,28 @@ function card(overrides: {
       complete: true,
     },
     gradeKey: [],
+    affective: [
+      {
+        key: 'punctuality',
+        label: 'Punctuality',
+        value: overrides.punctuality === undefined ? 8 : overrides.punctuality,
+      },
+      { key: 'neatness', label: 'Neatness', value: 7 },
+    ],
+    attendance: {
+      opened: 60,
+      present: overrides.daysPresent === undefined ? 58 : overrides.daysPresent,
+      absent: 2,
+    },
     comments: {
       classTeacher: overrides.classTeacher === undefined ? 'Good work.' : overrides.classTeacher,
-      principal: overrides.principal === undefined ? null : overrides.principal,
+      head: overrides.head === undefined ? null : overrides.head,
     },
-    show: { position: true, classAverage: true, grade: true, principalComment: false },
+    signatures: {
+      classTeacher: { name: 'Fatimah Adewale', image: overrides.signature ?? null },
+      head: { title: 'Head Teacher', image: null },
+    },
+    show: { position: true, classAverage: true, grade: true },
     generatedAt: overrides.generatedAt ?? '2026-12-01T10:00:00.000Z',
     publication: { version: 1, publishedAt: '2026-12-01T10:00:00.000Z' },
   };
@@ -74,7 +102,15 @@ const diff = (before: ReportCard, after: ReportCard) =>
 describe('changedReportCards (ADR-0020)', () => {
   it('ignores what moves for the whole class or comes from settings', () => {
     expect(
-      diff(card({}), card({ classAverage: 61.5, outOf: 31, generatedAt: '2026-12-09T00:00:00Z' })),
+      diff(
+        card({}),
+        card({
+          classAverage: 61.5,
+          outOf: 31,
+          generatedAt: '2026-12-09T00:00:00Z',
+          signature: 'data:image/png;base64,AAAA',
+        }),
+      ),
     ).toBeUndefined();
   });
 
@@ -84,7 +120,9 @@ describe('changedReportCards (ADR-0020)', () => {
     ['a grade (for example after the grade bands were edited)', { grade: 'B' }],
     ['the average', { average: 70.5 }],
     ["the class teacher's comment", { classTeacher: 'Excellent work.' }],
-    ["the principal's comment", { principal: 'Well done.' }],
+    ["the head teacher's remark", { head: 'Well done.' }],
+    ['the days present', { daysPresent: 50 }],
+    ['an affective trait', { punctuality: 9 }],
     ['the subjects offered', { subjects: [SUBJECT_A] }],
     [
       'a subject swapped for another',
@@ -96,6 +134,10 @@ describe('changedReportCards (ADR-0020)', () => {
 
   it('counts a position move alone as POSITION', () => {
     expect(diff(card({ position: 2 }), card({ position: 3 }))).toBe('POSITION');
+  });
+
+  it('counts a subject position move alone as POSITION', () => {
+    expect(diff(card({ subjectPosition: 3 }), card({ subjectPosition: 4 }))).toBe('POSITION');
   });
 
   it('reports RESULTS when the position moved as well', () => {

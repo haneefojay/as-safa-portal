@@ -4,6 +4,7 @@ import { type PrismaService } from '../src/infra/prisma/prisma.service';
 import { type RedisService } from '../src/infra/redis/redis.service';
 import { createTestApp } from './utils/create-test-app';
 import {
+  FULL_CONDUCT,
   addClassSubjects,
   createClass,
   createClassTeacher,
@@ -126,6 +127,7 @@ describe('publish and unpublish (BE-4.5)', () => {
         termId: ctx.termId,
         classTeacherComment: 'Good work.',
         classTeacherCommentAt: new Date(),
+        ...FULL_CONDUCT,
       },
     });
   /** JSS2 A complete: Adewale 75, Bello 70, both commented. */
@@ -227,7 +229,7 @@ describe('publish and unpublish (BE-4.5)', () => {
       {
         path: ['students', ctx.enrollments[1]],
         message: expect.stringMatching(
-          /^Bello .*: Mathematics not complete; no class teacher comment\.$/,
+          /^Bello .*: Mathematics not complete; no class teacher comment; conduct and attendance not complete\.$/,
         ) as string,
       },
     ]);

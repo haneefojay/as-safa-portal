@@ -2,7 +2,8 @@
  * Audit actions (ADR-0009). `admin.updated` was added for `PATCH /admins/:id` with Haneef's
  * approval (3 Dec 2026); `term.activated`, `enrollment.changed` and `classSubjects.changed`
  * for BE-2 (4 Dec 2026); `results.editWindow.granted` for BE-4.5 (4 Dec 2026);
- * `parentLink.resent` for BE-6.2 (5 Dec 2026); `promotion.applied` for BE-7.2 (5 Dec 2026).
+ * `parentLink.resent` for BE-6.2 (5 Dec 2026); `promotion.applied` for BE-7.2 (5 Dec 2026);
+ * `conduct.changed` and `signature.changed` for the school's report card template (13 Dec 2026).
  * Feature phases
  * use only these strings.
  */
@@ -30,6 +31,8 @@ export const AuditAction = {
   ENROLLMENT_SUBJECTS_CHANGED: 'enrollment.subjects.changed',
   SCORE_CHANGED: 'score.changed',
   COMMENT_CHANGED: 'comment.changed',
+  CONDUCT_CHANGED: 'conduct.changed',
+  SIGNATURE_CHANGED: 'signature.changed',
   RESULTS_PUBLISHED: 'results.published',
   RESULTS_UNPUBLISHED: 'results.unpublished',
   RESULTS_EDIT_WINDOW_GRANTED: 'results.editWindow.granted',

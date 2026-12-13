@@ -131,7 +131,7 @@ export type SaveScoreSheetResponse = z.infer<typeof saveScoreSheetResponseSchema
 
 // ---------------------------------------------------------------- BE-4.3 comments
 
-/** Longest class teacher or principal comment (ADR-0010). */
+/** Longest class teacher or head teacher comment (ADR-0010). */
 export const COMMENT_MAX_LENGTH = 500;
 
 /** Trimmed, at most 500 characters; empty means "no comment" and is stored as null. */
@@ -168,10 +168,10 @@ export const classCommentsSchema = z.object({
   lockedReason: resultsLockReasonSchema.nullable(),
   /** Class teacher, while unlocked. */
   canEdit: z.boolean(),
-  /** Admins, while not published. */
+  /** Admins (the head teacher's remark), while not published. */
   canEditPrincipal: z.boolean(),
-  /** `reportCard.showPrincipalComment` (Q9). */
-  showPrincipalComment: z.boolean(),
+  /** `reportCard.headTitle`, e.g. "Head Teacher" (Q9). */
+  headTitle: z.string(),
   completion: z.object({ comments: z.number().int(), total: z.number().int() }),
   rows: z.array(commentRowSchema),
 });
@@ -248,6 +248,10 @@ export const resultsOverviewItemSchema = z.object({
   scores: progressSchema,
   /** Students with a class teacher comment. */
   comments: progressSchema,
+  /** Students with every trait and the days present filled in. */
+  conduct: progressSchema,
+  /** Class-level items that stop publishing (see `publishBlockerSchema`). */
+  blockers: z.number().int(),
   status: classResultsStatusSchema,
   readyToPublish: z.boolean(),
 });
@@ -267,6 +271,25 @@ const studentNameSchema = z.object({
   lastName: z.string(),
 });
 
+/**
+ * Class-level items that stop publishing even with "publish anyway": the report card cannot be
+ * signed or show attendance without them (the school's template, 13 Dec 2026).
+ */
+export const publishBlockerCodeSchema = z.enum([
+  'DAYS_OPENED_MISSING',
+  'NO_CLASS_TEACHER',
+  'CLASS_TEACHER_SIGNATURE_MISSING',
+  'HEAD_SIGNATURE_MISSING',
+  'DAYS_PRESENT_EXCEED_OPENED',
+]);
+export type PublishBlockerCode = z.infer<typeof publishBlockerCodeSchema>;
+
+export const publishBlockerSchema = z.object({
+  code: publishBlockerCodeSchema,
+  message: z.string(),
+});
+export type PublishBlocker = z.infer<typeof publishBlockerSchema>;
+
 export const classReviewSchema = z.object({
   classId: z.uuid(),
   className: z.string(),
@@ -276,6 +299,8 @@ export const classReviewSchema = z.object({
   readyToPublish: z.boolean(),
   scores: progressSchema,
   comments: progressSchema,
+  conduct: progressSchema,
+  blockers: z.array(publishBlockerSchema),
   subjects: z.array(
     z.object({
       subjectId: z.uuid(),
@@ -292,6 +317,8 @@ export const classReviewSchema = z.object({
       complete: z.boolean(),
       missingSubjects: z.array(z.string()),
       missingComment: z.boolean(),
+      /** A trait or the days present not filled in. */
+      missingConduct: z.boolean(),
       average: z.number().nullable(),
       position: z.number().int().nullable(),
     }),

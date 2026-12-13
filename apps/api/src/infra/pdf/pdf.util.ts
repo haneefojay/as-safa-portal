@@ -26,6 +26,8 @@ export const PDF_COLOR = {
   ink: '#0F1B2D',
   inkMuted: '#4A5568',
   line: '#B9D5F0',
+  /** `--brand-50`: table header and bar tracks only (light, so it costs little ink). */
+  fill: '#EEF5FC',
   watermark: '#D9DEE5',
 } as const;
 

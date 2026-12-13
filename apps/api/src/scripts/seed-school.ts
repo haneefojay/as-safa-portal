@@ -342,6 +342,7 @@ export async function seedSchool(prisma: PrismaClient, passwordHash: string): Pr
                     startDate: day('2026-09-07'),
                     endDate: day('2026-12-11'),
                     nextTermBegins: day('2027-01-04'),
+                    daysOpened: 62,
                     isActive: true,
                   }
                 : number === 2

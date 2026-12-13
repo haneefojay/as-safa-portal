@@ -17,7 +17,10 @@ export const publicReportCardSchema = z.object({
   subjects: z.array(reportCardSubjectSchema.omit({ subjectId: true })),
   summary: reportCardSchema.shape.summary,
   gradeKey: reportCardSchema.shape.gradeKey,
+  affective: reportCardSchema.shape.affective,
+  attendance: reportCardSchema.shape.attendance,
   comments: reportCardSchema.shape.comments,
+  signatures: reportCardSchema.shape.signatures,
   show: reportCardSchema.shape.show,
   publishedAt: z.string(),
 });

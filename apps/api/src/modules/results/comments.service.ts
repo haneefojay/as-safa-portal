@@ -62,9 +62,9 @@ export class CommentsService {
   async get(auth: AuthContext, scope: { classId: string; termId: string }): Promise<ClassComments> {
     const term = await this.policy.assertCanViewComments(auth, scope);
     const roster = await loadClassRoster(this.prisma, scope.classId, term);
-    const [rows, showPrincipalComment, publication] = await Promise.all([
+    const [rows, headTitle, publication] = await Promise.all([
       this.rows(this.prisma, roster, term),
-      this.settings.get('reportCard.showPrincipalComment'),
+      this.settings.get('reportCard.headTitle'),
       loadPublication(this.prisma, scope),
     ]);
     const lock = lockState(term, publication);
@@ -81,7 +81,7 @@ export class CommentsService {
       lockedReason: lock.reason,
       canEdit: auth.role === Role.TEACHER && !lock.locked,
       canEditPrincipal: this.policy.isAdmin(auth) && publication?.status !== 'PUBLISHED',
-      showPrincipalComment,
+      headTitle,
       completion: {
         comments: rows.filter((r) => r.classTeacherComment !== null).length,
         total: rows.length,
@@ -113,8 +113,8 @@ export class CommentsService {
   }
 
   /**
-   * The principal's comments (Admins). Only shown on report cards when the setting is on (Q9);
-   * locked only by publishing, not by the term closing.
+   * The head teacher's remarks (Admins; stored as `principalComment`). Always on the report
+   * card (Q9, 13 Dec 2026); locked only by publishing, not by the term closing.
    */
   async savePrincipal(
     auth: AuthContext,

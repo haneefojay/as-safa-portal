@@ -3,6 +3,7 @@ import { type PrismaService } from '../src/infra/prisma/prisma.service';
 import { type RedisService } from '../src/infra/redis/redis.service';
 import { createTestApp } from './utils/create-test-app';
 import {
+  FULL_CONDUCT,
   addClassSubjects,
   createClass,
   createClassTeacher,
@@ -123,6 +124,7 @@ describe('admin review and report card view model (BE-4.4)', () => {
         termId: ctx.termId,
         classTeacherComment: text,
         classTeacherCommentAt: new Date(),
+        ...FULL_CONDUCT,
       },
     });
   };
@@ -223,7 +225,7 @@ describe('admin review and report card view model (BE-4.4)', () => {
     await comment(0, 'Good work.');
     const res = await api(app, adminCookie).get(cardPath()).expect(200);
     expect(res.body).toMatchObject({
-      schemaVersion: 1,
+      schemaVersion: 2,
       status: 'DRAFT',
       term: { name: 'First Term', sessionName: '2026/2027', nextTermBegins: '2027-01-04' },
       class: { name: 'JSS2 A', level: 'JSS' },
@@ -238,15 +240,29 @@ describe('admin review and report card view model (BE-4.4)', () => {
         outOf: 3,
         complete: true,
       },
-      comments: { classTeacher: 'Good work.', principal: null },
+      comments: { classTeacher: 'Good work.', head: null },
+      attendance: { opened: 60 },
+      signatures: {
+        classTeacher: { image: expect.stringMatching(/^data:image\/png;base64,/) },
+        head: { title: 'Head Teacher', image: expect.stringMatching(/^data:image\/png;base64,/) },
+      },
       publication: null,
     });
+    expect((res.body.affective as Array<{ key: string }>).map((t) => t.key)).toEqual([
+      'punctuality',
+      'neatness',
+      'honesty',
+      'cooperation',
+      'attentiveness',
+      'leadership',
+    ]);
     expect(res.body.subjects).toEqual([
       expect.objectContaining({
         name: 'English Language',
         total: 85,
         grade: 'A',
         classAverage: 80,
+        position: expect.any(Number),
       }),
       expect.objectContaining({ name: 'Mathematics', test1: 'ABS', total: 60, classAverage: 60 }),
     ]);
@@ -269,7 +285,7 @@ describe('admin review and report card view model (BE-4.4)', () => {
       .expect(200);
     const res = await api(app, adminCookie).get(cardPath()).expect(200);
     expect(res.body.summary.position).toBeNull();
-    expect(res.body.subjects[0]).toMatchObject({ grade: null, remark: null, classAverage: null });
+    expect(res.body.subjects[0]).toMatchObject({ grade: null, position: null, classAverage: null });
     expect(res.body.show).toMatchObject({ position: false, classAverage: false, grade: false });
   });
 

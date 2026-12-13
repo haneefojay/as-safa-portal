@@ -1,10 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import {
+  AFFECTIVE_TRAITS,
+  daysAbsent,
   type GradeBand,
   MAX_TOTAL,
   type PublicSchool,
+  type PublishBlocker,
   type ReportCard,
+  type ReportCardSignatures,
   type Settings,
+  upgradeReportCard,
 } from '@asafa/shared';
 import { PrismaService, type Tx } from '../../infra/prisma/prisma.service';
 import { toDateStringOrNull } from '../academic/academic.util';
@@ -21,8 +26,29 @@ import {
 } from '../results/results-scope';
 import { GradeBandsService } from '../settings/grade-bands.service';
 import { SettingsService } from '../settings/settings.service';
+import { SignaturesService } from '../signatures/signatures.service';
 
 type Db = PrismaService | Tx;
+
+/** The TermComment columns a card reads (comments, attendance, affective domain). */
+export interface StudentTermRecord {
+  enrollmentId: string;
+  classTeacherComment: string | null;
+  principalComment: string | null;
+  daysPresent: number | null;
+  punctuality: number | null;
+  neatness: number | null;
+  honesty: number | null;
+  cooperation: number | null;
+  attentiveness: number | null;
+  leadership: number | null;
+}
+
+/** Every trait and the days present are filled in. */
+export function conductComplete(record: StudentTermRecord | undefined): boolean {
+  if (!record || record.daysPresent === null) return false;
+  return AFFECTIVE_TRAITS.every(({ key }) => record[key] !== null);
+}
 
 export interface ClassReportCards {
   term: TermScope;
@@ -30,7 +56,11 @@ export interface ClassReportCards {
   computed: ClassResults;
   /** Enrollment id → class teacher comment present. */
   commented: Set<string>;
+  /** Enrollment id → every trait and the days present filled in. */
+  conductDone: Set<string>;
   anyResultEntered: boolean;
+  /** Class-level items that stop publishing, even when forced. */
+  blockers: PublishBlocker[];
   cards: Map<string, ReportCard>;
 }
 
@@ -47,8 +77,58 @@ interface CardContext {
   bands: readonly GradeBand[];
   settings: Settings;
   school: PublicSchool;
-  comments: Map<string, { classTeacherComment: string | null; principalComment: string | null }>;
+  comments: Map<string, StudentTermRecord>;
+  signatures: ReportCardSignatures;
   generatedAt: Date;
+}
+
+/**
+ * Class-level publish blockers (the school's template, 13 Dec 2026): attendance needs the days
+ * school opened; every card is signed by the class teacher and the head of school.
+ */
+export function publishBlockers(ctx: {
+  term: TermScope;
+  className: string;
+  signatures: ReportCardSignatures;
+  records: Iterable<StudentTermRecord>;
+}): PublishBlocker[] {
+  const blockers: PublishBlocker[] = [];
+  const { daysOpened } = ctx.term;
+  if (daysOpened === null) {
+    blockers.push({
+      code: 'DAYS_OPENED_MISSING',
+      message: `Set the days school opened for ${ctx.term.name} (Academics, Sessions and terms).`,
+    });
+  } else {
+    const over = [...ctx.records].filter(
+      (r) => r.daysPresent !== null && r.daysPresent > daysOpened,
+    ).length;
+    if (over > 0) {
+      blockers.push({
+        code: 'DAYS_PRESENT_EXCEED_OPENED',
+        message: `${over === 1 ? '1 student has' : `${over} students have`} more days present than the ${daysOpened} days school opened.`,
+      });
+    }
+  }
+  const { classTeacher, head } = ctx.signatures;
+  if (!classTeacher) {
+    blockers.push({
+      code: 'NO_CLASS_TEACHER',
+      message: `Assign a class teacher to ${ctx.className}: they sign the report cards.`,
+    });
+  } else if (!classTeacher.image) {
+    blockers.push({
+      code: 'CLASS_TEACHER_SIGNATURE_MISSING',
+      message: `${classTeacher.name}, the class teacher, has not added a signature.`,
+    });
+  }
+  if (!head.image) {
+    blockers.push({
+      code: 'HEAD_SIGNATURE_MISSING',
+      message: `Add the ${head.title}'s signature in Settings, Report card.`,
+    });
+  }
+  return blockers;
 }
 
 /** Pure: one student's report card from the class computation (ADR-0010). */
@@ -58,12 +138,12 @@ export function toReportCard(ctx: CardContext, student: RosterStudent): ReportCa
     position: settings['reportCard.showPosition'],
     classAverage: settings['reportCard.showClassAverage'],
     grade: settings['reportCard.showGrade'],
-    principalComment: settings['reportCard.showPrincipalComment'],
   };
   const result = ctx.computed.students.get(student.enrollmentId);
-  const comment = ctx.comments.get(student.enrollmentId);
+  const record = ctx.comments.get(student.enrollmentId);
+  const present = record?.daysPresent ?? null;
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     status: 'DRAFT',
     school: ctx.school,
     term: {
@@ -87,10 +167,10 @@ export function toReportCard(ctx: CardContext, student: RosterStudent): ReportCa
       exam: s.scores.exam,
       total: s.total,
       grade: show.grade ? s.grade : null,
-      remark: show.grade ? s.remark : null,
       classAverage: show.classAverage
         ? (ctx.computed.subjectAverages.get(s.subjectId) ?? null)
         : null,
+      position: show.position ? s.position : null,
     })),
     summary: {
       subjectsOffered: result?.offeredSubjects ?? 0,
@@ -103,10 +183,21 @@ export function toReportCard(ctx: CardContext, student: RosterStudent): ReportCa
       complete: result?.allComplete ?? false,
     },
     gradeKey: ctx.bands.map((b) => ({ ...b })),
-    comments: {
-      classTeacher: comment?.classTeacherComment ?? null,
-      principal: show.principalComment ? (comment?.principalComment ?? null) : null,
+    affective: AFFECTIVE_TRAITS.map(({ key, label }) => ({
+      key,
+      label,
+      value: record?.[key] ?? null,
+    })),
+    attendance: {
+      opened: ctx.term.daysOpened,
+      present,
+      absent: daysAbsent(ctx.term.daysOpened, present),
     },
+    comments: {
+      classTeacher: record?.classTeacherComment ?? null,
+      head: record?.principalComment ?? null,
+    },
+    signatures: ctx.signatures,
     show,
     generatedAt: ctx.generatedAt.toISOString(),
     publication: null,
@@ -123,6 +214,7 @@ export class ReportCardService {
     private readonly prisma: PrismaService,
     private readonly bands: GradeBandsService,
     private readonly settings: SettingsService,
+    private readonly signatures: SignaturesService,
   ) {}
 
   /** Every student of a class for a term, computed live (ranking needs the whole class). */
@@ -133,7 +225,7 @@ export class ReportCardService {
   ): Promise<ClassReportCards> {
     const term = await loadTerm(db, termId);
     const roster = await loadClassRoster(db, classId, term);
-    const [results, bands, settings, school, commentRows] = await Promise.all([
+    const [results, bands, settings, school, commentRows, signatures] = await Promise.all([
       loadClassResults(db, roster, termId),
       this.bands.forLevel(roster.level, db),
       this.settings.getAll(db),
@@ -141,9 +233,12 @@ export class ReportCardService {
       db.termComment.findMany({
         where: { termId, enrollmentId: { in: roster.students.map((s) => s.enrollmentId) } },
       }),
+      this.loadSignatures(db, roster, term),
     ]);
     const computed = computeClassResults(roster, results, bands);
-    const comments = new Map(commentRows.map((c) => [c.enrollmentId, c]));
+    const comments = new Map<string, StudentTermRecord>(
+      commentRows.map((c) => [c.enrollmentId, c]),
+    );
     const ctx: CardContext = {
       term,
       roster,
@@ -152,6 +247,7 @@ export class ReportCardService {
       settings,
       school,
       comments,
+      signatures,
       generatedAt: new Date(),
     };
     return {
@@ -161,6 +257,13 @@ export class ReportCardService {
       commented: new Set(
         commentRows.filter((c) => c.classTeacherComment).map((c) => c.enrollmentId),
       ),
+      conductDone: new Set(commentRows.filter(conductComplete).map((c) => c.enrollmentId)),
+      blockers: publishBlockers({
+        term,
+        className: roster.className,
+        signatures,
+        records: comments.values(),
+      }),
       anyResultEntered: results.some(
         (r) =>
           r.test1 !== null ||
@@ -171,6 +274,39 @@ export class ReportCardService {
           r.examAbsent,
       ),
       cards: new Map(roster.students.map((s) => [s.enrollmentId, toReportCard(ctx, s)])),
+    };
+  }
+
+  /**
+   * The class teacher (the class's active class teacher for the session, else the last one) and
+   * the head of school, with their signatures as data URIs (ADR-0021). Read once per class.
+   */
+  private async loadSignatures(
+    db: Db,
+    roster: ClassRoster,
+    term: TermScope,
+  ): Promise<ReportCardSignatures> {
+    const [assignment, headTitle, headKey] = await Promise.all([
+      db.classTeacherAssignment.findFirst({
+        where: { classId: roster.classId, sessionId: term.sessionId },
+        orderBy: [{ endedAt: { sort: 'desc', nulls: 'first' } }, { startedAt: 'desc' }],
+        select: { teacher: { select: { firstName: true, lastName: true, signatureKey: true } } },
+      }),
+      this.settings.get('reportCard.headTitle', db),
+      this.signatures.headKey(db),
+    ]);
+    const [classTeacherImage, headImage] = await Promise.all([
+      this.signatures.dataUri(assignment?.teacher.signatureKey ?? null),
+      this.signatures.dataUri(headKey),
+    ]);
+    return {
+      classTeacher: assignment
+        ? {
+            name: `${assignment.teacher.firstName} ${assignment.teacher.lastName}`,
+            image: classTeacherImage,
+          }
+        : null,
+      head: { title: headTitle, image: headImage },
     };
   }
 
@@ -187,7 +323,7 @@ export class ReportCardService {
     const snapshot = await loadCurrentSnapshot(this.prisma, { enrollmentId, termId });
     if (snapshot) {
       return {
-        card: snapshot.payload as ReportCard, // Written from reportCardSchema at publish.
+        card: upgradeReportCard(snapshot.payload), // Written from reportCardSchema at publish.
         published: { publicationId: snapshot.publicationId, version: snapshot.version },
       };
     }
@@ -221,7 +357,7 @@ export class ReportCardService {
       const payload = byEnrollment.get(student.enrollmentId);
       if (publication && payload) {
         return {
-          card: payload as ReportCard, // Written from reportCardSchema at publish.
+          card: upgradeReportCard(payload), // Written from reportCardSchema at publish.
           published: { publicationId: publication.id, version: publication.version },
         };
       }

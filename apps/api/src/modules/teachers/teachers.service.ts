@@ -42,6 +42,7 @@ function toTeacher(row: TeacherWithUser, roles: TeacherRoles = NO_ROLES): Teache
     status: row.status,
     assignments: roles.assignments,
     classTeacherOf: roles.classTeacherOf,
+    signatureUpdatedAt: row.signatureUpdatedAt?.toISOString() ?? null,
     account: {
       status: row.user.status,
       mustChangePassword: row.user.mustChangePassword,

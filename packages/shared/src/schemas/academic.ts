@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CLASS_LEVELS, isValidSessionName } from '../academic.js';
+import { MAX_DAYS_OPENED } from '../conduct.js';
 import { isIsoDate } from '../dates.js';
 import { paginatedSchema, paginationQuerySchema } from '../pagination.js';
 
@@ -42,6 +43,13 @@ export const updateTermRequestSchema = z
     startDate: isoDateSchema.nullable(),
     endDate: isoDateSchema.nullable(),
     nextTermBegins: isoDateSchema.nullable(),
+    /** "Times school opened" on the report card (attendance). */
+    daysOpened: z
+      .number()
+      .int('Whole numbers only.')
+      .min(1, 'At least 1 day.')
+      .max(MAX_DAYS_OPENED, `At most ${MAX_DAYS_OPENED} days.`)
+      .nullable(),
   })
   .partial()
   .refine(
@@ -58,6 +66,7 @@ export const termSchema = z.object({
   startDate: z.string().nullable(),
   endDate: z.string().nullable(),
   nextTermBegins: z.string().nullable(),
+  daysOpened: z.number().int().nullable(),
   isActive: z.boolean(),
 });
 export type Term = z.infer<typeof termSchema>;

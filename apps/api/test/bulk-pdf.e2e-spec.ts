@@ -10,9 +10,11 @@ import { bulkReportCardsKey } from '../src/modules/report-cards/bulk-report-card
 import { WorkerModule } from '../src/worker/worker.module';
 import { createTestApp } from './utils/create-test-app';
 import {
+  FULL_CONDUCT,
   addClassSubjects,
   createClass,
   createSession,
+  createSignedClassTeacher,
   createStudentUser,
   createSubject,
   createUser,
@@ -50,6 +52,7 @@ describe('whole-class report card PDF job (BE-5.2)', () => {
 
     const session = await createSession(prisma, { current: true });
     const jss2 = await createClass(prisma, { name: 'JSS2 A', level: 'JSS', sortOrder: 20 });
+    await createSignedClassTeacher(prisma, { classId: jss2.id, sessionId: session.id });
     const empty = await createClass(prisma, { name: 'JSS3 A', level: 'JSS', sortOrder: 30 });
     const subjects = await Promise.all(
       ['Mathematics', 'English Language', 'Basic Science'].map((name) =>
@@ -91,6 +94,7 @@ describe('whole-class report card PDF job (BE-5.2)', () => {
           termId,
           classTeacherComment: 'A steady term.',
           classTeacherCommentAt: new Date(),
+          ...FULL_CONDUCT,
         },
       });
     }

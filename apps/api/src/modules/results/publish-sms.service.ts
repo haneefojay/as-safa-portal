@@ -6,6 +6,7 @@ import {
   type PublishSmsPreview,
   type PublishSmsReason,
   type ReportCard,
+  upgradeReportCard,
   type SegmentCount,
 } from '@asafa/shared';
 import { EnvService } from '../../config/env.service';
@@ -119,7 +120,7 @@ export class PublishSmsService {
     ]);
     const previous = new Map(
       // Written from reportCardSchema at publish.
-      previousRows.map((r) => [r.enrollmentId, r.payload as ReportCard]),
+      previousRows.map((r) => [r.enrollmentId, upgradeReportCard(r.payload)]),
     );
     const changed = changedReportCards(previous, cards);
     const texted = new Set(textedRows.map((r) => r.enrollmentId));

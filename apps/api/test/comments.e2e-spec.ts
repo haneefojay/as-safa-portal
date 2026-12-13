@@ -121,7 +121,7 @@ describe('comments (BE-4.3)', () => {
       locked: false,
       canEdit: true,
       canEditPrincipal: false,
-      showPrincipalComment: false,
+      headTitle: 'Head Teacher',
       completion: { comments: 0, total: 2 },
     });
     expect(pluck(res.body.rows, 'enrollmentId')).toEqual(ctx.enrollments);

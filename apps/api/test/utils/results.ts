@@ -2,9 +2,12 @@ import { type PrismaService } from '../../src/infra/prisma/prisma.service';
 import {
   addClassSubjects,
   createClass,
+  createClassTeacher,
   createStudentUser,
   createSubject,
+  createTeacherUser,
   enroll,
+  FULL_CONDUCT,
   type TestUser,
 } from './fixtures';
 
@@ -27,7 +30,8 @@ export interface CompleteClass {
 }
 
 /**
- * A class with every student's scores and class teacher comment entered, ready to publish.
+ * A class with every student's scores, class teacher comment, attendance and affective domain
+ * entered, and a signed class teacher, ready to publish.
  * Surnames are unique across calls (`Family001`, …), in roster order within a class.
  * Student i scores exam `40 + i` in every subject (so positions are 1..n with the last student
  * first), unless `exams` gives the exam per student.
@@ -53,6 +57,12 @@ export async function createCompleteClass(
   }
   const subjectIds = subjects.map((s) => s.id);
   await addClassSubjects(prisma, schoolClass.id, options.sessionId, subjectIds);
+  const classTeacher = await createTeacherUser(prisma);
+  await createClassTeacher(prisma, {
+    teacherId: classTeacher.teacherId,
+    classId: schoolClass.id,
+    sessionId: options.sessionId,
+  });
   const students: ClassStudent[] = [];
   for (let i = 0; i < options.size; i += 1) {
     const firstName = options.firstNames?.[i] ?? `Kid${i}`;
@@ -92,6 +102,7 @@ export async function createCompleteClass(
         termId: options.termId,
         classTeacherComment: 'A good term.',
         classTeacherCommentAt: new Date(),
+        ...FULL_CONDUCT,
       },
     });
   }

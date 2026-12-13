@@ -26,6 +26,8 @@ export interface TermScope {
   sessionName: string;
   isActive: boolean;
   nextTermBegins: Date | null;
+  /** "Times school opened" (attendance); null until an Admin sets it. */
+  daysOpened: number | null;
 }
 
 export async function loadTerm(db: Db, termId: string): Promise<TermScope> {
@@ -39,6 +41,7 @@ export async function loadTerm(db: Db, termId: string): Promise<TermScope> {
     sessionName: term.session.name,
     isActive: term.isActive,
     nextTermBegins: term.nextTermBegins,
+    daysOpened: term.daysOpened,
   };
 }
 

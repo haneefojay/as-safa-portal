@@ -11,13 +11,13 @@ export interface GradeBand {
   remark: string;
 }
 
-/** Q8 working default, used for every level until the school sends its scale. */
+/** The school's scale from its report card template (Q8, 13 Dec 2026); the default for every level. */
 export const DEFAULT_GRADE_BANDS: readonly GradeBand[] = [
-  { minScore: 70, maxScore: 100, grade: 'A', remark: 'Excellent' },
-  { minScore: 60, maxScore: 69, grade: 'B', remark: 'Very Good' },
-  { minScore: 50, maxScore: 59, grade: 'C', remark: 'Good' },
-  { minScore: 45, maxScore: 49, grade: 'D', remark: 'Fair' },
-  { minScore: 40, maxScore: 44, grade: 'E', remark: 'Pass' },
+  { minScore: 80, maxScore: 100, grade: 'A', remark: 'Excellent' },
+  { minScore: 70, maxScore: 79, grade: 'B', remark: 'Very Good' },
+  { minScore: 60, maxScore: 69, grade: 'C', remark: 'Good' },
+  { minScore: 50, maxScore: 59, grade: 'D', remark: 'Fair' },
+  { minScore: 40, maxScore: 49, grade: 'E', remark: 'Pass' },
   { minScore: 0, maxScore: 39, grade: 'F', remark: 'Fail' },
 ];
 

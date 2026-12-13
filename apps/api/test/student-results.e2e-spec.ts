@@ -4,9 +4,11 @@ import { type PrismaService } from '../src/infra/prisma/prisma.service';
 import { type RedisService } from '../src/infra/redis/redis.service';
 import { createTestApp } from './utils/create-test-app';
 import {
+  FULL_CONDUCT,
   addClassSubjects,
   createClass,
   createSession,
+  createSignedClassTeacher,
   createStudentUser,
   createSubject,
   createUser,
@@ -48,6 +50,8 @@ describe('student results (BE-4.6)', () => {
     const math = await createSubject(prisma, 'Mathematics');
     await addClassSubjects(prisma, jss1.id, old.id, [math.id]);
     await addClassSubjects(prisma, jss2.id, session.id, [math.id]);
+    await createSignedClassTeacher(prisma, { classId: jss1.id, sessionId: old.id });
+    await createSignedClassTeacher(prisma, { classId: jss2.id, sessionId: session.id });
     me = await createStudentUser(prisma, { lastName: 'Adewale' });
     const classmate = await createStudentUser(prisma, { lastName: 'Bello' });
     const oldMine = await enroll(prisma, {
@@ -89,6 +93,7 @@ describe('student results (BE-4.6)', () => {
           termId,
           classTeacherComment: 'Good.',
           classTeacherCommentAt: new Date(),
+          ...FULL_CONDUCT,
         },
       });
     }

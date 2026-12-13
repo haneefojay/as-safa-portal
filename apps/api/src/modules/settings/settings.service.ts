@@ -111,6 +111,7 @@ export class SettingsService {
     const [settings, logoKey] = await Promise.all([this.getAll(), this.logoKey()]);
     return {
       name: settings['school.name'],
+      tagline: settings['school.tagline'],
       motto: settings['school.motto'],
       address: settings['school.address'],
       phone: settings['school.phone'],
