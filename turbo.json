@@ -5,7 +5,7 @@
     "build": {
       "dependsOn": ["^build"],
       "outputs": ["dist/**", "openapi.json", ".next/**", "!.next/cache/**"],
-      "env": ["PROXY_API", "API_INTERNAL_URL"]
+      "env": ["PROXY_API", "API_INTERNAL_URL", "APP_ORIGIN"]
     },
     "dev": {
       "dependsOn": ["^build"],

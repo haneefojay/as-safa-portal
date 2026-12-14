@@ -1,0 +1,36 @@
+/*
+ * Website palette (FE-8): the school's colours from its flyer (Haneef, 13 Dec 2026). Navy leads,
+ * gold is the accent, cream tints a section band. Scoped to the public website: SiteShell sets
+ * data-theme="site", so the portal keeps its blue (tokens.css). Contrast is checked by
+ * tokens.test.ts, which reads this block over :root.
+ *
+ * `:root:has(...)` puts the palette on the whole document while a site page is shown, so menus,
+ * sheets and dialogs that Radix portals into <body> are navy too. The plain attribute selector
+ * still themes the page itself in a browser without :has().
+ *
+ * - brand-* here is navy: every shared component (buttons, links, focus ring) turns navy on the
+ *   site without a code change.
+ * - accent-500 (gold) is a fill: the Enquire button (navy text), rules, marks. Never text on white
+ *   or cream, never under white text. Gold text on light surfaces uses accent-800.
+ */
+:root:has([data-theme='site']),
+[data-theme='site'] {
+  /* ===== Website brand colour (navy). Keep --brand-900 the flyer's navy; SITE_THEME_COLOUR in
+     src/config/brand.ts follows --brand-900. ===== */
+  --brand-50: #eef2f7;
+  --brand-100: #dde4ee;
+  --brand-200: #bcc9db;
+  --brand-500: #4a6b94;
+  --brand-600: #1a3358;
+  --brand-700: #142947;
+  --brand-800: #0f2039;
+  --brand-900: #0b1a2d;
+
+  /* Accent (gold) and cream, from the flyer */
+  --accent-50: #f8f1e9;
+  --accent-200: #e6d3b3;
+  --accent-500: #cdad82;
+  --accent-600: #bf9c6c;
+  --accent-800: #7a5c30;
+  /* ===== End of website brand colour ===== */
+}

@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import './tokens.css';
+@import './site-theme.css';
 
 /* Class-based dark mode is not used; keep the default variant set small. */
 @custom-variant print (@media print);
@@ -64,6 +65,12 @@
   --color-brand-700: var(--brand-700);
   --color-brand-800: var(--brand-800);
   --color-brand-900: var(--brand-900);
+  /* Website only (site-theme.css): undefined in the portal, which has no accent. */
+  --color-accent-50: var(--accent-50);
+  --color-accent-200: var(--accent-200);
+  --color-accent-500: var(--accent-500);
+  --color-accent-600: var(--accent-600);
+  --color-accent-800: var(--accent-800);
   --color-ink-900: var(--ink-900);
   --color-ink-600: var(--ink-600);
   --color-ink-400: var(--ink-400);
@@ -144,6 +151,50 @@
 
   [hidden] {
     display: none !important;
+  }
+}
+
+/* News post body (FE-8): Markdown rendered by components/site/markdown.tsx. Tokens only; a
+   reading width of about 68 characters. */
+@layer components {
+  .prose-news {
+    @apply grid max-w-[68ch] gap-4 text-control text-ink-900;
+  }
+  .prose-news :where(h2) {
+    @apply mt-4 text-h2;
+  }
+  .prose-news :where(h3, h4) {
+    @apply mt-2 text-h3;
+  }
+  .prose-news :where(a) {
+    @apply font-semibold text-brand-600 underline;
+  }
+  .prose-news :where(ul, ol) {
+    @apply grid gap-1.5 pl-6;
+  }
+  .prose-news :where(ul) {
+    @apply list-disc;
+  }
+  .prose-news :where(ol) {
+    @apply list-decimal;
+  }
+  .prose-news :where(blockquote) {
+    @apply border-l-4 border-brand-200 pl-4 text-ink-600;
+  }
+  .prose-news :where(img) {
+    @apply h-auto w-full rounded-lg border border-line;
+  }
+  .prose-news :where(hr) {
+    @apply border-line;
+  }
+  .prose-news :where(table) {
+    @apply w-full border-collapse text-body;
+  }
+  .prose-news :where(th, td) {
+    @apply border border-line px-3 py-2 text-left;
+  }
+  .prose-news :where(code) {
+    @apply rounded-sm bg-subtle px-1 font-mono text-small;
   }
 }
 

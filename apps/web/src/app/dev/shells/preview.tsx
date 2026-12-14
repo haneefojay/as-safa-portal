@@ -22,8 +22,6 @@ import { PageHeader } from '@/components/page-header';
 import { AuthProvider } from '@/components/providers/auth-provider';
 import { AuthShell } from '@/components/shells/auth-shell';
 import { PortalShell } from '@/components/shells/portal-shell';
-import { SiteShell } from '@/components/shells/site-shell';
-import { WebsitePlaceholder } from '@/components/shells/website-placeholder';
 import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -100,7 +98,6 @@ const OPTIONS: Array<{ shell: string; role?: Role; label: string }> = [
   { shell: 'portal', role: Role.ADMIN, label: 'Portal: Admin' },
   { shell: 'portal', role: Role.TEACHER, label: 'Portal: Teacher' },
   { shell: 'portal', role: Role.STUDENT, label: 'Portal: Student' },
-  { shell: 'site', label: 'Website' },
   { shell: 'auth', label: 'Login' },
 ];
 
@@ -322,19 +319,6 @@ function SuperAdminHome() {
 
 export function ShellsPreview({ shell, role }: { shell: string; role: string }) {
   const safeRole: Role = isRole(role) ? role : Role.ADMIN;
-
-  if (shell === 'site') {
-    return (
-      <>
-        <Switcher shell={shell} role={safeRole} />
-        <SiteShell>
-          <div className="mx-auto max-w-[var(--content-max)] px-4 py-12 lg:px-8 lg:py-16">
-            <WebsitePlaceholder />
-          </div>
-        </SiteShell>
-      </>
-    );
-  }
 
   if (shell === 'auth') {
     return (
