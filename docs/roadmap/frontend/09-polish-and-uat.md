@@ -30,6 +30,14 @@
 - Short in-app help text on the trickiest screens (score entry, SS subject selection, publish).
 - Screenshots for `docs/handover/admin-guide.md` and `teacher-guide.md` captured with Playwright from the seed data (no real student data).
 
+## FE-9.5 Data export screen
+
+Added 15 Dec 2026 (Haneef): the screen for BE-9.3, so the school can take its data without the developer.
+
+- Settings → **Data export** tab (Admins): what the zip includes and leaves out, "Export all school data", progress while the job runs (polled like bulk printing, FE-5.3), then "Download zip" (kept 24 hours).
+- States: starting failed, lost track (check again), failed, expired (start again), download error.
+- **Done when:** an Admin downloads the zip from the screen at 360 px and desktop; Vitest covers the states.
+
 ---
 
 ## Phase exit criteria

@@ -1,0 +1,224 @@
+# Production and staging stack (BE-9.1, ADR-0015). Run it through infra/deploy.sh, which passes
+# the env file and image tag:
+#   docker compose -f infra/docker-compose.prod.yml --env-file infra/.env.production ...
+# Only Nginx publishes ports (80, 443). Postgres and Redis are reachable only inside the network.
+# Memory limits fit the recommended 4 GB VPS (about 3.5 GB in all).
+name: asafa
+
+x-app-env: &app-env
+  env_file:
+    - path: .env.production
+      required: true
+
+x-logging: &logging
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: '5'
+
+services:
+  nginx:
+    image: nginx:1.29.3-alpine
+    restart: unless-stopped
+    <<: *logging
+    depends_on:
+      web:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    ports:
+      - '80:80'
+      - '443:443'
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env.production}
+      EXTRA_DOMAINS: ${EXTRA_DOMAINS:-}
+      # The official image runs envsubst on templates/*.template, only for these variables.
+      NGINX_ENVSUBST_FILTER: ^(DOMAIN|EXTRA_DOMAINS)$
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/snippets:/etc/nginx/snippets:ro
+      - ./nginx/templates:/etc/nginx/templates:ro
+      - certbot-conf:/etc/letsencrypt:ro
+      - certbot-www:/var/www/certbot:ro
+    # Reload every 6 hours so renewed certificates are picked up.
+    command:
+      - /bin/sh
+      - -c
+      - 'while :; do sleep 6h & wait $${!}; nginx -s reload; done & exec /docker-entrypoint.sh nginx -g "daemon off;"'
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1/nginx-health || exit 1']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 64m
+
+  certbot:
+    image: certbot/certbot:v5.1.0
+    restart: unless-stopped
+    <<: *logging
+    volumes:
+      - certbot-conf:/etc/letsencrypt
+      - certbot-www:/var/www/certbot
+    # Tries renewal twice a day; certbot renews only certificates within 30 days of expiry.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - 'trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $${!}; done'
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+
+  web:
+    image: ${WEB_IMAGE:?}:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    <<: [*app-env, *logging]
+    depends_on:
+      api:
+        condition: service_healthy
+    volumes:
+      # ISR pages regenerated at run time survive a restart.
+      - web-cache:/app/apps/web/.next/cache
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+
+  api:
+    image: ${API_IMAGE:?}:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    <<: [*app-env, *logging]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - storage:/data/storage
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+
+  worker:
+    image: ${API_IMAGE:?}:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    <<: [*app-env, *logging]
+    command: ['node', '--enable-source-maps', 'dist/worker.js']
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - storage:/data/storage
+    # No HTTP server: healthy while its heartbeat key is fresh (apps/api/src/worker/heartbeat.service.ts).
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "const R=require('ioredis');const r=new R(process.env.REDIS_URL,{lazyConnect:true,maxRetriesPerRequest:1});r.connect().then(()=>r.get('worker:heartbeat')).then(v=>process.exit(v?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          # PDF rendering (one class at a time) is the heaviest job.
+          memory: 768m
+
+  # One-off: `prisma migrate deploy`, run by deploy.sh before the new API starts. Never migrate dev.
+  migrate:
+    image: ${API_IMAGE:?}:${IMAGE_TAG:-latest}
+    profiles: ['tools']
+    <<: [*app-env, *logging]
+    command: ['prisma', 'migrate', 'deploy']
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16.11-alpine
+    restart: unless-stopped
+    <<: *logging
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:?}
+      TZ: UTC
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+
+  redis:
+    image: redis:7.4.7-alpine
+    restart: unless-stopped
+    <<: *logging
+    # AOF on (BullMQ jobs and sessions survive a restart); never evict keys (ADR-0015).
+    command:
+      - redis-server
+      - --appendonly
+      - 'yes'
+      - --maxmemory
+      - 200mb
+      - --maxmemory-policy
+      - noeviction
+      - --requirepass
+      - ${REDIS_PASSWORD:?}
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli -a "$$REDIS_PASSWORD" --no-auth-warning ping | grep -q PONG']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+
+  # Nightly encrypted backups, off-server copy, disk check, restore drill (BE-9.2,
+  # docs/ops/backup-restore.md). Built on the server from infra/backup (no app code in it).
+  backup:
+    build:
+      context: ./backup
+    image: asafa-backup:local
+    restart: unless-stopped
+    <<: [*app-env, *logging]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - backups:/backups
+      - storage:/data/storage:ro
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+
+volumes:
+  backups:
+  postgres-data:
+  redis-data:
+  storage:
+  web-cache:
+  certbot-conf:
+  certbot-www:

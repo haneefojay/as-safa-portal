@@ -17,3 +17,5 @@ apps/api/openapi.json
 next-env.d.ts
 playwright-report/
 test-results/
+!infra/.env.production.example
+infra/.deploy/

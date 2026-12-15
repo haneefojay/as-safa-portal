@@ -1,7 +1,11 @@
 import { randomInt } from 'node:crypto';
+import { DiscoveryModule } from '@nestjs/core';
 import { type NestExpressApplication } from '@nestjs/platform-express';
+import { Test } from '@nestjs/testing';
 import sharp from 'sharp';
 import request from 'supertest';
+import { AppModule } from '../src/app.module';
+import { scanRoutes } from '../src/common/testing/route-scan';
 import { type PrismaService } from '../src/infra/prisma/prisma.service';
 import { type RedisService } from '../src/infra/redis/redis.service';
 import { createTestApp } from './utils/create-test-app';
@@ -20,7 +24,7 @@ import { api, CSRF, sessionCookieFrom } from './utils/http';
 import { resetDatabase } from './utils/reset-database';
 
 /**
- * ADR-0017 access matrix: every protected BE-1 to BE-8 endpoint as every role. `ok` means the role
+ * ADR-0017 access matrix: every protected BE-1 to BE-9 endpoint as every role. `ok` means the role
  * got past authentication, authorisation and scope (any status but 401/403/404); `403` is a
  * role refusal; `404` is out of scope (never confirm existence); `401` is no session.
  */
@@ -584,6 +588,9 @@ const ROWS: Row[] = [
     expect: { admin: 404, superAdmin: 404, default: 403 },
   },
 
+  // BE-9.3 full data export (a job on the `exports` queue, polled through /jobs).
+  { method: 'post', path: () => '/exports/full', expect: ADMINS_ONLY },
+
   // BE-5.3 broadsheet. Q11 default: Admins only.
   {
     method: 'get',
@@ -744,7 +751,7 @@ const ROWS: Row[] = [
   { method: 'post', path: () => '/auth/logout', expect: LOGGED_IN },
 ];
 
-describe('access matrix (BE-1 to BE-8)', () => {
+describe('access matrix (BE-1 to BE-9)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let redis: RedisService;
@@ -846,6 +853,43 @@ describe('access matrix (BE-1 to BE-8)', () => {
     return sessionCookieFrom(res);
   }
 
+  /**
+   * BE-9.4: the matrix is compared with the API's own route list, so a new route without a row
+   * (or a row whose route was removed) fails here. Public routes are tested in their own suites.
+   */
+  it('has a row for every protected route, and no row without a route', async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule, DiscoveryModule],
+    }).compile();
+    const { routes, publicRoutes } = scanRoutes(moduleRef);
+    await moduleRef.close();
+
+    const protectedRoutes = routes.filter((route) => !publicRoutes.includes(route));
+    const pattern = (route: string) => {
+      const [method = '', path = ''] = route.split(' ');
+      const regex = path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/:\w+/g, '[^/]+');
+      return { method: method.toLowerCase(), regex: new RegExp(`^${regex}$`) };
+    };
+    const rowRoutes = ROWS.map((row) => ({
+      method: row.method,
+      path: row.path(placeholderIds).split('?')[0] ?? '',
+    }));
+    const covers = (route: string) => {
+      const { method, regex } = pattern(route);
+      return rowRoutes.some((row) => row.method === method && regex.test(row.path));
+    };
+
+    expect(protectedRoutes.filter((route) => !covers(route))).toEqual([]);
+    const orphanRows = rowRoutes.filter(
+      (row) =>
+        !protectedRoutes.some((route) => {
+          const { method, regex } = pattern(route);
+          return method === row.method && regex.test(row.path);
+        }),
+    );
+    expect(orphanRows).toEqual([]);
+  });
+
   const cases = ROWS.flatMap((row) =>
     ACTORS.map((actor) => {
       const expected: Expect =
@@ -874,7 +918,7 @@ describe('access matrix (BE-1 to BE-8)', () => {
     }
   });
 
-  it('every BE-1 to BE-8 route is in the matrix', () => {
+  it('every BE-1 to BE-9 route is in the matrix', () => {
     // Keep in step with app.routes.spec.ts: a new route must be added above.
     // BE-5: 2 report card PDFs, 3 job routes, 3 broadsheet routes.
     // BE-6: 5 SMS log routes (retry-failed twice: announcements and results texts differ),
@@ -882,6 +926,9 @@ describe('access matrix (BE-1 to BE-8)', () => {
     // BE-7: 4 promotion routes, 2 rollover routes, copy assignments.
     // BE-5.4: 2 conduct routes, 7 signature routes.
     // BE-8: 8 news routes, 2 enquiry routes.
-    expect(ROWS).toHaveLength(31 + 40 + 10 + 5 + 2 + 4 + 3 + 5 + 2 + 2 + 3 + 3 + 12 + 7 + 9 + 10);
+    // BE-9: full data export.
+    expect(ROWS).toHaveLength(
+      31 + 40 + 10 + 5 + 2 + 4 + 3 + 5 + 2 + 2 + 3 + 3 + 12 + 7 + 9 + 10 + 1,
+    );
   });
 });

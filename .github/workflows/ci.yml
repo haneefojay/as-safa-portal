@@ -58,8 +58,19 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      # BE-9.4: no high or critical advisories (reviewed exceptions: docs/security/audit-exceptions.md).
+      - name: Dependency audit
+        run: pnpm audit --audit-level high
+
       - name: Format
         run: pnpm format:check
+
+      # BE-9.4: the production scripts and compose file (no server needed).
+      - name: Shell scripts
+        run: shellcheck -x $(find infra -name '*.sh')
+
+      - name: Production compose check
+        run: infra/scripts/check-compose.sh
 
       - name: Lint
         run: pnpm lint

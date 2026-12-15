@@ -1,18 +1,44 @@
 'use client';
 
 import { Tabs as TabsPrimitive } from 'radix-ui';
-import type * as React from 'react';
+import * as React from 'react';
 import { cn } from '@/lib/utils';
 
 export const Tabs = TabsPrimitive.Root;
 
+/** Scrolls the track so the selected tab is in view (only the track moves, never the page). */
+function revealActive(list: HTMLElement): void {
+  const active = list.querySelector<HTMLElement>('[role="tab"][data-state="active"]');
+  if (!active || list.scrollWidth <= list.clientWidth) return;
+  const left = active.offsetLeft - list.offsetLeft;
+  if (left < list.scrollLeft) list.scrollLeft = left - 4;
+  else if (left + active.offsetWidth > list.scrollLeft + list.clientWidth) {
+    list.scrollLeft = left + active.offsetWidth - list.clientWidth + 4;
+  }
+}
+
 /**
  * Segmented tabs: a grey track with the selected tab as a white pill. Scrolls sideways on narrow
- * screens instead of wrapping.
+ * screens instead of wrapping, keeping the selected tab in view (FE-9.5: Settings has five).
  */
-export function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) {
+export function TabsList({
+  className,
+  ref,
+  ...props
+}: React.ComponentProps<typeof TabsPrimitive.List>) {
+  const own = React.useRef<HTMLDivElement>(null);
+  React.useImperativeHandle(ref, () => own.current as HTMLDivElement);
+  React.useEffect(() => {
+    const list = own.current;
+    if (!list) return;
+    revealActive(list);
+    const observer = new MutationObserver(() => revealActive(list));
+    observer.observe(list, { subtree: true, attributeFilter: ['data-state'] });
+    return () => observer.disconnect();
+  }, []);
   return (
     <TabsPrimitive.List
+      ref={own}
       className={cn(
         'inline-flex max-w-full gap-1 overflow-x-auto rounded-lg bg-subtle p-1 ring-1 ring-line ring-inset [scrollbar-width:none]',
         className,
