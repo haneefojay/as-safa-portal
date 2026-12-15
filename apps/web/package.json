@@ -10,7 +10,9 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:pw": "playwright test --trace off"
+    "test:pw": "playwright test --trace off",
+    "check:bundle": "node scripts/check-bundle-budget.mjs",
+    "analyze": "next analyze"
   },
   "dependencies": {
     "@asafa/shared": "workspace:*",

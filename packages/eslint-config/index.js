@@ -42,6 +42,12 @@ export default tseslint.config(
     },
   },
   {
+    // Plain-JS build and maintenance scripts: outside every tsconfig, and they report to stdout.
+    files: ['**/scripts/**/*.mjs'],
+    ...tseslint.configs.disableTypeChecked,
+    rules: { ...tseslint.configs.disableTypeChecked.rules, 'no-console': 'off' },
+  },
+  {
     files: ['**/*.spec.ts', '**/*.e2e-spec.ts', '**/test/**/*.ts'],
     rules: {
       '@typescript-eslint/no-unsafe-assignment': 'off',

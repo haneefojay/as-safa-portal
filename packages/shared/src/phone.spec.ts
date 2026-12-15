@@ -1,3 +1,5 @@
+import mobileMetadata from 'libphonenumber-js/mobile/metadata';
+import { NG_MOBILE_METADATA } from './ng-phone-metadata.js';
 import { formatPhoneForDisplay, maskPhone, normaliseNigerianPhone } from './phone.js';
 
 describe('normaliseNigerianPhone', () => {
@@ -62,5 +64,15 @@ describe('maskPhone', () => {
 
   it('fully masks short values', () => {
     expect(maskPhone('12345')).toBe('****');
+  });
+});
+
+describe('NG_MOBILE_METADATA', () => {
+  it('matches the installed libphonenumber-js (else run scripts/ng-phone-metadata.mjs)', () => {
+    expect(NG_MOBILE_METADATA).toEqual({
+      version: mobileMetadata.version,
+      country_calling_codes: { 234: mobileMetadata.country_calling_codes['234'] },
+      countries: { NG: mobileMetadata.countries.NG },
+    });
   });
 });

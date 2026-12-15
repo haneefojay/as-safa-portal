@@ -14,6 +14,7 @@ export * from './password.js';
 export * from './permissions.js';
 export * from './settings.js';
 export * from './schemas/auth.js';
+export * from './schemas/login.js';
 export * from './schemas/audit.js';
 export * from './schemas/admin.js';
 export * from './dates.js';

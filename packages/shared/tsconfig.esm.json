@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.build.json",
+  // An ES module copy for the web bundle only (FE-9.2): the bundler can tree-shake it, so a page
+  // gets the schemas it uses rather than the whole package. The API keeps the CommonJS build.
+  "compilerOptions": {
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "outDir": "dist/esm",
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false
+  }
+}
