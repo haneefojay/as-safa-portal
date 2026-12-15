@@ -83,6 +83,8 @@ predeploy_dump() {
   local file
   file="$STATE_DIR/predeploy-$(date +%Y%m%d-%H%M%S).dump"
   log "Dumping the database to $file"
+  # POSTGRES_USER and POSTGRES_DB expand inside the postgres container, not here.
+  # shellcheck disable=SC2016
   (umask 077 && compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' >"$file")
   # Keep only the newest few; the nightly backups (BE-9.2) are the real history.
   find "$STATE_DIR" -name 'predeploy-*.dump' -printf '%T@ %p\n' | sort -rn |

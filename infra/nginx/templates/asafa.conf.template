@@ -54,8 +54,8 @@ server {
   # Parent results page (ADR-0014): no referrer, not indexed, not cached by shared caches.
   location /r/ {
     limit_req zone=parent burst=40 nodelay;
-    # Next.js sets the same three headers (next.config.ts); send each once.
-    proxy_hide_header Referrer-Policy;
+    # Next.js sets the same headers (next.config.ts); send each once (Referrer-Policy is
+    # hidden in snippets/proxy.conf).
     proxy_hide_header X-Robots-Tag;
     proxy_hide_header Cache-Control;
     include /etc/nginx/snippets/security-headers.conf;
@@ -71,6 +71,7 @@ server {
     include /etc/nginx/snippets/security-headers.conf;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
     add_header Cache-Control "public, max-age=31536000, immutable" always;
+    proxy_hide_header Cache-Control;
     include /etc/nginx/snippets/proxy.conf;
     proxy_pass http://web;
   }

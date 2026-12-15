@@ -23,7 +23,7 @@ The portal holds children's personal data and results. This document is the chec
 | Parent link guessing | 128-bit token, hashed at rest, rate limit, noindex, no-referrer, generic error |
 | Parent link forwarded | Accepted trade-off; optional Admission Number check (Q19) |
 | CSRF | SameSite=Lax + required `X-Requested-With` + Origin check |
-| XSS | React escaping, no `dangerouslySetInnerHTML` except sanitised news Markdown (`rehype-sanitize`), strict CSP |
+| XSS | React escaping, no `dangerouslySetInnerHTML` except sanitised news Markdown (`rehype-sanitize`) and the escaped JSON-LD block, CSP (ADR-0022) |
 | Malicious uploads | Size limits, magic-byte checks, re-encode images with sharp, `.xlsx` only for imports, ExcelJS (no macros executed) |
 | SQL injection | Prisma only; `$queryRaw` only with tagged templates, reviewed |
 | Duplicate SMS (cost and annoyance) | Outbox + unique dedupeKey + jobId idempotency + status re-check |
@@ -32,7 +32,7 @@ The portal holds children's personal data and results. This document is the chec
 
 ## HTTP security headers
 
-Set in Next.js and Nginx: `Strict-Transport-Security: max-age=31536000; includeSubDomains`, `Content-Security-Policy` (self only; no inline scripts except Next.js nonce), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` (and `no-referrer` on `/r/*`), `Permissions-Policy: camera=(), microphone=(), geolocation=()`, `X-Frame-Options: DENY`.
+`Content-Security-Policy` (ADR-0022): self only. The portal, login and `/r/*` use a per-request Next.js nonce (`'strict-dynamic'`, so no injected script runs). The cached website pages use a static policy (`script-src 'self' 'unsafe-inline'`). Both set `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'` and `form-action 'self'`. Nginx sends `Strict-Transport-Security: max-age=31536000; includeSubDomains`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` (and `no-referrer` on `/r/*`), `Permissions-Policy: camera=(), microphone=(), geolocation=()` and `X-Frame-Options: DENY`, and hides upstream copies so each is sent once. Next.js sets the same for environments without Nginx.
 
 ## Nigeria Data Protection Act 2023 (NDPA) notes
 

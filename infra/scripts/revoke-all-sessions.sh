@@ -15,6 +15,8 @@ if [[ "${1:-}" != "--yes" ]]; then
 fi
 
 # SCAN (not KEYS) so Redis is never blocked; UNLINK frees memory in the background.
+# The script runs inside the redis container, so its variables expand there, not here.
+# shellcheck disable=SC2016
 "${compose[@]}" exec -T redis sh -c '
   set -e
   count=0

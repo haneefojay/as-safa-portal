@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { loadEnvConfig } from '@next/env';
 import type { NextConfig } from 'next';
+import { contentSecurityPolicy } from './src/lib/csp';
 
 // One .env for the whole repo (the API reads the same file). Real environments set variables.
 // `forceReload`: Next.js has already loaded (the empty) apps/web env by now, and @next/env
@@ -25,9 +26,31 @@ const nextConfig: NextConfig = {
   pageExtensions: isProduction ? ['tsx', 'ts'] : ['dev.tsx', 'tsx', 'ts'],
   transpilePackages: ['@asafa/shared'],
   headers() {
-    // Parent results page (FE-6.1, ADR-0014): the token must not leak to other sites, the page
-    // must not be indexed or kept by shared caches. Nginx sets the same on /r/ (BE-9).
     return Promise.resolve([
+      // BE-9.4: the usual headers, for wherever the app runs (Nginx sets the same in production
+      // and hides these copies, so each is sent once).
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+        ],
+      },
+      // ADR-0022: the cached website pages get a static CSP; the dynamic routes get a nonce
+      // policy from proxy.ts instead (keep this list in step with NONCE_ROUTES).
+      {
+        source: '/((?!admin|teacher|student|change-password|login|r/|api/|_next/).*)',
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value: contentSecurityPolicy({ nonce: null, dev: !isProduction }),
+          },
+        ],
+      },
+      // Parent results page (FE-6.1, ADR-0014): the token must not leak to other sites, the page
+      // must not be indexed or kept by shared caches. Nginx sets the same on /r/ (BE-9).
       {
         source: '/r/:path*',
         headers: [

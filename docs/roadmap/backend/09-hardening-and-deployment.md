@@ -38,16 +38,16 @@
 
 ## BE-9.4 Security and performance review
 
-**Checklist**
-- [ ] Access-matrix suite covers every endpoint (compare route list to test list automatically).
-- [ ] `pnpm audit` has no high or critical issues (or documented exceptions).
-- [ ] Rate limits verified behind Nginx (correct client IP via `X-Forwarded-For`, trust proxy = 1).
-- [ ] Headers checked with an online scanner on staging.
-- [ ] Cookies `Secure` + `HttpOnly` + `SameSite=Lax` in production.
-- [ ] Logs reviewed for leaked secrets after a full demo run.
-- [ ] Load sanity: 50 concurrent parent-link requests and 20 teachers saving score sheets on the target VPS size, p95 < 800 ms.
-- [ ] Redis: AOF on, `noeviction`, password, not exposed; Postgres not exposed.
-- [ ] Server: SSH keys only, `ufw` allows 22/80/443, unattended-upgrades on.
+**Checklist** (15 Dec 2026: ticked items verified without the server; the rest have their script ready and wait for it)
+- [x] Access-matrix suite covers every endpoint (compare route list to test list automatically). `access-matrix.e2e-spec.ts` compares the matrix with the route scan both ways.
+- [x] `pnpm audit` has no high or critical issues (or documented exceptions). One fixed by an override, one accepted: `docs/security/audit-exceptions.md`. CI gates on it.
+- [x] Rate limits verified behind Nginx (correct client IP via `X-Forwarded-For`, trust proxy = 1). `production-hardening.e2e-spec.ts`, plus the BE-9.1 rehearsal through Nginx.
+- [ ] Headers checked with an online scanner on staging. *Server needed.* The headers themselves (CSP added, ADR-0022) are checked by `e2e/security-headers.spec.ts` and were checked through Nginx locally.
+- [x] Cookies `Secure` + `HttpOnly` + `SameSite=Lax` in production (`production-hardening.e2e-spec.ts`, and through Nginx locally).
+- [x] Logs reviewed for leaked secrets after a full demo run. `infra/scripts/scan-logs.sh` was run on the Playwright run's API and worker logs and on the local production stack's logs; all clean. **Run again on staging.**
+- [ ] Load sanity: 50 concurrent parent-link requests and 20 teachers saving score sheets on the target VPS size, p95 < 800 ms. *Server needed.* `infra/load/` passed on a local 4-CPU baseline (parent page p95 770 ms with both loads together).
+- [x] Redis: AOF on, `noeviction`, password, not exposed; Postgres not exposed. `infra/scripts/check-compose.sh` (in CI; `--live` passed on the local stack). **Run `--live` on the server.**
+- [ ] Server: SSH keys only, `ufw` allows 22/80/443, unattended-upgrades on. *Server needed.* `infra/scripts/harden-server.sh setup` / `check`.
 
 ## BE-9.5 Production go-live and handover
 

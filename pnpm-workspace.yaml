@@ -9,3 +9,12 @@ onlyBuiltDependencies:
   - lefthook
   - prisma
   - msgpackr-extract
+
+# BE-9.4: security fixes in transitive dependencies (docs/security/audit-exceptions.md).
+overrides:
+  effect: 3.22.6
+
+# Reviewed exceptions, each explained in docs/security/audit-exceptions.md.
+auditConfig:
+  ignoreGhsas:
+    - GHSA-2756-j7rr-9464
