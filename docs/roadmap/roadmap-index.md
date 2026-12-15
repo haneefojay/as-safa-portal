@@ -140,5 +140,5 @@ Tick when merged to `main`.
 | BE-9.1 Images, staging | [ ] | | FE-9.1 Consistency, a11y | [ ] |
 | BE-9.2 Backups | [ ] | | FE-9.2 Performance | [ ] |
 | BE-9.3 Data export | [ ] | | FE-9.3 UAT triage | [ ] |
-| BE-9.4 Security review | [ ] | | FE-9.4 Training support | [ ] |
+| BE-9.4 Security review | [ ] | | FE-9.4 Training support | [x] |
 | BE-9.5 Go-live | [ ] | | | |

@@ -6,9 +6,9 @@ Status: **prepared, waiting for the server** (15 Dec 2026). Everything that does
 |---|---|---|
 | **Go-live checklist** (what is left, in order) | [go-live-checklist.md](go-live-checklist.md) | Ready; to be ticked on server day |
 | UAT checklist | [uat-checklist.md](uat-checklist.md) | Ready for UAT (19–28 Dec) |
-| UAT issue triage | `uat-triage.md` | FE-9.3 |
-| Admin guide (with screenshots) | `admin-guide.md` | FE-9.4 |
-| Teacher guide (score entry on a phone) | `teacher-guide.md` | FE-9.4 |
+| UAT issue triage | [uat-triage.md](uat-triage.md) | Ready (FE-9.3) |
+| Admin guide (with screenshots) | [admin-guide.md](admin-guide.md) | Ready (FE-9.4); screenshots from practice data, retake with `GUIDE_SCREENSHOTS=1` if screens change |
+| Teacher guide (score entry on a phone) | [teacher-guide.md](teacher-guide.md) | Ready (FE-9.4) |
 | Deployment runbook | [../ops/deployment.md](../ops/deployment.md) | Written and rehearsed locally (BE-9.1, BE-9.4); production run pending |
 | Backup and restore (with drill log) | [../ops/backup-restore.md](../ops/backup-restore.md) | Written and drilled locally (BE-9.2); production drill pending |
 | SMS operations | [../ops/sms.md](../ops/sms.md) | Fake provider only; real provider waits for the school's account (Q12) |

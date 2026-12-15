@@ -10,6 +10,7 @@ import { Eye, Phone } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import * as React from 'react';
+import { HowItWorks } from '@/components/how-it-works';
 import { CommentsEditor } from '@/components/comments/comments-editor';
 import { Notice } from '@/components/notice';
 import { PageHeader } from '@/components/page-header';
@@ -195,6 +196,28 @@ export function ClassReview({
       />
 
       <div className="grid gap-4">
+        <HowItWorks title="How publishing works">
+          <ul>
+            <li>
+              Publishing needs every score, the class teacher’s comment, attendance and ratings for
+              every student. Anything missing is listed below, with who to ask.
+            </li>
+            <li>
+              When you publish, students can see their report cards straight away and teachers can
+              no longer change scores.
+            </li>
+            <li>
+              Tick <strong>Text parents</strong> to send each parent one text with a link to their
+              child’s results. The dialog shows how many texts and SMS units before anything is
+              sent.
+            </li>
+            <li>
+              To correct a mistake: <strong>Unpublish</strong> (with a reason), let the teacher fix
+              it, then <strong>Publish again</strong>. Only parents whose child’s results changed
+              are texted again.
+            </li>
+          </ul>
+        </HowItWorks>
         <PublicationNotice publication={publication} />
         {published ? null : <BlockersNotice blockers={review.blockers} classId={review.classId} />}
 
