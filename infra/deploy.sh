@@ -132,6 +132,9 @@ deploy() {
     IMAGE_TAG="$tag" compose pull api web
   fi
 
+  log "Building the backup image (infra/backup)"
+  compose build --quiet backup
+
   predeploy_dump
 
   log "Starting Postgres and Redis"

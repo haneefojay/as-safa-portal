@@ -14,12 +14,13 @@ Decision record: ADR-0015. Built in BE-9.1 (15 Dec 2026). Everything below works
 | `migrate` | same image as `api` | One-off `prisma migrate deploy`, run by `deploy.sh` |
 | `postgres` | `postgres:16.11-alpine` | Volume `postgres-data`; not exposed |
 | `redis` | `redis:7.4.7-alpine` | AOF, `noeviction`, password; not exposed |
+| `backup` | `asafa-backup:local`, built on the server from `infra/backup` | Nightly encrypted backups and off-server copy, disk check, restore drill (`docs/ops/backup-restore.md`) |
 
 Files: `infra/docker-compose.prod.yml`, `infra/nginx/`, `infra/deploy.sh`, `infra/certbot/init-letsencrypt.sh`, `infra/.env.production.example`. Images are built by `.github/workflows/images.yml` on every push to `main` and tagged `sha-<7 chars>` and `latest`.
 
 ## Server requirements
 
-- Ubuntu 24.04 LTS, minimum 2 vCPU, 4 GB RAM, 40 GB SSD (school-owned, brief §1). The containers' memory limits add up to about 3.3 GB.
+- Ubuntu 24.04 LTS, minimum 2 vCPU, 4 GB RAM, 40 GB SSD (school-owned, brief §1). The containers' memory limits add up to about 3.5 GB.
 - Docker Engine and the Compose plugin (v2.24 or newer).
 - DNS: an `A` record for the domain (and `www` if wanted) pointing to the server, set before the certificate step.
 - Firewall: 22 (SSH keys only), 80, 443.
