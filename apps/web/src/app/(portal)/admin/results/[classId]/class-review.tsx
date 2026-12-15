@@ -41,7 +41,7 @@ function PublicationSmsLine({ publication }: { publication: Publication }) {
       {line ? (
         <a
           href="#parent-texts"
-          className="font-semibold text-brand-600 underline underline-offset-4"
+          className="font-semibold text-brand-700 underline underline-offset-4"
         >
           See texts
         </a>

@@ -174,7 +174,7 @@ export function ScoreCards({ views, readOnly, onEdit, onLeaveStudent }: ScoreCar
                     variant={absent ? 'primary' : 'secondary'}
                     className="h-14 w-20"
                     aria-pressed={absent}
-                    aria-label={`${COMPONENT_LABELS[component]} absent`}
+                    aria-label={`${COMPONENT_LABELS[component]} ABS (absent)`}
                     disabled={readOnly}
                     onClick={() => onEdit(view.id, component, absent ? '' : ABSENT)}
                   >

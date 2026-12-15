@@ -246,8 +246,8 @@ describe('ScoreEntry (phone)', () => {
     const test1 = screen.getByLabelText('Test 1 (out of 20)');
     expect(test1).toHaveAttribute('inputmode', 'numeric');
     expect(test1).toHaveAttribute('enterkeyhint', 'next');
-    await user.click(screen.getByRole('button', { name: 'Test 2 absent' }));
-    expect(screen.getByRole('button', { name: 'Test 2 absent' })).toHaveAttribute(
+    await user.click(screen.getByRole('button', { name: 'Test 2 ABS (absent)' }));
+    expect(screen.getByRole('button', { name: 'Test 2 ABS (absent)' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );

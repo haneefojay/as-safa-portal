@@ -71,6 +71,10 @@ export default async function StudentReportCardPage({ params }: Props) {
 
   return (
     <div className="mx-auto grid max-w-4xl gap-4">
+      {/* The card's own title is an h2; this names the page for screen readers. */}
+      <h1 className="sr-only">
+        {card.term.name} report card, {card.term.sessionName}
+      </h1>
       <div className="flex flex-wrap items-center justify-between gap-3" data-print-hide>
         {back}
         <ReportCardActions
