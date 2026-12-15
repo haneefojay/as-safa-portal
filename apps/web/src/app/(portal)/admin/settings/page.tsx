@@ -20,7 +20,7 @@ export default async function SettingsPage() {
       <PageHeader
         title="Settings"
         icon={<SettingsIcon />}
-        description="School details, what report cards show, and grading."
+        description="School details, what report cards show, grading, SMS and data export."
       />
       <div className="max-w-3xl">
         <SettingsTabs

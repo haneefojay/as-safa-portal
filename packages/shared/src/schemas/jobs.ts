@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
-// ------------------------------------------------- BE-5.2 background jobs (queue `pdf`)
+// ------------------------------------- background jobs: BE-5.2 (queue `pdf`), BE-9.3 (`exports`)
 
-/** `POST /classes/:classId/terms/:termId/report-cards/bulk-pdf` → 202. */
+/** `POST /classes/:classId/terms/:termId/report-cards/bulk-pdf` and `POST /exports/full` → 202. */
 export const jobStartedSchema = z.object({ jobId: z.uuid() });
 export type JobStarted = z.infer<typeof jobStartedSchema>;
 
@@ -17,7 +17,7 @@ export type JobState = z.infer<typeof jobStateSchema>;
 export const jobStatusSchema = z.object({
   jobId: z.uuid(),
   state: jobStateSchema,
-  /** Students rendered so far, of `total`; updated every 10 students. */
+  /** Report cards: students rendered of `total`, updated every 10. Full export: files of 7. */
   progress: z.object({ done: z.number().int(), total: z.number().int() }),
   /** Set when `state` is `completed`. */
   downloadUrl: z.string().nullable(),

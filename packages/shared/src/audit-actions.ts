@@ -79,6 +79,8 @@ export const AuditEntity = {
   ACADEMIC_SESSION: 'AcademicSession',
   NEWS_POST: 'NewsPost',
   ENQUIRY: 'Enquiry',
+  /** BE-9.3: the full data export; `entityId` is the job id. */
+  DATA_EXPORT: 'DataExport',
 } as const;
 
 export type AuditEntity = (typeof AuditEntity)[keyof typeof AuditEntity];

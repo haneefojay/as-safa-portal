@@ -2,6 +2,7 @@ import { StreamableFile } from '@nestjs/common';
 import { type Response } from 'express';
 
 export const PDF_CONTENT_TYPE = 'application/pdf';
+export const ZIP_CONTENT_TYPE = 'application/zip';
 export const XLSX_CONTENT_TYPE =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 

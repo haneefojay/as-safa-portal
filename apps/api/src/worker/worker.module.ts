@@ -12,6 +12,7 @@ import { GradeBandsService } from '../modules/settings/grade-bands.service';
 import { SettingsService } from '../modules/settings/settings.service';
 import { SignaturesService } from '../modules/signatures/signatures.service';
 import { SmsCoreModule } from '../modules/sms/sms-core.module';
+import { ExportsProcessor } from './exports.processor';
 import { HeartbeatService } from './heartbeat.service';
 import { MaintenanceProcessor } from './maintenance.processor';
 import { PdfProcessor } from './pdf.processor';
@@ -31,6 +32,7 @@ import { SmsProcessor } from './sms.processor';
   ],
   providers: [
     HeartbeatService,
+    ExportsProcessor,
     MaintenanceProcessor,
     PdfProcessor,
     SmsProcessor,
