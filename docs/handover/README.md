@@ -1,15 +1,18 @@
 # Handover pack
 
-Status: **stub**, completed in BE-9.5 and FE-9.4 (by 31 Dec 2026).
+Status: **prepared, waiting for the server** (15 Dec 2026). Everything that does not need the school's VPS, domain or SMS account is done; what remains is listed, in order, in the go-live checklist. Completed at sign-off (31 Dec 2026).
 
 | Item | File | Status |
 |---|---|---|
-| UAT checklist | [uat-checklist.md](uat-checklist.md) | Draft |
-| Admin guide (with screenshots) | `admin-guide.md` | TODO(FE-9.4) |
-| Teacher guide (score entry on a phone) | `teacher-guide.md` | TODO(FE-9.4) |
-| Deployment runbook | [../ops/deployment.md](../ops/deployment.md) | Stub |
-| Backup and restore (with drill result) | [../ops/backup-restore.md](../ops/backup-restore.md) | Stub |
-| SMS operations | [../ops/sms.md](../ops/sms.md) | Stub |
-| Known limitations | `known-limitations.md` | TODO: single VPS, SMS delivery not guaranteed, forwarded parent links |
-| Support terms | from brief §12: 3 months of free fixes for delivered features only | — |
-| Credentials | **Delivered privately to the school, never in this repo**: VPS, domain, SMS account, Super Admin, backup encryption key | — |
+| **Go-live checklist** (what is left, in order) | [go-live-checklist.md](go-live-checklist.md) | Ready; to be ticked on server day |
+| UAT checklist | [uat-checklist.md](uat-checklist.md) | Ready for UAT (19–28 Dec) |
+| UAT issue triage | `uat-triage.md` | FE-9.3 |
+| Admin guide (with screenshots) | `admin-guide.md` | FE-9.4 |
+| Teacher guide (score entry on a phone) | `teacher-guide.md` | FE-9.4 |
+| Deployment runbook | [../ops/deployment.md](../ops/deployment.md) | Written and rehearsed locally (BE-9.1, BE-9.4); production run pending |
+| Backup and restore (with drill log) | [../ops/backup-restore.md](../ops/backup-restore.md) | Written and drilled locally (BE-9.2); production drill pending |
+| SMS operations | [../ops/sms.md](../ops/sms.md) | Fake provider only; real provider waits for the school's account (Q12) |
+| Load checks | `../../infra/load/README.md` | Local baseline (BE-9.4); VPS run pending |
+| Known limitations | [known-limitations.md](known-limitations.md) | Ready |
+| Support terms | [support.md](support.md) | Ready (brief §12: 3 months of free fixes for delivered features) |
+| Credentials | **Delivered privately to the school, never in this repo**: VPS, domain, SMS account, backup storage, backup decryption key, Super Admin username | At sign-off (go-live checklist E2) |
