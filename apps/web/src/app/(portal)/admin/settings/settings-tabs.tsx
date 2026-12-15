@@ -5,6 +5,7 @@ import * as React from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useListParams } from '@/lib/use-list-params';
 import { useUnsavedChanges } from '@/lib/use-unsaved-changes';
+import { DataExport } from './data-export';
 import { GradingSettings } from './grading-settings';
 import { ReportCardSettings } from './report-card-settings';
 import { SchoolSettings } from './school-settings';
@@ -15,10 +16,11 @@ const TABS = [
   { value: 'report-card', label: 'Report card' },
   { value: 'grading', label: 'Grading' },
   { value: 'sms', label: 'SMS' },
+  { value: 'data-export', label: 'Data export' },
 ] as const;
 type Tab = (typeof TABS)[number]['value'];
 
-/** FE-4.5: the settings tabs, kept in the URL (`?tab=`) so a refresh opens the same one. */
+/** FE-4.5 (and FE-9.5's data export): the settings tabs, kept in the URL (`?tab=`) so a refresh opens the same one. */
 export function SettingsTabs({
   settings,
   bands,
@@ -68,6 +70,9 @@ export function SettingsTabs({
         </TabsContent>
         <TabsContent value="sms">
           <SmsSettings settings={settings} onDirtyChange={setDirty} />
+        </TabsContent>
+        <TabsContent value="data-export">
+          <DataExport />
         </TabsContent>
       </Tabs>
       {dialog}

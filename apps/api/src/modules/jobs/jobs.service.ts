@@ -3,37 +3,62 @@ import { Injectable } from '@nestjs/common';
 import { type Job } from 'bullmq';
 import { AuditAction, AuditEntity, ErrorCode, type JobState, type JobStatus } from '@asafa/shared';
 import { type AuthContext } from '../../common/http/auth-context';
+import { PDF_CONTENT_TYPE, ZIP_CONTENT_TYPE } from '../../common/http/file-response';
 import { FileStorage } from '../../infra/file-storage/file-storage.service';
 import { AppException } from '../../infra/http/app.exception';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { JobQueue } from '../../infra/queue/job-queue.service';
+import { type QueueName } from '../../infra/queue/queue-names';
 import { AuditService } from '../audit/audit.service';
 import { notFound } from '../auth/policy.service';
+import {
+  EXPORT_JOBS,
+  type FullExportJobData,
+  fullExportFileName,
+  fullExportKey,
+} from '../exports/full-export';
 import {
   bulkReportCardsFileName,
   bulkReportCardsKey,
   type BulkReportCardsJobData,
-  type BulkReportCardsProgress,
   PDF_JOBS,
 } from '../report-cards/bulk-report-cards';
 import { onTermRoster } from '../results/results-scope';
+import { SettingsService } from '../settings/settings.service';
 
-type BulkJob = Job<BulkReportCardsJobData, { count: number; key: string }>;
+type BulkJob = Job<BulkReportCardsJobData>;
+type ExportJob = Job<FullExportJobData>;
+
+/** The jobs an Admin can poll: where they live, their file and how a download is audited. */
+type OwnJob = { kind: 'report-cards'; job: BulkJob } | { kind: 'full-export'; job: ExportJob };
 
 const QUEUED_STATES = ['waiting', 'active', 'delayed', 'prioritized'] as const;
 
-function isProgress(value: unknown): value is BulkReportCardsProgress {
+/** Queue and job name of each kind; a job id is looked up in these queues only. */
+const KINDS: readonly { kind: OwnJob['kind']; queue: QueueName; name: string }[] = [
+  { kind: 'report-cards', queue: 'pdf', name: PDF_JOBS.BULK_REPORT_CARDS },
+  { kind: 'full-export', queue: 'exports', name: EXPORT_JOBS.FULL },
+];
+
+function isProgress(value: unknown): value is { done: number; total: number } {
   return (
     typeof value === 'object' &&
     value !== null &&
-    typeof (value as BulkReportCardsProgress).done === 'number' &&
-    typeof (value as BulkReportCardsProgress).total === 'number'
+    typeof (value as { done: unknown }).done === 'number' &&
+    typeof (value as { total: unknown }).total === 'number'
   );
 }
 
+function fileKey(own: OwnJob): string {
+  return own.kind === 'report-cards'
+    ? bulkReportCardsKey(own.job.id ?? '')
+    : fullExportKey(own.job.id ?? '');
+}
+
 /**
- * Background jobs the portal starts and polls (BE-5.2). Ownership lives in the job data: a job
- * is visible only to the Admin who started it; anyone else gets 404 (ADR-0004).
+ * Background jobs the portal starts and polls: a class's report cards (BE-5.2) and the full
+ * data export (BE-9.3). Ownership lives in the job data: a job is visible only to the Admin who
+ * started it; anyone else gets 404 (ADR-0004).
  */
 @Injectable()
 export class JobsService {
@@ -42,6 +67,7 @@ export class JobsService {
     private readonly queue: JobQueue,
     private readonly storage: FileStorage,
     private readonly audit: AuditService,
+    private readonly settings: SettingsService,
   ) {}
 
   /** Starts printing a class's report cards; the same Admin's running job is reused. */
@@ -59,8 +85,7 @@ export class JobsService {
     ]);
     if (!schoolClass || !term) throw notFound();
 
-    const queue = this.queue.queue('pdf');
-    const running = (await queue.getJobs([...QUEUED_STATES])) as BulkJob[];
+    const running = (await this.queue.queue('pdf').getJobs([...QUEUED_STATES])) as BulkJob[];
     const existing = running.find(
       (job) =>
         job.name === PDF_JOBS.BULK_REPORT_CARDS &&
@@ -89,9 +114,27 @@ export class JobsService {
     return { jobId };
   }
 
+  /** Starts the full data export (BE-9.3); the same Admin's running export is reused. */
+  async startFullExport(auth: AuthContext): Promise<{ jobId: string }> {
+    const running = (await this.queue.queue('exports').getJobs([...QUEUED_STATES])) as ExportJob[];
+    const existing = running.find(
+      (job) => job.name === EXPORT_JOBS.FULL && job.data.requestedById === auth.userId,
+    );
+    if (existing?.id) return { jobId: existing.id };
+
+    const school = await this.settings.getAll();
+    const jobId = randomUUID();
+    const data: FullExportJobData = {
+      requestedById: auth.userId,
+      fileName: fullExportFileName(school['school.name'], new Date()),
+    };
+    await this.queue.add('exports', EXPORT_JOBS.FULL, data, { jobId });
+    return { jobId };
+  }
+
   async status(auth: AuthContext, jobId: string): Promise<JobStatus> {
-    const job = await this.ownJob(auth, jobId);
-    const raw = await job.getState();
+    const own = await this.ownJob(auth, jobId);
+    const raw = await own.job.getState();
     let state: JobState;
     switch (raw) {
       case 'active':
@@ -104,12 +147,12 @@ export class JobsService {
       default:
         state = 'waiting';
     }
-    if (state === 'completed' && !(await this.storage.exists(bulkReportCardsKey(jobId)))) {
+    if (state === 'completed' && !(await this.storage.exists(fileKey(own)))) {
       state = 'expired';
     }
-    const progress = isProgress(job.progress)
-      ? { done: job.progress.done, total: job.progress.total }
-      : { done: 0, total: job.data.total };
+    const progress = isProgress(own.job.progress)
+      ? { done: own.job.progress.done, total: own.job.progress.total }
+      : { done: 0, total: own.kind === 'report-cards' ? own.job.data.total : 0 };
     return {
       jobId,
       state,
@@ -118,29 +161,56 @@ export class JobsService {
     };
   }
 
-  /** The finished PDF. Audited as an export (students' results leave the portal). */
-  async download(auth: AuthContext, jobId: string): Promise<{ fileName: string; body: Buffer }> {
-    const job = await this.ownJob(auth, jobId);
-    if ((await job.getState()) !== 'completed') throw notFound();
-    const body = await this.storage.get(bulkReportCardsKey(jobId));
+  /** The finished file. Audited as an export (students' data leaves the portal). */
+  async download(
+    auth: AuthContext,
+    jobId: string,
+  ): Promise<{ type: string; fileName: string; body: Buffer }> {
+    const own = await this.ownJob(auth, jobId);
+    if ((await own.job.getState()) !== 'completed') throw notFound();
+    const body = await this.storage.get(fileKey(own));
     if (!body) throw notFound(); // Expired after 24 hours.
     await this.prisma.$transaction((tx) =>
-      this.audit.record(tx, {
-        actor: { userId: auth.userId, role: auth.role },
-        action: AuditAction.EXPORT_DOWNLOADED,
-        entityType: AuditEntity.SCHOOL_CLASS,
-        entityId: job.data.classId,
-        meta: { export: 'report-cards', termId: job.data.termId, count: job.data.total },
-      }),
+      this.audit.record(
+        tx,
+        own.kind === 'report-cards'
+          ? {
+              actor: { userId: auth.userId, role: auth.role },
+              action: AuditAction.EXPORT_DOWNLOADED,
+              entityType: AuditEntity.SCHOOL_CLASS,
+              entityId: own.job.data.classId,
+              meta: {
+                export: 'report-cards',
+                termId: own.job.data.termId,
+                count: own.job.data.total,
+              },
+            }
+          : {
+              actor: { userId: auth.userId, role: auth.role },
+              action: AuditAction.EXPORT_DOWNLOADED,
+              entityType: AuditEntity.DATA_EXPORT,
+              entityId: jobId,
+              meta: { export: 'full', bytes: body.length },
+            },
+      ),
     );
-    return { fileName: job.data.fileName, body };
+    return {
+      type: own.kind === 'report-cards' ? PDF_CONTENT_TYPE : ZIP_CONTENT_TYPE,
+      fileName: own.job.data.fileName,
+      body,
+    };
   }
 
-  private async ownJob(auth: AuthContext, jobId: string): Promise<BulkJob> {
-    const job = (await this.queue.queue('pdf').getJob(jobId)) as BulkJob | undefined;
-    if (!job || job.name !== PDF_JOBS.BULK_REPORT_CARDS || job.data.requestedById !== auth.userId) {
-      throw notFound();
+  private async ownJob(auth: AuthContext, jobId: string): Promise<OwnJob> {
+    for (const { kind, queue, name } of KINDS) {
+      const job = (await this.queue.queue(queue).getJob(jobId)) as Job | undefined;
+      if (!job) continue;
+      const data = job.data as { requestedById?: string };
+      if (job.name !== name || data.requestedById !== auth.userId) throw notFound();
+      return kind === 'report-cards'
+        ? { kind, job: job as BulkJob }
+        : { kind, job: job as ExportJob };
     }
-    return job;
+    throw notFound();
   }
 }

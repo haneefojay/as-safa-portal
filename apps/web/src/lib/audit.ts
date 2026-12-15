@@ -160,6 +160,7 @@ const ENTITY_LABELS: Record<string, string> = {
   [E.RESULT_PUBLICATION]: 'Class results',
   [E.PARENT_LINK]: 'Parent results link',
   [E.ANNOUNCEMENT]: 'Announcement',
+  [E.DATA_EXPORT]: 'Full data export',
 };
 
 /**

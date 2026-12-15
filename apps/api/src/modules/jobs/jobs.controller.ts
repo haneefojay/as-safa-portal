@@ -13,7 +13,7 @@ import { type Response } from 'express';
 import { createZodDto, ZodResponse } from 'nestjs-zod';
 import { jobStartedSchema, jobStatusSchema } from '@asafa/shared';
 import { type AuthContext, CurrentUser, Roles } from '../../common/decorators/auth.decorators';
-import { fileResponse, PDF_CONTENT_TYPE } from '../../common/http/file-response';
+import { fileResponse, PDF_CONTENT_TYPE, ZIP_CONTENT_TYPE } from '../../common/http/file-response';
 import { JobsService } from './jobs.service';
 
 class JobStartedDto extends createZodDto(jobStartedSchema) {}
@@ -42,6 +42,25 @@ export class BulkReportCardsController {
   }
 }
 
+/**
+ * BE-9.3: the school's data as Excel files in a zip (NDPA export). Poll `GET /jobs/:jobId`, then
+ * download within 24 hours. No passwords, tokens or SMS texts are included.
+ */
+@ApiTags('exports')
+@Roles('ADMIN', 'SUPER_ADMIN')
+@Controller('exports')
+export class ExportsController {
+  constructor(private readonly jobs: JobsService) {}
+
+  @Post('full')
+  @HttpCode(202)
+  @ApiOperation({ summary: 'Start the full data export (a zip of Excel files); poll the job' })
+  @ZodResponse({ status: 202, type: JobStartedDto })
+  start(@CurrentUser() user: AuthContext): Promise<JobStartedDto> {
+    return this.jobs.startFullExport(user);
+  }
+}
+
 /** Jobs are visible only to the Admin who started them (404 for anyone else). */
 @ApiTags('jobs')
 @Roles('ADMIN', 'SUPER_ADMIN')
@@ -60,14 +79,14 @@ export class JobsController {
   }
 
   @Get(':jobId/download')
-  @ApiOperation({ summary: 'The finished file (kept for 24 hours)' })
-  @ApiProduces(PDF_CONTENT_TYPE)
+  @ApiOperation({ summary: 'The finished file (kept for 24 hours): a PDF or a zip' })
+  @ApiProduces(PDF_CONTENT_TYPE, ZIP_CONTENT_TYPE)
   async download(
     @CurrentUser() user: AuthContext,
     @Param('jobId', uuid) jobId: string,
     @Res({ passthrough: true }) res: Response,
   ): Promise<StreamableFile> {
     const file = await this.jobs.download(user, jobId);
-    return fileResponse(res, { type: PDF_CONTENT_TYPE, ...file, disposition: 'attachment' });
+    return fileResponse(res, { ...file, disposition: 'attachment' });
   }
 }

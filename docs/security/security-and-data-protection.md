@@ -41,7 +41,7 @@ Haneef is not a lawyer and neither is the agent; these are practical measures ag
 - **Purpose:** data is used only to run the school's academic records and parent communication.
 - **Minimisation:** only the listed fields. No gender, religion or health data unless the school asks in writing.
 - **Access:** role-based, least privilege, audited.
-- **Export:** Admin can export all school data (`GET /exports/full`, BE-9) as Excel in a zip.
+- **Export:** Admin can export all school data as Excel in a zip (`POST /exports/full` starts a background job; the zip is downloaded from `/jobs/:jobId/download` within 24 hours, and each download is audited as `export.downloaded`; BE-9.3, Settings → Data export). No passwords, sessions, parent-link tokens or SMS texts.
 - **Retention:** enquiries deleted after 12 months; import staging after 24 hours; temp PDFs after 24 hours; credential sheets after first download or 1 hour.
 - **Privacy notice:** a short privacy page on the website (school supplies the final text; we provide a draft marked `TODO(content)`).
 - **Breach response:** see below. The agreement commits to telling the school within 72 hours.
