@@ -301,6 +301,8 @@ export const classReviewSchema = z.object({
   comments: progressSchema,
   conduct: progressSchema,
   blockers: z.array(publishBlockerSchema),
+  /** `reportCard.showPhoto`: the cards show photos, so students without one are listed. */
+  photosShown: z.boolean(),
   subjects: z.array(
     z.object({
       subjectId: z.uuid(),
@@ -314,6 +316,9 @@ export const classReviewSchema = z.object({
   ),
   students: z.array(
     studentNameSchema.extend({
+      studentId: z.uuid(),
+      /** A photo is on file (ADR-0023). Never blocks publishing. */
+      hasPhoto: z.boolean(),
       complete: z.boolean(),
       missingSubjects: z.array(z.string()),
       missingComment: z.boolean(),

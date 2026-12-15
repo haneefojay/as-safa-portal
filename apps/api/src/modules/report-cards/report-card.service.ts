@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import {
   AFFECTIVE_TRAITS,
   daysAbsent,
@@ -11,6 +11,7 @@ import {
   type Settings,
   upgradeReportCard,
 } from '@asafa/shared';
+import { FileStorage } from '../../infra/file-storage/file-storage.service';
 import { PrismaService, type Tx } from '../../infra/prisma/prisma.service';
 import { toDateStringOrNull } from '../academic/academic.util';
 import { notFound } from '../auth/policy.service';
@@ -27,6 +28,7 @@ import {
 import { GradeBandsService } from '../settings/grade-bands.service';
 import { SettingsService } from '../settings/settings.service';
 import { SignaturesService } from '../signatures/signatures.service';
+import { cardPhoto } from '../students/photo';
 
 type Db = PrismaService | Tx;
 
@@ -61,6 +63,8 @@ export interface ClassReportCards {
   anyResultEntered: boolean;
   /** Class-level items that stop publishing, even when forced. */
   blockers: PublishBlocker[];
+  /** `reportCard.showPhoto` (ADR-0023): the review lists students without a photo. */
+  photosShown: boolean;
   cards: Map<string, ReportCard>;
 }
 
@@ -198,6 +202,8 @@ export function toReportCard(ctx: CardContext, student: RosterStudent): ReportCa
       head: record?.principalComment ?? null,
     },
     signatures: ctx.signatures,
+    // Added when the card is shown (withPhoto), never computed here or stored (ADR-0023).
+    photo: null,
     show,
     generatedAt: ctx.generatedAt.toISOString(),
     publication: null,
@@ -210,12 +216,43 @@ export function toReportCard(ctx: CardContext, student: RosterStudent): ReportCa
  */
 @Injectable()
 export class ReportCardService {
+  private readonly logger = new Logger(ReportCardService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly bands: GradeBandsService,
     private readonly settings: SettingsService,
     private readonly signatures: SignaturesService,
+    private readonly storage: FileStorage,
   ) {}
+
+  /**
+   * The card with the student's current photo when the school shows photos, else with none
+   * (ADR-0023). Every path that shows a card calls this: snapshots never hold a photo, so a
+   * removed photo, or the setting turned off, is off every card at once, published or not.
+   */
+  async withPhoto(card: ReportCard): Promise<ReportCard> {
+    if (!(await this.settings.get('reportCard.showPhoto'))) return { ...card, photo: null };
+    const row = await this.prisma.enrollment.findUnique({
+      where: { id: card.student.enrollmentId },
+      select: { student: { select: { photoKey: true } } },
+    });
+    return { ...card, photo: await this.photoDataUri(row?.student.photoKey ?? null) };
+  }
+
+  /** The report card copy of a stored photo as a data URI; null if missing or unreadable. */
+  private async photoDataUri(key: string | null): Promise<string | null> {
+    if (!key) return null;
+    try {
+      const stored = await this.storage.get(key);
+      if (!stored) return null;
+      return `data:image/jpeg;base64,${(await cardPhoto(stored)).toString('base64')}`;
+    } catch (err) {
+      // A damaged photo must not stop a report card; it prints without one. No key in the log.
+      this.logger.warn({ err }, 'Could not read a student photo for a report card');
+      return null;
+    }
+  }
 
   /** Every student of a class for a term, computed live (ranking needs the whole class). */
   async buildClassViewModels(
@@ -264,6 +301,7 @@ export class ReportCardService {
         signatures,
         records: comments.values(),
       }),
+      photosShown: settings['reportCard.showPhoto'],
       anyResultEntered: results.some(
         (r) =>
           r.test1 !== null ||
@@ -323,17 +361,21 @@ export class ReportCardService {
     const snapshot = await loadCurrentSnapshot(this.prisma, { enrollmentId, termId });
     if (snapshot) {
       return {
-        card: upgradeReportCard(snapshot.payload), // Written from reportCardSchema at publish.
+        // Written from reportCardSchema at publish.
+        card: await this.withPhoto(upgradeReportCard(snapshot.payload)),
         published: { publicationId: snapshot.publicationId, version: snapshot.version },
       };
     }
-    return { card: await this.buildViewModel(enrollmentId, termId), published: null };
+    return {
+      card: await this.withPhoto(await this.buildViewModel(enrollmentId, termId)),
+      published: null,
+    };
   }
 
   /**
    * Every card of a class for printing (BE-5.2), in roster order. While the class is published,
    * each student's published snapshot; a student without one (enrolled since) and every card of
-   * an unpublished class is computed live, so it prints as a draft.
+   * an unpublished class is computed live, so it prints as a draft. Photos as in `withPhoto`.
    */
   async classCardsForPrint(
     classId: string,
@@ -353,17 +395,27 @@ export class ReportCardService {
           })
         : [];
     const byEnrollment = new Map(snapshots.map((s) => [s.enrollmentId, s.payload]));
-    return live.roster.students.map((student) => {
+    const showPhoto = await this.settings.get('reportCard.showPhoto', db);
+    const sourced: SourcedReportCard[] = [];
+    // One at a time, so a class of 40 never runs 40 image jobs at once; each takes a few ms.
+    for (const student of live.roster.students) {
       const payload = byEnrollment.get(student.enrollmentId);
+      const photo = showPhoto ? await this.photoDataUri(student.photoKey) : null;
       if (publication && payload) {
-        return {
-          card: upgradeReportCard(payload), // Written from reportCardSchema at publish.
+        sourced.push({
+          // Written from reportCardSchema at publish.
+          card: { ...upgradeReportCard(payload), photo },
           published: { publicationId: publication.id, version: publication.version },
-        };
+        });
+      } else {
+        // buildClassViewModels makes a card for every roster student.
+        sourced.push({
+          card: { ...live.cards.get(student.enrollmentId)!, photo },
+          published: null,
+        });
       }
-      // buildClassViewModels makes a card for every roster student.
-      return { card: live.cards.get(student.enrollmentId)!, published: null };
-    });
+    }
+    return sourced;
   }
 
   /** One student's card for a term, computed live. Unknown or not in that session → 404. */

@@ -9,6 +9,7 @@ const student = (enrollmentId: string, subjectIds: string[]) => ({
   firstName: 'F',
   middleName: null,
   lastName: enrollmentId,
+  photoKey: null,
   subjectIds,
 });
 

@@ -27,6 +27,7 @@ import { formatAverage, formatPosition } from '@/lib/results';
 import { cn } from '@/lib/utils';
 import { PublishClassDialog, UnpublishDialog } from '../publish-dialogs';
 import { EditWindowCard } from './edit-window-card';
+import { PhotosNotice } from './photos-notice';
 import { ReportCardsCard } from './report-cards-card';
 import { SmsCard } from './sms-card';
 import type { ReviewData } from './page';
@@ -220,6 +221,7 @@ export function ClassReview({
         </HowItWorks>
         <PublicationNotice publication={publication} />
         {published ? null : <BlockersNotice blockers={review.blockers} classId={review.classId} />}
+        <PhotosNotice photosShown={review.photosShown} students={review.students} />
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-3">

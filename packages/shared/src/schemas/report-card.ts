@@ -39,6 +39,13 @@ export const reportCardSignaturesSchema = z.object({
 });
 export type ReportCardSignatures = z.infer<typeof reportCardSignaturesSchema>;
 
+/**
+ * The student's photo as a `data:image/jpeg;base64,…` URI (ADR-0023): a small 3:4 copy made
+ * when the card is shown. Never frozen into a published snapshot, so removing the photo or
+ * turning off `reportCard.showPhoto` takes it off every card at once.
+ */
+export const reportCardPhotoSchema = z.string().startsWith('data:image/jpeg;base64,');
+
 export const reportCardAttendanceSchema = z.object({
   /** Days school opened this term (set by an Admin); null until set. */
   opened: z.number().int().nullable(),
@@ -119,6 +126,8 @@ export const reportCardSchema = z.object({
     head: z.string().nullable(),
   }),
   signatures: reportCardSignaturesSchema,
+  /** Null when the school hides photos, the student has none, or it is a stored snapshot. */
+  photo: reportCardPhotoSchema.nullable(),
   show: z.object({
     position: z.boolean(),
     classAverage: z.boolean(),
@@ -136,10 +145,11 @@ export type ReportCard = z.infer<typeof reportCardSchema>;
  */
 export function upgradeReportCard(payload: unknown): ReportCard {
   const card = payload as Record<string, unknown> & { schemaVersion?: number };
-  if (card.schemaVersion === 2) return payload as ReportCard;
+  // The photo is never stored (ADR-0023); the service adds it when the card is shown.
+  if (card.schemaVersion === 2) return { ...(payload as ReportCard), photo: null };
   const v1 = payload as Omit<
     ReportCard,
-    'schemaVersion' | 'subjects' | 'school' | 'comments' | 'show'
+    'schemaVersion' | 'subjects' | 'school' | 'comments' | 'show' | 'photo'
   > & {
     subjects: (Omit<ReportCardSubject, 'position'> & { remark?: string | null })[];
     school: Omit<ReportCard['school'], 'tagline'>;
@@ -155,6 +165,7 @@ export function upgradeReportCard(payload: unknown): ReportCard {
     attendance: { opened: null, present: null, absent: null },
     comments: { classTeacher: v1.comments.classTeacher, head: v1.comments.principal ?? null },
     signatures: { classTeacher: null, head: { title: 'Head Teacher', image: null } },
+    photo: null,
     show: {
       position: v1.show.position,
       classAverage: v1.show.classAverage,

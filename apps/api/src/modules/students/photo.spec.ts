@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { detectImageType, normalisePhoto } from './photo';
+import { CARD_PHOTO, cardPhoto, detectImageType, normalisePhoto } from './photo';
 
 describe('student photos', () => {
   it('detects types by magic bytes', async () => {
@@ -33,5 +33,19 @@ describe('student photos', () => {
   it('rejects bytes that only look like an image', async () => {
     const fake = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.from('not really a jpeg')]);
     await expect(normalisePhoto(fake)).rejects.toThrow();
+  });
+
+  it('makes a small 3:4 JPEG copy for the report card', async () => {
+    const landscape = await normalisePhoto(
+      await sharp({ create: { width: 1200, height: 900, channels: 4, background: '#88aa22aa' } })
+        .png()
+        .toBuffer(),
+    );
+    const out = await cardPhoto(landscape);
+    const meta = await sharp(out).metadata();
+    expect(meta.format).toBe('jpeg');
+    expect([meta.width, meta.height]).toEqual([CARD_PHOTO.width, CARD_PHOTO.height]);
+    expect(meta.exif).toBeUndefined();
+    expect(out.length).toBeLessThan(30 * 1024);
   });
 });

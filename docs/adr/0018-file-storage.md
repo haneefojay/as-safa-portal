@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-02
 - **Deciders:** Haneef
+- **Amended by:** [ADR-0023](0023-student-photos-on-report-cards.md) (photos on report cards and the parent page when the school turns them on, 15 Dec 2026)
 
 ## Context
 

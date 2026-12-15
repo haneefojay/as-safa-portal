@@ -4,6 +4,7 @@ import { type AuthContext } from '../../common/http/auth-context';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { notFound } from '../auth/policy.service';
 import { loadCurrentSnapshot } from '../results/results-scope';
+import { ReportCardService } from './report-card.service';
 
 /**
  * A student's own published results (BE-4.6). The student always comes from the session, and
@@ -12,7 +13,10 @@ import { loadCurrentSnapshot } from '../results/results-scope';
  */
 @Injectable()
 export class StudentResultsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly reportCards: ReportCardService,
+  ) {}
 
   async list(auth: AuthContext): Promise<MyResults> {
     const rows = await this.prisma.reportCardSnapshot.findMany({
@@ -73,7 +77,8 @@ export class StudentResultsService {
     });
     if (!snapshot) throw notFound();
     return {
-      card: upgradeReportCard(snapshot.payload), // Written from reportCardSchema at publish.
+      // Written from reportCardSchema at publish; the photo is added now (ADR-0023).
+      card: await this.reportCards.withPhoto(upgradeReportCard(snapshot.payload)),
       published: { publicationId: snapshot.publicationId, version: snapshot.version },
     };
   }

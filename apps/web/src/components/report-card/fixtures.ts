@@ -29,6 +29,9 @@ const SUBJECTS = [
 export const TINY_PNG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABc3UBGAAAAABJRU5ErkJggg==';
 
+/** Stands in for a student photo (ADR-0023) in tests; jsdom never decodes it. */
+export const TINY_JPEG = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2Q==';
+
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
 /**
@@ -92,6 +95,7 @@ export function aishaCard(overrides: Partial<ReportCard> = {}): ReportCard {
       classTeacher: { name: 'Fatimah Adewale', image: TINY_PNG },
       head: { title: 'Head Teacher', image: TINY_PNG },
     },
+    photo: null,
     show: { position: true, classAverage: true, grade: true },
     generatedAt: '2026-12-04T10:00:00.000Z',
     publication: null,

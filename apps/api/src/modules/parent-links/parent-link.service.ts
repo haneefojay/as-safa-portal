@@ -21,7 +21,7 @@ import { RedisService } from '../../infra/redis/redis.service';
 import { actorOf } from '../academic/academic.util';
 import { AuditService } from '../audit/audit.service';
 import { notFound } from '../auth/policy.service';
-import { type SourcedReportCard } from '../report-cards/report-card.service';
+import { ReportCardService, type SourcedReportCard } from '../report-cards/report-card.service';
 import { loadCurrentSnapshot, lockClassTerm } from '../results/results-scope';
 import { SettingsService } from '../settings/settings.service';
 import { SmsService } from '../sms/sms.service';
@@ -72,6 +72,7 @@ export function toPublicReportCard(card: ReportCard): PublicReportCard {
     attendance: card.attendance,
     comments: card.comments,
     signatures: card.signatures,
+    photo: card.photo,
     show: card.show,
     publishedAt: card.publication?.publishedAt ?? card.generatedAt,
   };
@@ -95,6 +96,7 @@ export class ParentLinkService {
     private readonly audit: AuditService,
     private readonly idempotency: IdempotencyService,
     private readonly limiter: PublicRateLimiter,
+    private readonly reportCards: ReportCardService,
   ) {}
 
   /**
@@ -187,7 +189,9 @@ export class ParentLinkService {
       );
     }
     this.recordView(resolved.linkId);
-    return resolved;
+    // The photo is added now, never stored with the card (ADR-0023).
+    const card = await this.reportCards.withPhoto(resolved.sourced.card);
+    return { ...resolved, sourced: { ...resolved.sourced, card } };
   }
 
   /**

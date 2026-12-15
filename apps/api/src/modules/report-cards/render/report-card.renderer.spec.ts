@@ -1,6 +1,8 @@
 import { PDFParse } from 'pdf-parse';
+import sharp from 'sharp';
 import { type ReportCard } from '@asafa/shared';
 import { buildReportCardFixture, fixtureSubjects, reportCardFixture } from './report-card.fixture';
+import { cardPhoto } from '../../students/photo';
 import { renderReportCard, renderReportCards, rowMetrics } from './report-card.renderer';
 
 async function extract(pdf: Buffer): Promise<{ text: string; pages: number; pageTexts: string[] }> {
@@ -123,6 +125,46 @@ describe('renderReportCard', () => {
     const result = await render(buildReportCardFixture({ subjects: fixtureSubjects(count) }));
     expect(result.pages).toBe(1);
     expect(result.text).toContain('Next term begins');
+  });
+
+  describe('with the student photo (ADR-0023)', () => {
+    let photo: string;
+
+    beforeAll(async () => {
+      const stored = await sharp({
+        create: { width: 600, height: 800, channels: 3, background: '#6a8caf' },
+      })
+        .webp()
+        .toBuffer();
+      photo = `data:image/jpeg;base64,${(await cardPhoto(stored)).toString('base64')}`;
+    });
+
+    it('embeds the photo and keeps the student details', async () => {
+      const raw = await renderReportCard({ ...reportCardFixture, photo }, published);
+      expect(raw.toString('latin1')).toMatch(/\/Subtype \/Image[\s\S]*\/DCTDecode/);
+      const { text: withPhoto } = await extract(raw);
+      expect(withPhoto).toContain('BELLO Aisha Oluwaseun');
+      expect(withPhoto).toContain('ASA/2023/0142');
+      expect(withPhoto).toContain('JSS2 A');
+    });
+
+    it('draws no image without one', () => {
+      expect(pdf.toString('latin1')).not.toMatch(/\/DCTDecode/);
+    });
+
+    it.each([14, 20])('still fits %i subjects and every section on one page', async (count) => {
+      const result = await render(
+        buildReportCardFixture({ subjects: fixtureSubjects(count), photo }),
+      );
+      expect(result.pages).toBe(1);
+      expect(result.text).toContain('Next term begins');
+    });
+
+    it('prints without a photo when the data is not a JPEG', async () => {
+      const result = await render({ ...reportCardFixture, photo: 'data:image/jpeg;base64,AAAA' });
+      expect(result.pages).toBe(1);
+      expect(result.text).toContain('BELLO Aisha Oluwaseun');
+    });
   });
 
   it('shrinks the rows down to the compact size at 20 subjects', () => {

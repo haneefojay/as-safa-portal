@@ -5,8 +5,9 @@ import { reportCardSchema, reportCardSubjectSchema } from './report-card.js';
 
 /**
  * `GET /public/results/:token`: the published report card as printed, without anything that
- * identifies records or the student beyond their name: no ids, no Admission Number (it is the
- * answer to the optional second check, Q19), no phone, address, date of birth or Student ID.
+ * identifies records or the student beyond their name and, when the school shows photos, their
+ * photo (ADR-0023): no ids, no Admission Number (it is the answer to the optional second check,
+ * Q19), no phone, address, date of birth or Student ID.
  * The class average, grade key and show flags are what the card prints for everyone.
  */
 export const publicReportCardSchema = z.object({
@@ -21,6 +22,8 @@ export const publicReportCardSchema = z.object({
   attendance: reportCardSchema.shape.attendance,
   comments: reportCardSchema.shape.comments,
   signatures: reportCardSchema.shape.signatures,
+  /** Only when the school shows photos (ADR-0023). */
+  photo: reportCardSchema.shape.photo,
   show: reportCardSchema.shape.show,
   publishedAt: z.string(),
 });

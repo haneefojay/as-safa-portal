@@ -454,6 +454,8 @@ export class PublishService {
 export function snapshotOf(card: ReportCard, version: number, publishedAt: Date): ReportCard {
   return {
     ...card,
+    // Never stored: added when the card is shown, so removing it takes effect (ADR-0023).
+    photo: null,
     status: 'PUBLISHED',
     generatedAt: publishedAt.toISOString(),
     publication: { version, publishedAt: publishedAt.toISOString() },

@@ -151,6 +151,7 @@ describe('report card PDFs (BE-5.1)', () => {
     const key = cachedCardKey(
       { publicationId: publication.id, version: publication.version },
       ctx.mine,
+      null,
     );
     expect(await storage.exists(key)).toBe(true);
 

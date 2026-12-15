@@ -1,6 +1,6 @@
 # Security and data protection
 
-The portal holds children's personal data and results. This document is the checklist every phase must respect. Details: ADR-0005 (sessions), ADR-0007 (authorization), ADR-0009 (audit), ADR-0014 (parent links), ADR-0018 (files).
+The portal holds children's personal data and results. This document is the checklist every phase must respect. Details: ADR-0005 (sessions), ADR-0007 (authorization), ADR-0009 (audit), ADR-0014 (parent links), ADR-0018 (files), ADR-0023 (photos on report cards).
 
 ## Non-negotiables
 
@@ -21,7 +21,8 @@ The portal holds children's personal data and results. This document is the chec
 | Teacher edits another subject | `assertCanEditScores` with active assignment + active term + unpublished |
 | Tampering after publish | Published results locked (423), unpublish needs Admin + reason, audit before/after |
 | Parent link guessing | 128-bit token, hashed at rest, rate limit, noindex, no-referrer, generic error |
-| Parent link forwarded | Accepted trade-off; optional Admission Number check (Q19) |
+| Parent link forwarded | Accepted trade-off; optional Admission Number check (Q19). With "Student photos" on, the card also shows the child's photo (ADR-0023) |
+| Student photo shown after consent is withdrawn | Photos are off by default and never stored in published snapshots: removing a photo, or turning "Student photos" off, takes it off every card, published ones included, at once (ADR-0023) |
 | CSRF | SameSite=Lax + required `X-Requested-With` + Origin check |
 | XSS | React escaping, no `dangerouslySetInnerHTML` except sanitised news Markdown (`rehype-sanitize`) and the escaped JSON-LD block, CSP (ADR-0022) |
 | Malicious uploads | Size limits, magic-byte checks, re-encode images with sharp, `.xlsx` only for imports, ExcelJS (no macros executed) |
@@ -41,6 +42,7 @@ Haneef is not a lawyer and neither is the agent; these are practical measures ag
 - **Purpose:** data is used only to run the school's academic records and parent communication.
 - **Minimisation:** only the listed fields. No gender, religion or health data unless the school asks in writing.
 - **Access:** role-based, least privilege, audited.
+- **Photos:** optional. They are shown on report cards (and so to anyone with the parent link) only after an Admin turns on Settings → Report card → "Student photos". The school decides whether it has parents' agreement for that (ADR-0023).
 - **Export:** Admin can export all school data as Excel in a zip (`POST /exports/full` starts a background job; the zip is downloaded from `/jobs/:jobId/download` within 24 hours, and each download is audited as `export.downloaded`; BE-9.3, Settings → Data export). No passwords, sessions, parent-link tokens or SMS texts.
 - **Retention:** enquiries deleted after 12 months; import staging after 24 hours; temp PDFs after 24 hours; credential sheets after first download or 1 hour.
 - **Privacy notice:** a short privacy page on the website (school supplies the final text; we provide a draft marked `TODO(content)`).

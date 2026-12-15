@@ -2,9 +2,17 @@ import { DEFAULT_GRADE_BANDS, SETTING_DEFAULTS } from '@asafa/shared';
 import { sampleSignatureDataUri } from './render/sample-signatures';
 import { computeClassResults, type ResultRecord } from '../results/class-results';
 import { type ClassRoster } from '../results/results-scope';
+import sharp from 'sharp';
+import { type FileStorage } from '../../infra/file-storage/file-storage.service';
+import { type PrismaService } from '../../infra/prisma/prisma.service';
+import { snapshotOf } from '../results/publish.service';
+import { type GradeBandsService } from '../settings/grade-bands.service';
+import { type SettingsService } from '../settings/settings.service';
+import { type SignaturesService } from '../signatures/signatures.service';
 import {
   conductComplete,
   publishBlockers,
+  ReportCardService,
   type StudentTermRecord,
   toReportCard,
 } from './report-card.service';
@@ -28,6 +36,7 @@ const roster: ClassRoster = {
     firstName: 'Aisha',
     middleName: n === 1 ? 'Oluwaseun' : null,
     lastName: `Bello${n}`,
+    photoKey: n === 1 ? `private/photos/${n}.webp` : null,
     subjectIds: [S(1), S(2)],
   })),
 };
@@ -180,6 +189,7 @@ describe('toReportCard', () => {
       attendance: { opened: 62, present: 58, absent: 4 },
       comments: { classTeacher: 'Neat work.', head: 'Well done.' },
       signatures,
+      photo: null,
       show: { position: true, classAverage: true, grade: true },
       generatedAt: '2026-12-10T09:00:00.000Z',
       publication: null,
@@ -227,6 +237,68 @@ describe('toReportCard', () => {
 
   it('contains no personal data beyond what the card prints', () => {
     expect(JSON.stringify(build())).not.toMatch(/student-1|parentPhone|dateOfBirth|homeAddress/);
+  });
+
+  it('never computes a photo, even with the setting on and a photo on file (ADR-0023)', () => {
+    expect(build({ ...SETTING_DEFAULTS, 'reportCard.showPhoto': true }).photo).toBeNull();
+  });
+});
+
+describe('snapshotOf', () => {
+  it('never stores a photo in a published snapshot (ADR-0023)', () => {
+    const card = { ...build(), photo: 'data:image/jpeg;base64,AAAA' };
+    expect(snapshotOf(card, 1, new Date('2026-12-15T09:00:00Z')).photo).toBeNull();
+  });
+});
+
+describe('ReportCardService.withPhoto', () => {
+  let stored: Buffer;
+
+  beforeAll(async () => {
+    stored = await sharp({ create: { width: 600, height: 800, channels: 3, background: '#8a6' } })
+      .webp()
+      .toBuffer();
+  });
+
+  /** Only what withPhoto touches: the setting, the student's photo key and file storage. */
+  const service = (opts: { show: boolean; photoKey: string | null; file: Buffer | null }) => {
+    const prisma = {
+      enrollment: {
+        findUnique: jest.fn().mockResolvedValue({ student: { photoKey: opts.photoKey } }),
+      },
+    };
+    const settings = { get: jest.fn().mockResolvedValue(opts.show) };
+    const storage = { get: jest.fn().mockResolvedValue(opts.file) };
+    return new ReportCardService(
+      prisma as unknown as PrismaService,
+      {} as GradeBandsService,
+      settings as unknown as SettingsService,
+      {} as SignaturesService,
+      storage as unknown as FileStorage,
+    );
+  };
+
+  it('adds a small JPEG data URI when the school shows photos and one is on file', async () => {
+    const card = await service({ show: true, photoKey: 'k', file: stored }).withPhoto(build());
+    expect(card.photo).toMatch(/^data:image\/jpeg;base64,/);
+    const jpeg = Buffer.from(card.photo!.split(',')[1]!, 'base64');
+    expect((await sharp(jpeg).metadata()).format).toBe('jpeg');
+  });
+
+  it('leaves the photo off when the setting is off, even if one is on file', async () => {
+    const withOne = { ...build(), photo: 'data:image/jpeg;base64,AAAA' };
+    const card = await service({ show: false, photoKey: 'k', file: stored }).withPhoto(withOne);
+    expect(card.photo).toBeNull();
+  });
+
+  it('prints without a photo when the student has none, the file is gone or unreadable', async () => {
+    for (const opts of [
+      { photoKey: null, file: stored },
+      { photoKey: 'k', file: null },
+      { photoKey: 'k', file: Buffer.from('not an image') },
+    ]) {
+      expect((await service({ show: true, ...opts }).withPhoto(build())).photo).toBeNull();
+    }
   });
 });
 

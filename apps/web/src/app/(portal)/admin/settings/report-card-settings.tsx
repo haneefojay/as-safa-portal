@@ -33,7 +33,11 @@ import {
   toBankLines,
 } from './comment-bank';
 
-type ToggleKey = 'reportCard.showPosition' | 'reportCard.showClassAverage' | 'reportCard.showGrade';
+type ToggleKey =
+  | 'reportCard.showPosition'
+  | 'reportCard.showClassAverage'
+  | 'reportCard.showGrade'
+  | 'reportCard.showPhoto';
 
 const TOGGLES: { key: ToggleKey; label: string; helper: string }[] = [
   {
@@ -50,6 +54,12 @@ const TOGGLES: { key: ToggleKey; label: string; helper: string }[] = [
     key: 'reportCard.showGrade',
     label: 'Grades',
     helper: 'From the grade bands on the Grading tab, with the grade key under the subjects.',
+  },
+  {
+    key: 'reportCard.showPhoto',
+    label: 'Student photos',
+    helper:
+      'Beside the student’s details, on every report card, published ones and the parent page included. Students without a photo print as before. To hide one student’s photo, remove it on their profile.',
   },
 ];
 
@@ -118,7 +128,7 @@ function ReportCardToggles({ settings }: { settings: Settings }) {
           <CardLabel>On the report card</CardLabel>
           <CardDescription>
             Changes show on report cards straight away. Published report cards keep what they were
-            published with.
+            published with, except photos, which always follow this page.
           </CardDescription>
         </div>
       </CardHeader>
