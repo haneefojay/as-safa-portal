@@ -1,7 +1,11 @@
 import { randomInt } from 'node:crypto';
+import { DiscoveryModule } from '@nestjs/core';
 import { type NestExpressApplication } from '@nestjs/platform-express';
+import { Test } from '@nestjs/testing';
 import sharp from 'sharp';
 import request from 'supertest';
+import { AppModule } from '../src/app.module';
+import { scanRoutes } from '../src/common/testing/route-scan';
 import { type PrismaService } from '../src/infra/prisma/prisma.service';
 import { type RedisService } from '../src/infra/redis/redis.service';
 import { createTestApp } from './utils/create-test-app';
@@ -845,6 +849,43 @@ describe('access matrix (BE-1 to BE-8)', () => {
       .expect(200);
     return sessionCookieFrom(res);
   }
+
+  /**
+   * BE-9.4: the matrix is compared with the API's own route list, so a new route without a row
+   * (or a row whose route was removed) fails here. Public routes are tested in their own suites.
+   */
+  it('has a row for every protected route, and no row without a route', async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule, DiscoveryModule],
+    }).compile();
+    const { routes, publicRoutes } = scanRoutes(moduleRef);
+    await moduleRef.close();
+
+    const protectedRoutes = routes.filter((route) => !publicRoutes.includes(route));
+    const pattern = (route: string) => {
+      const [method = '', path = ''] = route.split(' ');
+      const regex = path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/:\w+/g, '[^/]+');
+      return { method: method.toLowerCase(), regex: new RegExp(`^${regex}$`) };
+    };
+    const rowRoutes = ROWS.map((row) => ({
+      method: row.method,
+      path: row.path(placeholderIds).split('?')[0] ?? '',
+    }));
+    const covers = (route: string) => {
+      const { method, regex } = pattern(route);
+      return rowRoutes.some((row) => row.method === method && regex.test(row.path));
+    };
+
+    expect(protectedRoutes.filter((route) => !covers(route))).toEqual([]);
+    const orphanRows = rowRoutes.filter(
+      (row) =>
+        !protectedRoutes.some((route) => {
+          const { method, regex } = pattern(route);
+          return method === row.method && regex.test(row.path);
+        }),
+    );
+    expect(orphanRows).toEqual([]);
+  });
 
   const cases = ROWS.flatMap((row) =>
     ACTORS.map((actor) => {

@@ -18,6 +18,8 @@ export default tseslint.config(
       '**/*.config.{js,mjs,cjs}',
       'eslint.config.mjs',
       'packages/eslint-config/**',
+      // k6 scripts run in k6's own JavaScript runtime, not Node (BE-9.4).
+      'infra/load/**',
     ],
   },
   js.configs.recommended,

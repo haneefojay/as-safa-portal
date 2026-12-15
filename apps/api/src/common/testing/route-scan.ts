@@ -6,6 +6,8 @@ import { IS_PUBLIC_KEY, ROLES_KEY } from '../decorators/auth.decorators';
 
 export interface RouteScan {
   routes: string[];
+  /** Routes marked @Public (BE-9.4: the access matrix covers every other route). */
+  publicRoutes: string[];
   undeclared: string[];
 }
 
@@ -18,6 +20,7 @@ export function scanRoutes(moduleRef: TestingModule): RouteScan {
   const scanner = moduleRef.get(MetadataScanner);
   const reflector = moduleRef.get(Reflector);
   const routes: string[] = [];
+  const publicRoutes: string[] = [];
   const undeclared: string[] = [];
 
   for (const wrapper of discovery.getControllers()) {
@@ -36,8 +39,9 @@ export function scanRoutes(moduleRef: TestingModule): RouteScan {
 
       const isPublic = reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [handler, metatype]);
       const roles = reflector.getAllAndOverride<string[]>(ROLES_KEY, [handler, metatype]);
-      if (!isPublic && !(roles && roles.length > 0)) undeclared.push(route);
+      if (isPublic) publicRoutes.push(route);
+      else if (!(roles && roles.length > 0)) undeclared.push(route);
     }
   }
-  return { routes, undeclared };
+  return { routes, publicRoutes, undeclared };
 }

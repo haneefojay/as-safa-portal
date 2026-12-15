@@ -27,9 +27,12 @@ Files: `infra/docker-compose.prod.yml`, `infra/nginx/`, `infra/deploy.sh`, `infr
 
 ## First deploy (server day)
 
-Run as a non-root deploy user in the `docker` group.
+Run as a non-root deploy user in the `docker` group. Step 1 creates that user.
 
-1. **Install Docker** (official repository): `curl -fsSL https://get.docker.com | sh`, then `sudo usermod -aG docker deploy` and log in again.
+1. **Harden the server and install Docker** (BE-9.4), from your own computer, as root on the new server:
+   `scp infra/scripts/harden-server.sh root@<server>: && ssh root@<server> bash harden-server.sh setup --user deploy`.
+   It installs security updates and switches on unattended-upgrades. It creates the `deploy` user (in the `docker` group, with root's SSH keys) and installs Docker Engine and the compose plugin. It sets SSH to keys only, allows only 22, 80 and 443 through ufw, and adds 2 GB of swap.
+   Keep that SSH session open, check `ssh deploy@<server>` works from a second terminal, then run `sudo bash harden-server.sh check`: every line must say `OK`.
 2. **Get the code** (for the compose file, Nginx config and scripts): `git clone https://github.com/haneefojay/as-safa-portal.git ~/as-safa-portal && cd ~/as-safa-portal`.
 3. **Registry access.** If the GHCR packages are private, create a GitHub token with `read:packages` only and run `echo <token> | docker login ghcr.io -u <github user> --password-stdin`. (Or skip GHCR and build on the server with `infra/deploy.sh --build`.)
 4. **Settings.** `cp infra/.env.production.example infra/.env.production && chmod 600 infra/.env.production`, then fill in every `CHANGE-ME`. Generate secrets on the server (`openssl rand -hex 32`). `APP_ORIGIN` must be `https://<DOMAIN>`.
@@ -41,6 +44,11 @@ Run as a non-root deploy user in the `docker` group.
 8. **Starter catalogue** (subjects and departments, attached to no class):
    `docker compose -f infra/docker-compose.prod.yml --env-file infra/.env.production run --rm api node dist/scripts/catalogue.js`.
 9. Backups, the restore drill and the uptime monitor: `docs/ops/backup-restore.md` (BE-9.2) and the go-live checklist in `docs/handover/` (BE-9.5).
+10. **Security checks** (BE-9.4; staging first, then production):
+    - `infra/scripts/check-compose.sh --live`: only Nginx has host ports; Redis needs its password and has AOF and noeviction on.
+    - Headers: scan `https://<DOMAIN>/` and `https://<DOMAIN>/login` with an online scanner (for example securityheaders.com and the Mozilla HTTP Observatory) and record the grades in the BE-9.4 PR.
+    - After a full demo run on staging: `infra/scripts/scan-logs.sh` must print `Clean`.
+    - Load on staging (same VPS size as production): `infra/load/README.md`. Record the row there.
 
 ### Staging (demo server)
 
