@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { EmptyState } from '@/components/empty-state';
+import { HowItWorks } from '@/components/how-it-works';
 import { PageHeader } from '@/components/page-header';
 import { isApiError } from '@/lib/api-client';
 import { apiServer, getAcademicContext } from '@/lib/api-server';
@@ -75,6 +76,31 @@ export default async function ScoreEntryPage({ params, searchParams }: Props) {
         description={`${sheet.className}, ${sheet.term.name} ${sheet.term.sessionName}`}
         context={back}
       />
+      <HowItWorks className="mb-4" title="How score entry works">
+        <ul>
+          <li>
+            Test 1 and Test 2 are out of 20, the exam out of 60. A score outside that is marked and
+            not saved.
+          </li>
+          <li>
+            Scores <strong>save by themselves</strong> as you type. “Saved” and the time show when
+            they have reached the school. If your connection drops, they stay on this phone and are
+            sent when it comes back.
+          </li>
+          <li>
+            A student who missed a test or the exam: press <strong>ABS</strong> on a phone, or type{' '}
+            <strong>a</strong> on a computer.
+          </li>
+          <li>
+            Press Enter to move to the next box. On a phone you see one student at a time; after the
+            exam, Enter goes to the next student.
+          </li>
+          <li>“Show incomplete only” hides students whose three scores are all in.</li>
+          <li>
+            Once results are published, scores are read only. Ask an Admin if one needs correcting.
+          </li>
+        </ul>
+      </HowItWorks>
       <ScoreEntry sheet={sheet} />
     </>
   );

@@ -13,6 +13,7 @@ import { friendlyMessage } from '@/lib/error-messages';
 import { fullName, listName } from '@/lib/names';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { cn } from '@/lib/utils';
+import { HowItWorks } from '@/components/how-it-works';
 import { SaveBar } from '@/components/save-bar';
 import {
   type Draft,
@@ -118,6 +119,27 @@ export function SubjectMatrix({ matrix: initial, save, onDirtyChange }: SubjectM
 
   return (
     <div className="grid gap-4">
+      <HowItWorks title="How subject selection works">
+        <ul>
+          <li>
+            Tick the subjects each student takes this session. A student appears on a subject’s
+            score sheet and report card only if it is ticked here.
+          </li>
+          <li>
+            Subjects under a blue top line are a <strong>choose-one group</strong> (for example
+            Agric or Fishery): a student takes at most one. Two from one group cannot be saved, and
+            a student with none from a group is flagged.
+          </li>
+          <li>
+            “Copy previous session for all” ticks the same subjects as last session for every
+            student who had them. Check the result before saving.
+          </li>
+          <li>
+            Nothing is saved until you press <strong>Save subjects</strong>. Unticking a subject
+            that already has scores asks first, because saving deletes those scores.
+          </li>
+        </ul>
+      </HowItWorks>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-prose text-body text-ink-600">
           Tick each student’s subjects. Groups marked with a blue top line are choose-one.
