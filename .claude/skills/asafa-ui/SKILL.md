@@ -18,7 +18,8 @@ You are building the UI for a Nigerian school's results portal and website. User
 
 - **Tokens only.** Colours, radius, shadow and type come from `src/styles/tokens.css` via Tailwind. No raw hex, no ad-hoc font sizes.
 - **Mobile first at 360 px.** Then 768 and 1280. Tables become stacked cards below 640 px. Touch targets at least 44 px.
-- **One brand colour, no accent (provisional palette, Q27: soft blue).** Use `brand-*` tokens, never hue names. `brand-600` is the brand colour: primary buttons, links, focus, the page-title bar. Text on `brand-50` uses `brand-700` or darker. `brand-500` is for icons and fills, never text. One primary button per screen.
+- **Website pages (`(site)`) use the school's navy and gold instead** (design system, Website): `brand-*` is navy there and `accent-*` (gold, cream) exists only there. Never gold text on white or cream.
+- **Portal: one brand colour, no accent (provisional palette, Q27: soft blue).** Use `brand-*` tokens, never hue names. `brand-600` is the brand colour: primary buttons, links, focus, the page-title bar. Text on `brand-50` uses `brand-700` or darker. `brand-500` is for icons and fills, never text. One primary button per screen.
 - **Surfaces (design system v0.4, from Haneef's references):** portal pages on the grey `canvas`; groups of content in white `Card`s; page header, tabs and `Notice`s directly on the canvas. Login is a centred column on white. Use `PageHeader`, `CardLabel`, `StatTile`, `Notice` and segmented `Tabs` rather than inventing new patterns.
 - **Numbers align.** Scores, totals, averages and positions use `tabular-nums`, right-aligned in tables.
 - **Every data view has four states:** loading (skeleton shaped like the content), empty (one sentence + one action), error (what happened + what to do + retry), success.

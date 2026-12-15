@@ -7,6 +7,15 @@
 - **Open questions:** Q20 (same Admin login, default yes).
 - **Pairs with:** FE-8.
 - **Out of scope reminder:** no online applications, no entrance exam system, no payment (brief §9). Enquiry form only.
+- **Notes from the build (13 Dec 2026, Haneef's decisions in the planning session):**
+  - The website has no CMS or login of its own. Admins and the Super Admin write news in the portal; the website reads `GET /public/news`. SMS announcements (BE-6.4) stay separate from news: they are private texts to parents, while news is public. There is no "also post as news".
+  - The enquiry form keeps the optional `email` field. It is shown to Admins only and never used to send anything (there are no email flows).
+  - Approved web dependencies for FE-8: `react-markdown`, `rehype-sanitize`, `remark-gfm` (pinned).
+  - Revalidation contract for FE-8: `POST {WEB_INTERNAL_URL}/api/revalidate`, header `x-revalidate-secret: {REVALIDATE_SECRET}`, body `{ paths: string[] }` (`revalidateRequestSchema` in `@asafa/shared`). The API sends `/`, `/news`, `/news/<slug>` and `/sitemap.xml` (Home shows the latest posts), after commit, on publish, on unpublish and on an edit to a published post. It is best effort: a failure is logged and the Admin's action still succeeds.
+  - Slugs follow the title until the first publish, then stay fixed so shared links keep working. Publish and unpublish are idempotent. Images are not deleted with a post, because another post may embed the same image.
+  - The image route is `GET /public/files/news/:name` (UUID `.webp` names), the same shape as the existing logo route. Field name `image`.
+  - Enquiries: `classOfInterest` is a class level (`EARLY_YEARS`, `PRIMARY`, `JSS`, `SSS`), not a class name. Bots that fill the honeypot are counted against the rate limit too. The public reply is always `{ received: true }`. The Admin dashboard count is `GET /enquiries?status=NEW&pageSize=1` → `total`.
+  - Audit actions added: `news.created`, `news.updated`, `news.published`, `news.unpublished`, `news.deleted`, `enquiry.statusChanged`. New error code: `NEWS_IS_PUBLISHED` (409 on deleting a published post).
 
 ---
 

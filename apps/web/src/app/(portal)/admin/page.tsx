@@ -1,9 +1,10 @@
-import type { ClassResultsStatus, ResultsOverview } from '@asafa/shared';
+import type { ClassResultsStatus, EnquiryList, ResultsOverview } from '@asafa/shared';
 import { FileSpreadsheet, UserPlus } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Notice } from '@/components/notice';
 import { PageHeader } from '@/components/page-header';
+import { StatTile } from '@/components/stat-tile';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardLabel } from '@/components/ui/card';
 import { termLabel } from '@/lib/academic';
@@ -22,10 +23,14 @@ const STATUS_LINES: { status: ClassResultsStatus; one: string; many: string }[] 
 /**
  * FE-1.2, FE-4.3. Only what an Admin acts on: the current term and the classes whose results
  * need attention. Quick actions appear once their screens exist (Import: FE-3, added;
- * announcements: FE-6, enquiries count: FE-8).
+ * announcements: FE-6; new website enquiries: FE-8, shown only when there are some to call back).
  */
 export default async function AdminHomePage() {
-  const [me, context] = await Promise.all([getCurrentUser(), getAcademicContext()]);
+  const [me, context, newEnquiries] = await Promise.all([
+    getCurrentUser(),
+    getAcademicContext(),
+    countNewEnquiries(),
+  ]);
   const term = termLabel(context);
   const { activeTerm } = context;
   const overview = activeTerm
@@ -127,7 +132,26 @@ export default async function AdminHomePage() {
             ) : null}
           </CardContent>
         </Card>
+
+        {newEnquiries ? (
+          <StatTile
+            label="New enquiries from the website"
+            value={newEnquiries}
+            hint="Families waiting for a call back"
+            href="/admin/enquiries?status=NEW"
+          />
+        ) : null}
       </div>
     </>
   );
+}
+
+/** Enquiries still marked New (FE-8). A failure leaves the tile out, not the whole page. */
+async function countNewEnquiries(): Promise<number> {
+  try {
+    const list = await apiServer<EnquiryList>('/enquiries?status=NEW&pageSize=1');
+    return list.total;
+  } catch {
+    return 0;
+  }
 }

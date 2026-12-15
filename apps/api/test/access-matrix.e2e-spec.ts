@@ -20,7 +20,7 @@ import { api, CSRF, sessionCookieFrom } from './utils/http';
 import { resetDatabase } from './utils/reset-database';
 
 /**
- * ADR-0017 access matrix: every protected BE-1 to BE-7 endpoint as every role. `ok` means the role
+ * ADR-0017 access matrix: every protected BE-1 to BE-8 endpoint as every role. `ok` means the role
  * got past authentication, authorisation and scope (any status but 401/403/404); `403` is a
  * role refusal; `404` is out of scope (never confirm existence); `401` is no session.
  */
@@ -701,10 +701,50 @@ const ROWS: Row[] = [
     expect: ADMINS_ONLY,
   },
 
+  // BE-8 website news and enquiries: Admins and the Super Admin (Q20). Bodies are empty or ids
+  // missing, so Admins get 400 or 404 and nothing changes. Public routes are tested in the news
+  // and enquiries e2e files.
+  { method: 'get', path: () => '/news', expect: ADMINS_ONLY },
+  { method: 'post', path: () => '/news', body: {}, expect: ADMINS_ONLY },
+  { method: 'post', path: () => '/news/images', expect: ADMINS_ONLY },
+  {
+    method: 'get',
+    path: (ids) => `/news/${ids.missing}`,
+    expect: { admin: 404, superAdmin: 404, default: 403 },
+  },
+  {
+    method: 'patch',
+    path: (ids) => `/news/${ids.missing}`,
+    body: { title: 'Matrix' },
+    expect: { admin: 404, superAdmin: 404, default: 403 },
+  },
+  {
+    method: 'post',
+    path: (ids) => `/news/${ids.missing}/publish`,
+    expect: { admin: 404, superAdmin: 404, default: 403 },
+  },
+  {
+    method: 'post',
+    path: (ids) => `/news/${ids.missing}/unpublish`,
+    expect: { admin: 404, superAdmin: 404, default: 403 },
+  },
+  {
+    method: 'delete',
+    path: (ids) => `/news/${ids.missing}`,
+    expect: { admin: 404, superAdmin: 404, default: 403 },
+  },
+  { method: 'get', path: () => '/enquiries', expect: ADMINS_ONLY },
+  {
+    method: 'patch',
+    path: (ids) => `/enquiries/${ids.missing}`,
+    body: { status: 'CLOSED' },
+    expect: { admin: 404, superAdmin: 404, default: 403 },
+  },
+
   { method: 'post', path: () => '/auth/logout', expect: LOGGED_IN },
 ];
 
-describe('access matrix (BE-1 to BE-7)', () => {
+describe('access matrix (BE-1 to BE-8)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let redis: RedisService;
@@ -834,13 +874,14 @@ describe('access matrix (BE-1 to BE-7)', () => {
     }
   });
 
-  it('every BE-1 to BE-7 route is in the matrix', () => {
+  it('every BE-1 to BE-8 route is in the matrix', () => {
     // Keep in step with app.routes.spec.ts: a new route must be added above.
     // BE-5: 2 report card PDFs, 3 job routes, 3 broadsheet routes.
     // BE-6: 5 SMS log routes (retry-failed twice: announcements and results texts differ),
     // resend, publish SMS preview, 4 announcement routes.
     // BE-7: 4 promotion routes, 2 rollover routes, copy assignments.
     // BE-5.4: 2 conduct routes, 7 signature routes.
-    expect(ROWS).toHaveLength(31 + 40 + 10 + 5 + 2 + 4 + 3 + 5 + 2 + 2 + 3 + 3 + 12 + 7 + 9);
+    // BE-8: 8 news routes, 2 enquiry routes.
+    expect(ROWS).toHaveLength(31 + 40 + 10 + 5 + 2 + 4 + 3 + 5 + 2 + 2 + 3 + 3 + 12 + 7 + 9 + 10);
   });
 });

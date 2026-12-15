@@ -1,10 +1,10 @@
 # Design system
 
-Status: **v0.4. Design round approved by Haneef on 4 Dec 2026; the palette and logo stay provisional (Q27, Q16).** Built from the brief (shield logo, mobile first) and, from v0.4, from Haneef's reference screenshots of a school platform (4 Dec 2026, not stored in the repo): light grey canvas with white cards, soft blue, one modern sans-serif (Geist), tall rounded fields, buttons with a darker bottom edge, short brand bar above page titles, segmented tabs, small-capitals card labels, number tiles, banners that link to the fix, and a centred login. Taken as patterns only; their features beyond our scope are not. **Palette:** the brief says navy and gold; Haneef asked for a provisional blue with no accent colour until the school confirms (open question Q27; `#2E73B8` from v0.4). Tokens are named by role (`brand`, `ink`, `line`), so the real palette is a change to `tokens.css` only. Two revision rounds per module are included in the contract (brief §12), so get the foundation right in FE-0.
+Status: **v0.4. Design round approved by Haneef on 4 Dec 2026; the palette and logo stay provisional (Q27, Q16).** Built from the brief (shield logo, mobile first) and, from v0.4, from Haneef's reference screenshots of a school platform (4 Dec 2026, not stored in the repo): light grey canvas with white cards, soft blue, one modern sans-serif (Geist), tall rounded fields, buttons with a darker bottom edge, short brand bar above page titles, segmented tabs, small-capitals card labels, number tiles, banners that link to the fix, and a centred login. Taken as patterns only; their features beyond our scope are not. **Palette:** the brief says navy and gold; Haneef asked for a provisional blue with no accent colour until the school confirms (open question Q27; `#2E73B8` from v0.4). Tokens are named by role (`brand`, `ink`, `line`), so the real palette is a change to `tokens.css` only. **The public website has its own palette from the school's flyer (navy, gold, cream; Haneef, 13 Dec 2026), scoped to the website pages (see Website); the portal keeps the blue.** Two revision rounds per module are included in the contract (brief §12), so get the foundation right in FE-0.
 
 ## Principles
 
-1. **Calm and trustworthy.** This is a school's official record. Restraint over decoration. One brand colour (blue) on white; no second accent. Red, green and amber appear only as status.
+1. **Calm and trustworthy.** This is a school's official record. Restraint over decoration. One brand colour (blue) on white; no second accent in the portal (the public website uses the school's navy with a gold accent, see Website). Red, green and amber appear only as status.
 2. **Built for phones on slow networks.** Every screen works at 360 px wide first, then scales up. Light pages, few requests, skeletons instead of spinners.
 3. **Data is the interface.** Teachers and Admins spend their time in tables and forms. Make those excellent: aligned numbers, clear states, keyboard-friendly, fast.
 4. **Obvious next step.** Each screen has one primary action. Destructive and costly actions (publish, send SMS, revoke) are clearly different and confirmed.
@@ -105,10 +105,15 @@ No component names a colour directly, so nothing else changes.
 **Login and change password**
 - One centred column (max 400 px) on white, on phones and desktop: crest, "Welcome back" (32 px bold), one line under it, fields, a full-width large primary button, then the help line "Forgotten your password? Ask the school office to reset it." (no email, so no reset link).
 
-**Website**
-- **Paused until the school supplies content (Haneef, 4 Dec 2026).** For now the site is a frame (crest, "Portal login") and a "coming soon" home page that points to the portal. FE-8 adds the navigation, the phone menu, "Enquire" and the full footer.
-- White header with a 2 px `--brand-600` rule along the top, crest left, links right, "Enquire" as the primary button.
-- Real photographs (school supplies). Until then: neutral placeholders with `TODO(content)`, not stock photos of other schools.
+**Website** (FE-8, built 14 Dec 2026)
+- **Its own palette, from the school's flyer (Haneef, 13 and 14 Dec 2026):** navy `#0B1A2D`, gold `#CDAD82`, light gold `#E6D3B3`, cream `#F8F1E9`. Navy leads; gold is the accent; white pages. The portal keeps its blue.
+- **How it is scoped:** `apps/web/src/styles/site-theme.css` re-points `--brand-*` to a navy scale and adds `--accent-*` (gold and cream) inside `[data-theme='site']`, which `SiteShell` sets. Shared components (buttons, links, focus ring) turn navy on the website with no code change. `SITE_THEME_COLOUR` in `config/brand.ts` is the website's browser bar colour. `tokens.test.ts` checks the website palette against the same pairs as the portal, plus the gold pairs.
+- **Gold rules:** gold (`accent-500`) is a fill: the one "Enquire" button per view (navy text on gold), thin rules, journey-line marks, the motto on navy. Never gold text on white or cream, never white text on gold. Gold-toned text on light surfaces uses `accent-800`.
+- **Cream** (`accent-50`) tints one or two section bands per page, never the whole page background (cream pages read as generated design, see "Avoid").
+- **One family:** Geist, as in the portal. No serif.
+- White header with a 4 px navy rule along the top: the school's logo from Settings (or the placeholder crest), the name, links, "Portal login" as a text link and "Enquire" in gold. On phones and tablets the links open in a sheet. Navy footer with the address, phones, WhatsApp, email and links.
+- Copy lives in one file, `apps/web/src/content/site.ts`. The school's name, motto, address and main phone come from Settings.
+- Real photographs (school supplies). Until then: no stock photos of other schools; the home page shows the crest and Qur'an 20:114 on cream where the photograph will go (`TODO(content)`).
 
 ## Components and patterns
 

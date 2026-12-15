@@ -3,7 +3,9 @@
  * approval (3 Dec 2026); `term.activated`, `enrollment.changed` and `classSubjects.changed`
  * for BE-2 (4 Dec 2026); `results.editWindow.granted` for BE-4.5 (4 Dec 2026);
  * `parentLink.resent` for BE-6.2 (5 Dec 2026); `promotion.applied` for BE-7.2 (5 Dec 2026);
- * `conduct.changed` and `signature.changed` for the school's report card template (13 Dec 2026).
+ * `conduct.changed` and `signature.changed` for the school's report card template (13 Dec 2026);
+ * `news.created`, `news.updated`, `news.published`, `news.unpublished`, `news.deleted` and
+ * `enquiry.statusChanged` for BE-8 (13 Dec 2026).
  * Feature phases
  * use only these strings.
  */
@@ -43,6 +45,12 @@ export const AuditAction = {
   IMPORT_COMMITTED: 'import.committed',
   EXPORT_DOWNLOADED: 'export.downloaded',
   SETTINGS_CHANGED: 'settings.changed',
+  NEWS_CREATED: 'news.created',
+  NEWS_UPDATED: 'news.updated',
+  NEWS_PUBLISHED: 'news.published',
+  NEWS_UNPUBLISHED: 'news.unpublished',
+  NEWS_DELETED: 'news.deleted',
+  ENQUIRY_STATUS_CHANGED: 'enquiry.statusChanged',
 } as const;
 
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
@@ -69,6 +77,8 @@ export const AuditEntity = {
   ANNOUNCEMENT: 'Announcement',
   PROMOTION_DECISION: 'PromotionDecision',
   ACADEMIC_SESSION: 'AcademicSession',
+  NEWS_POST: 'NewsPost',
+  ENQUIRY: 'Enquiry',
 } as const;
 
 export type AuditEntity = (typeof AuditEntity)[keyof typeof AuditEntity];

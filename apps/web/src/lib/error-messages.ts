@@ -58,6 +58,7 @@ const MESSAGES: Record<ErrorCode | ClientErrorCode, string> = {
   PROMOTION_APPLIED: 'The rollover has already applied this decision, so it cannot change.',
   PROMOTION_DECISIONS_MISSING: 'Some students have no decision yet. Record them all first.',
   ROLLOVER_CONFLICT: 'Some students need attention before the rollover. Check the preview.',
+  NEWS_IS_PUBLISHED: 'Unpublish this post before deleting it.',
   IDEMPOTENCY_KEY_REQUIRED: 'Something went wrong on our side. Refresh the page and try again.',
   IDEMPOTENCY_KEY_REUSED: 'This page is out of date. Refresh it and try again.',
   NETWORK_ERROR: 'Could not reach the server. Check your internet connection and try again.',

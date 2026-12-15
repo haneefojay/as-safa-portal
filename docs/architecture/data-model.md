@@ -65,5 +65,5 @@ Conventions: UUID primary keys (`id`), `createdAt` and `updatedAt` on every tabl
 
 | Table | Key columns | Notes |
 |---|---|---|
-| **NewsPost** | `title`, `slug` unique, `excerpt`, `body` (Markdown), `coverImageKey?`, `status` (DRAFT, PUBLISHED), `publishedAt?`, `authorId` | |
-| **Enquiry** | `parentName`, `phone`, `email?`, `childName?`, `classOfInterest?`, `message`, `status` (NEW, CONTACTED, CLOSED), `ip` (hashed) | Retain 12 months, then delete (maintenance job) |
+| **NewsPost** | `title`, `slug` unique, `excerpt`, `body` (Markdown), `coverImageKey?`, `status` (DRAFT, PUBLISHED), `publishedAt?`, `authorId` | Added in BE-8 (migration `be8_news_and_enquiries`). The slug follows the title until the first publish, then never changes. `publishedAt` is set on the first publish and kept on unpublish. `coverImageKey` is `public/news/<uuid>.webp`. Index (`status`, `publishedAt`) |
+| **Enquiry** | `parentName`, `phone` (E.164), `email?`, `childName?`, `classOfInterest?` (a class level), `message`, `status` (NEW, CONTACTED, CLOSED), `ipHash` | Added in BE-8. `ipHash` is an HMAC-SHA256 of the IP (keyed, so it cannot be reversed by trying every address). `email` is optional and never used to send anything (Haneef, 13 Dec 2026). Retain 12 months, then delete (daily `enquiries.expire` maintenance job) |

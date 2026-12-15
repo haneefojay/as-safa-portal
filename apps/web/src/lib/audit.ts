@@ -43,6 +43,12 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   [A.IMPORT_COMMITTED]: 'Import completed',
   [A.EXPORT_DOWNLOADED]: 'Export downloaded',
   [A.SETTINGS_CHANGED]: 'Settings changed',
+  [A.NEWS_CREATED]: 'News post created',
+  [A.NEWS_UPDATED]: 'News post edited',
+  [A.NEWS_PUBLISHED]: 'News post published',
+  [A.NEWS_UNPUBLISHED]: 'News post unpublished',
+  [A.NEWS_DELETED]: 'News post deleted',
+  [A.ENQUIRY_STATUS_CHANGED]: 'Enquiry status changed',
 };
 
 export function auditActionLabel(action: string): string {

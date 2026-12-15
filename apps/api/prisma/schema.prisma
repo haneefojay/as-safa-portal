@@ -52,6 +52,7 @@ model User {
   publicationsUnpublished     ResultPublication[] @relation("PublicationUnpublishedBy")
   announcements               Announcement[]
   promotionDecisions          PromotionDecision[]
+  newsPosts                   NewsPost[]
 
   @@index([role, status])
 }
@@ -722,4 +723,61 @@ model PromotionDecision {
   decidedBy  User         @relation(fields: [decidedById], references: [id], onDelete: Restrict)
 
   @@index([nextClassId])
+}
+
+// ------------------------------------------------------------------ BE-8 website content
+
+enum NewsStatus {
+  DRAFT
+  PUBLISHED
+}
+
+/// A website news post, written by Admins in the portal (Q20). `body` is raw Markdown, rendered
+/// and sanitised by the web app. The slug follows the title until the first publish, then never
+/// changes, so shared links keep working. `publishedAt` is set on the first publish and kept.
+model NewsPost {
+  id            String     @id @default(uuid()) @db.Uuid
+  title         String
+  slug          String     @unique
+  excerpt       String
+  body          String
+  /// `public/news/<uuid>.webp` (ADR-0018), from `POST /news/images`.
+  coverImageKey String?
+  status        NewsStatus @default(DRAFT)
+  publishedAt   DateTime?  @db.Timestamptz(3)
+  authorId      String     @db.Uuid
+  createdAt     DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime   @updatedAt @db.Timestamptz(3)
+
+  author User @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([status, publishedAt])
+  @@index([authorId])
+}
+
+enum EnquiryStatus {
+  NEW
+  CONTACTED
+  CLOSED
+}
+
+/// An admissions enquiry from the public website form (BE-8.2). Personal data of a member of the
+/// public: deleted 12 months after `createdAt` by the maintenance job. The IP is kept only as a
+/// sha256 hash. `email` is optional and never used to send anything (Haneef, 13 Dec 2026).
+model Enquiry {
+  id              String        @id @default(uuid()) @db.Uuid
+  parentName      String
+  /// E.164
+  phone           String
+  email           String?
+  childName       String?
+  classOfInterest String?
+  message         String
+  status          EnquiryStatus @default(NEW)
+  ipHash          String
+  createdAt       DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @db.Timestamptz(3)
+
+  @@index([status, createdAt])
+  @@index([createdAt])
 }
