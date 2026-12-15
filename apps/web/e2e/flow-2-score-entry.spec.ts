@@ -47,7 +47,7 @@ test('A teacher enters scores, which save as they type and survive a reload', as
     // One student per card: Test 1, then Test 2 marked absent, then the exam.
     await page.getByLabel('Test 1 (out of 20)').fill('14');
     // ABS is a toggle: switch it off first if an earlier run left it on, then on.
-    const absent = page.getByRole('button', { name: 'Test 2 absent' });
+    const absent = page.getByRole('button', { name: 'Test 2 ABS (absent)' });
     if ((await absent.getAttribute('aria-pressed')) === 'true') await absent.click();
     await expect(absent).toHaveAttribute('aria-pressed', 'false');
     await absent.click();
@@ -75,7 +75,7 @@ test('A teacher enters scores, which save as they type and survive a reload', as
   if (project === 'phone') {
     await expect(page.getByLabel('Test 1 (out of 20)')).toHaveValue('14');
     await expect(page.getByLabel('Exam (out of 60)')).toHaveValue(exam);
-    await expect(page.getByRole('button', { name: 'Test 2 absent' })).toHaveAttribute(
+    await expect(page.getByRole('button', { name: 'Test 2 ABS (absent)' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );

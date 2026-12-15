@@ -2,7 +2,7 @@
 
 import { X } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
-import type * as React from 'react';
+import * as React from 'react';
 import { cn } from '@/lib/utils';
 
 export const Dialog = DialogPrimitive.Root;
@@ -33,13 +33,20 @@ type DialogContentProps = React.ComponentProps<typeof DialogPrimitive.Content> &
 
 /**
  * Centred on desktop; a bottom sheet on phones, so the on-screen keyboard and thumbs reach it.
+ *
+ * Closing returns focus to whatever had it when the dialog opened. Radix only does this for a
+ * `DialogTrigger`; most dialogs here are opened from a plain button through `open`, and keyboard
+ * users were dropped at the top of the page (FE-9.1).
  */
 export function DialogContent({
   className,
   children,
   hideClose = false,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: DialogContentProps) {
+  const openerRef = React.useRef<HTMLElement | null>(null);
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -52,6 +59,19 @@ export function DialogContent({
           'data-[state=closed]:animate-out data-[state=closed]:fade-out-0 sm:data-[state=open]:slide-in-from-bottom-0 sm:data-[state=open]:zoom-in-95',
           className,
         )}
+        onOpenAutoFocus={(event) => {
+          // Still the opener: Radix moves focus into the dialog after this.
+          openerRef.current =
+            document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          onOpenAutoFocus?.(event);
+        }}
+        onCloseAutoFocus={(event) => {
+          onCloseAutoFocus?.(event);
+          const opener = openerRef.current;
+          if (event.defaultPrevented || !opener?.isConnected || opener === document.body) return;
+          event.preventDefault();
+          opener.focus();
+        }}
         {...props}
       >
         {children}

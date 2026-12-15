@@ -40,6 +40,7 @@
   "devDependencies": {
     "@asafa/eslint-config": "workspace:*",
     "@asafa/tsconfig": "workspace:*",
+    "@axe-core/playwright": "4.14.1",
     "@next/env": "16.5.0",
     "@playwright/test": "1.65.2",
     "@tailwindcss/postcss": "4.3.5",

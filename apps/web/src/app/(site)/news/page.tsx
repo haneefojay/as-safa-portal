@@ -36,7 +36,7 @@ export default async function NewsPage({ searchParams }: NewsPageProps) {
         ) : (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {news.items.map((post) => (
-              <NewsCard key={post.slug} post={post} />
+              <NewsCard key={post.slug} post={post} headingLevel={2} />
             ))}
           </div>
         )}

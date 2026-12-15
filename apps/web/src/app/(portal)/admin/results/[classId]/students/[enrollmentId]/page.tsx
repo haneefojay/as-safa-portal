@@ -66,6 +66,10 @@ export default async function ReportCardPreviewPage({ params, searchParams }: Pr
 
   return (
     <div className="mx-auto grid max-w-4xl gap-4">
+      {/* The card's own title is an h2; this names the page for screen readers. */}
+      <h1 className="sr-only">
+        Report card, {card.student.otherNames} {card.student.surname}
+      </h1>
       <nav
         aria-label="Report cards in this class"
         data-print-hide

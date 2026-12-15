@@ -34,12 +34,13 @@ export function Avatar({ name, className }: { name: string; className?: string }
   return (
     <span
       aria-hidden="true"
+      data-initials={initials(name)}
       className={cn(
-        'inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-100 text-small font-semibold text-brand-800',
+        'inline-flex size-9 before:content-[attr(data-initials)] shrink-0 items-center justify-center rounded-full bg-brand-100 text-small font-semibold text-brand-800',
         className,
       )}
     >
-      {initials(name)}
+      {/* Drawn from CSS content so the initials stay a picture: the menu's name is the full name. */}
     </span>
   );
 }
