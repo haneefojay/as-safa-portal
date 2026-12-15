@@ -153,6 +153,10 @@ jobs:
       - name: Build API and web
         run: pnpm turbo run build --filter=@asafa/api --filter=@asafa/web
 
+      - name: Bundle budget
+        # FE-9.2: first-load JavaScript per route, from the build above (see the script; Q32).
+        run: pnpm --filter @asafa/web check:bundle
+
       - name: Migrate and seed
         env:
           # The seed writes sample signatures here; the API below serves the same folder.

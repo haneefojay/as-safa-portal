@@ -1,8 +1,15 @@
-import { parsePhoneNumberFromString } from 'libphonenumber-js/mobile';
+import { parsePhoneNumberFromString as parseWithMetadata } from 'libphonenumber-js/core';
+import { NG_MOBILE_METADATA } from './ng-phone-metadata.js';
+
+/** libphonenumber-js with Nigeria's mobile metadata only (see scripts/ng-phone-metadata.mjs). */
+function parsePhoneNumberFromString(text: string, country: 'NG') {
+  return parseWithMetadata(text, country, NG_MOBILE_METADATA);
+}
 
 /**
  * Nigerian mobile numbers only (ADR-0004). The `mobile` metadata treats landlines as
- * invalid, which is what we want: SMS needs a mobile number.
+ * invalid, which is what we want: SMS needs a mobile number. Only Nigeria's metadata is loaded,
+ * so the browser does not download every country's (FE-9.2).
  *
  * Accepts `08031234567`, `8031234567`, `2348031234567`, `+234 803 123 4567`,
  * `0803-123-4567` and returns E.164 (`+2348031234567`), or `null` if not a valid

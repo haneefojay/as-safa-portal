@@ -25,6 +25,13 @@ const nextConfig: NextConfig = {
   // `*.dev.tsx` pages (the /dev/* design pages) exist only outside production builds.
   pageExtensions: isProduction ? ['tsx', 'ts'] : ['dev.tsx', 'tsx', 'ts'],
   transpilePackages: ['@asafa/shared'],
+  // The browser gets @asafa/shared from its ES module build (dist/esm), not the CommonJS one the
+  // API uses: CommonJS cannot be tree-shaken, and every page carried all of it (every schema, the
+  // phone library and the common-password list) whatever it imported (FE-9.2).
+  // Production builds only: `next dev` keeps the CommonJS build, which `pnpm dev` rebuilds on save.
+  turbopack: isProduction
+    ? { resolveAlias: { '@asafa/shared': '../../packages/shared/dist/esm/index.js' } }
+    : {},
   headers() {
     return Promise.resolve([
       // BE-9.4: the usual headers, for wherever the app runs (Nginx sets the same in production

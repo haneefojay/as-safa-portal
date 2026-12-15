@@ -8,13 +8,6 @@ import { Role } from '../roles.js';
 
 export const roleSchema = z.enum(Role);
 
-export const loginRequestSchema = z.object({
-  loginId: z.string().trim().min(1, 'Enter your Login ID.').max(100),
-  // No rules beyond presence: the user may still have a 6-character generated password.
-  password: z.string().min(1, 'Enter your password.').max(200),
-});
-export type LoginRequest = z.infer<typeof loginRequestSchema>;
-
 /**
  * Change password (first login and later). Rules that need the user's Login ID or the current
  * password are checked by the API with `newPasswordProblems()`; the web form can call it too.
