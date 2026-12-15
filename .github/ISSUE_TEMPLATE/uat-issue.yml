@@ -1,0 +1,77 @@
+name: UAT issue
+description: Something found while the school tests the portal or the website
+title: '[UAT] '
+labels: ['uat']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One problem per issue. Do not paste passwords, parent results links or full phone
+        numbers: write "a student in JSS2" or "the parent's number" instead.
+  - type: input
+    id: screen
+    attributes:
+      label: Screen
+      description: The page title or the address in the browser
+      placeholder: Results › JSS2, or /teacher/scores/...
+    validations:
+      required: true
+  - type: dropdown
+    id: role
+    attributes:
+      label: Logged in as
+      options:
+        - Super Admin
+        - Admin
+        - Teacher
+        - Student
+        - Parent (results link from the SMS)
+        - Website visitor (not logged in)
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Phone or computer, and browser
+      placeholder: Tecno Spark 10, Chrome / Office laptop, Edge
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What you did
+      description: Step by step, so someone else can do the same
+      placeholder: |
+        1. Opened Results and chose JSS2
+        2. Pressed Publish results
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead
+      description: Include any message on the screen, word for word
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: How bad is it?
+      options:
+        - Blocker - I cannot continue
+        - Major - wrong result, wrong data, or a feature does not work
+        - Minor - it works but is awkward or confusing
+        - Cosmetic - it looks wrong
+    validations:
+      required: true
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot
+      description: Drag a screenshot here if you can. Crop out passwords and phone numbers.
