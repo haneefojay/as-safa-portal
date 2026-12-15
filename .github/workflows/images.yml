@@ -1,0 +1,71 @@
+name: Images
+
+# BE-9.1: build the production images on every push to main and push them to GHCR, tagged with
+# the commit (sha-<short sha>) and `latest`. The server pulls them with infra/deploy.sh.
+#
+# The web image pre-renders the website with the public origin baked in, so set the repository
+# variable APP_ORIGIN (Settings → Secrets and variables → Actions → Variables) to the production
+# origin, for example https://asafaacademy.sch.ng. Until then the placeholder below is used and
+# the website's canonical links are wrong until each page revalidates. Staging builds its own
+# images on the server with `infra/deploy.sh --build`.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    name: Build and push ${{ matrix.app }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [api, web]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Image name and tags
+        id: meta
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}-${{ matrix.app }}"
+          short="${GITHUB_SHA::7}"
+          {
+            echo "image=$image"
+            echo "short=$short"
+            echo "tags=$image:sha-$short,$image:latest"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/${{ matrix.app }}/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          build-args: |
+            APP_VERSION=sha-${{ steps.meta.outputs.short }}
+            APP_ORIGIN=${{ vars.APP_ORIGIN || 'https://example.invalid' }}
+            NEXT_PUBLIC_APP_NAME=${{ vars.NEXT_PUBLIC_APP_NAME || 'As-Safa Academy' }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.app }}

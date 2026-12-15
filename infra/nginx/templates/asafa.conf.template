@@ -1,0 +1,82 @@
+# Site config. The nginx image fills ${DOMAIN} and ${EXTRA_DOMAINS} from the environment at start.
+
+# Port 80: Let's Encrypt challenges, the container health check, and a redirect to HTTPS.
+server {
+  listen 80 default_server;
+  server_name ${DOMAIN} ${EXTRA_DOMAINS};
+
+  location /.well-known/acme-challenge/ {
+    root /var/www/certbot;
+  }
+
+  location = /nginx-health {
+    access_log off;
+    return 200 "ok\n";
+  }
+
+  location / {
+    return 301 https://$host$request_uri;
+  }
+}
+
+server {
+  listen 443 ssl default_server;
+  http2 on;
+  server_name ${DOMAIN} ${EXTRA_DOMAINS};
+
+  ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  ssl_prefer_server_ciphers off;
+  ssl_session_cache shared:SSL:10m;
+  ssl_session_timeout 1d;
+
+  include /etc/nginx/snippets/security-headers.conf;
+  add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+  # API (NestJS). Swagger stays off in production (ENABLE_API_DOCS=false).
+  location /api/ {
+    include /etc/nginx/snippets/proxy.conf;
+    proxy_pass http://api;
+  }
+
+  location = /api/v1/auth/login {
+    limit_req zone=login burst=20 nodelay;
+    include /etc/nginx/snippets/proxy.conf;
+    proxy_pass http://api;
+  }
+
+  # Next.js's internal revalidation endpoint is for the API only (container network).
+  location /api/revalidate {
+    return 404;
+  }
+
+  # Parent results page (ADR-0014): no referrer, not indexed, not cached by shared caches.
+  location /r/ {
+    limit_req zone=parent burst=40 nodelay;
+    # Next.js sets the same three headers (next.config.ts); send each once.
+    proxy_hide_header Referrer-Policy;
+    proxy_hide_header X-Robots-Tag;
+    proxy_hide_header Cache-Control;
+    include /etc/nginx/snippets/security-headers.conf;
+    add_header Referrer-Policy "no-referrer" always;
+    add_header X-Robots-Tag "noindex, nofollow" always;
+    add_header Cache-Control "private, no-store" always;
+    include /etc/nginx/snippets/proxy.conf;
+    proxy_pass http://web;
+  }
+
+  # Hashed build assets never change: cache them for a year.
+  location /_next/static/ {
+    include /etc/nginx/snippets/security-headers.conf;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Cache-Control "public, max-age=31536000, immutable" always;
+    include /etc/nginx/snippets/proxy.conf;
+    proxy_pass http://web;
+  }
+
+  location / {
+    include /etc/nginx/snippets/proxy.conf;
+    proxy_pass http://web;
+  }
+}
