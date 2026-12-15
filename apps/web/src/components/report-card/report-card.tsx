@@ -87,7 +87,8 @@ function Signature({ image, label }: { image: string | null; label: string }) {
 /**
  * The report card, laid out to the school's template (13 Dec 2026), from the view model. A
  * server component with no client JavaScript, so it also works on the parent page without JS.
- * Values the school hides by setting arrive as null with `show.*` false and are left out.
+ * Values the school hides by setting arrive as null with `show.*` false and are left out. The
+ * student's photo, when the school shows photos and one is on file, sits beside their details.
  * On phones the subject table becomes one compact block per subject; print is always the table.
  */
 export function ReportCard({ card, draft, compact = false, className }: ReportCardProps) {
@@ -155,30 +156,49 @@ export function ReportCard({ card, draft, compact = false, className }: ReportCa
         </div>
       </header>
 
-      <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 text-small sm:grid-cols-6 print:mt-3 print:grid-cols-6">
-        <div className="col-span-2">
-          <dt className="text-ink-600">Student’s name</dt>
-          <dd className="text-body font-semibold">{reportCardName(card.student)}</dd>
-        </div>
-        {card.student.admissionNumber ? (
-          <div>
-            <dt className="text-ink-600">Admission Number</dt>
-            <dd className="font-semibold tabular-nums">{card.student.admissionNumber}</dd>
+      <div className="mt-4 flex items-start gap-4 print:mt-3">
+        <dl
+          className={cn(
+            'grid min-w-0 flex-1 grid-cols-2 gap-x-6 gap-y-2 text-small',
+            // Beside a photo the details take two rows, as on the PDF, so the photo has room.
+            card.photo ? 'sm:grid-cols-4 print:grid-cols-4' : 'sm:grid-cols-6 print:grid-cols-6',
+          )}
+        >
+          <div className="col-span-2">
+            <dt className="text-ink-600">Student’s name</dt>
+            <dd className="text-body font-semibold">{reportCardName(card.student)}</dd>
           </div>
+          {card.student.admissionNumber ? (
+            <div>
+              <dt className="text-ink-600">Admission Number</dt>
+              <dd className="font-semibold tabular-nums">{card.student.admissionNumber}</dd>
+            </div>
+          ) : null}
+          <div>
+            <dt className="text-ink-600">Class</dt>
+            <dd className="font-semibold">{card.class.name}</dd>
+          </div>
+          <div>
+            <dt className="text-ink-600">Session</dt>
+            <dd className="font-semibold tabular-nums">{card.term.sessionName}</dd>
+          </div>
+          <div>
+            <dt className="text-ink-600">Term</dt>
+            <dd className="font-semibold">{card.term.name}</dd>
+          </div>
+        </dl>
+        {card.photo ? (
+          // An inline data URI, made when the card is shown (ADR-0023): next/image adds nothing.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={card.photo}
+            alt={`Photo of ${card.student.otherNames} ${card.student.surname}`}
+            width={72}
+            height={96}
+            className="h-20 w-15 shrink-0 rounded-sm border border-line object-cover sm:h-24 sm:w-18 print:h-20 print:w-15 print:border-black/60"
+          />
         ) : null}
-        <div>
-          <dt className="text-ink-600">Class</dt>
-          <dd className="font-semibold">{card.class.name}</dd>
-        </div>
-        <div>
-          <dt className="text-ink-600">Session</dt>
-          <dd className="font-semibold tabular-nums">{card.term.sessionName}</dd>
-        </div>
-        <div>
-          <dt className="text-ink-600">Term</dt>
-          <dd className="font-semibold">{card.term.name}</dd>
-        </div>
-      </dl>
+      </div>
 
       {/* Subject table: tablet, desktop and print. */}
       <table className="mt-5 hidden w-full border-collapse text-small sm:table print:mt-3 print:table">

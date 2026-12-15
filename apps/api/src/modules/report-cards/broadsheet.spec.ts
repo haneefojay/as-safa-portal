@@ -15,6 +15,7 @@ const student = (n: number, subjectIds: string[], lastName: string) => ({
   firstName: 'Aisha',
   middleName: n === 1 ? 'Oluwaseun' : null,
   lastName,
+  photoKey: null,
   subjectIds,
 });
 

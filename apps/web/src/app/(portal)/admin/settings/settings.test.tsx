@@ -99,6 +99,26 @@ describe('ReportCardSettings', () => {
     await waitFor(() => expect(position).not.toBeChecked());
   });
 
+  it('has student photos off by default and turns them on (ADR-0023)', async () => {
+    const user = userEvent.setup();
+    const patch = vi
+      .spyOn(apiClient, 'patch')
+      .mockResolvedValueOnce({ ...settings, 'reportCard.showPhoto': true });
+    render(
+      <ReportCardSettings
+        settings={settings}
+        headSignature={noSignature}
+        onDirtyChange={vi.fn()}
+      />,
+    );
+    const photos = screen.getByRole('switch', { name: 'Student photos' });
+    expect(photos).not.toBeChecked();
+    expect(photos).toHaveAccessibleDescription(/Students without a photo print as before/);
+    await user.click(photos);
+    await waitFor(() => expect(photos).toBeChecked());
+    expect(patch).toHaveBeenCalledWith('/settings', { 'reportCard.showPhoto': true });
+  });
+
   it('edits the suggested comments and saves the trimmed list', async () => {
     const user = userEvent.setup();
     const onDirtyChange = vi.fn();

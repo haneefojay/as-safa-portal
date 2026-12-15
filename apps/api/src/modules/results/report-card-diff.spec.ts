@@ -89,6 +89,7 @@ function card(overrides: {
       classTeacher: { name: 'Fatimah Adewale', image: overrides.signature ?? null },
       head: { title: 'Head Teacher', image: null },
     },
+    photo: null,
     show: { position: true, classAverage: true, grade: true },
     generatedAt: overrides.generatedAt ?? '2026-12-01T10:00:00.000Z',
     publication: { version: 1, publishedAt: '2026-12-01T10:00:00.000Z' },

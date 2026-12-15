@@ -89,6 +89,8 @@ Open **How subject selection works** on the page for a short reminder.
 
 Search the **Students** list by name, Student ID or Admission Number. Open a student to see their record, **Edit details**, or **Reset password**. A reset shows a new one-time password in the same way.
 
+To add a photo, open the student and choose **Add photo** (JPEG, PNG or WebP, up to 3 MB). A clear, front-facing passport-style photo prints best. Photos are optional. They appear on report cards only when **Student photos** is turned on in **Settings**, **Report card**. To take one student's photo off their report cards, choose **Remove** on their profile; it disappears from every report card at once, published ones included.
+
 ### Adding many students or teachers at once
 
 ![The imports page](images/admin-import.jpg)
@@ -123,6 +125,8 @@ Open **How publishing works** on the class page for a short reminder.
 3. Choose **Preview report cards** to look at a few report cards before anyone else sees them.
 4. Choose **Publish results**. Tick **Text parents** to send each parent one text with a link to their child's results. The dialog shows how many texts and roughly how many SMS units will be used **before** anything is sent.
 5. Confirm. Students can now see their report cards, teachers can no longer change scores, and the texts go out.
+
+When **Student photos** is on, the class page also lists students who have no photo yet. This never stops publishing. A photo added later appears on the student's report card straight away, even after publishing.
 
 ![A report card](images/admin-report-card.jpg)
 
@@ -181,7 +185,7 @@ After Third Term results are published:
 **Settings** has five tabs:
 
 - **School**: the school's name, tagline, motto, address and phone number, shown on report cards and the login page.
-- **Report card**: what the report card shows, the head of school's title, and their signature. Results cannot be published until the signature is saved.
+- **Report card**: what the report card shows, the head of school's title, and their signature. Results cannot be published until the signature is saved. **Student photos** is off until you turn it on. When it is on, every report card shows the student's photo, where they have one, including on the page parents open from their text. Check that the school is happy to share photos with parents this way before turning it on.
 - **Grading**: the grade bands and their remarks, and suggested comments.
 - **SMS**: the wording of results texts (when results are published, and when they are corrected) and the parent results page.
 - **Data export**: downloads every student, teacher, class, result and comment as Excel files in one zip. Use it for the school's own records. The download is available for 24 hours, and it holds students' personal data, so keep it somewhere safe and delete copies you no longer need.

@@ -27,6 +27,11 @@ const CONTENT_BOTTOM = A4.height - MARGIN - FOOTER_HEIGHT;
 const CREST = { size: 56 };
 const TITLE_BLOCK_WIDTH = 170;
 const STUDENT_BLOCK = { rowHeight: 26, padding: 8, labelFont: 7, valueFont: 10, minFont: 8 };
+/**
+ * The student's photo (ADR-0023), at the right end of the student block: passport proportions
+ * (3:4), about 19 x 25 mm. Only when the card carries one; otherwise the block is unchanged.
+ */
+const PHOTO = { width: 54, height: 72, inset: 4, gap: 10 };
 const GAP = 10;
 
 /**
@@ -342,7 +347,18 @@ function fitText(
   doc.text(text, x, y, { width, lineBreak: false, align });
 }
 
-/** Name, Admission Number, Class; Session, Term. The term is text, never checkboxes. */
+/** The card's photo as JPEG bytes (the only format it is made in), or null. */
+function photoBytes(card: ReportCard): Buffer | null {
+  const data = imageBuffer(card.photo);
+  const isJpeg =
+    data && data.length > 3 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff;
+  return isJpeg ? data : null;
+}
+
+/**
+ * Name, Admission Number, Class; Session, Term. The term is text, never checkboxes. With a
+ * photo, the fields share the width left of it and the block grows to the photo's height.
+ */
 function drawStudentBlock(doc: Doc, card: ReportCard, top: number): number {
   const rows: [string, string, number][][] = [
     [
@@ -355,15 +371,19 @@ function drawStudentBlock(doc: Doc, card: ReportCard, top: number): number {
       ['Term', card.term.name, 1],
     ],
   ];
-  const height = rows.length * STUDENT_BLOCK.rowHeight + STUDENT_BLOCK.padding;
+  const photo = photoBytes(card);
+  const fieldsHeight = rows.length * STUDENT_BLOCK.rowHeight + STUDENT_BLOCK.padding;
+  const height = photo ? Math.max(fieldsHeight, PHOTO.height + PHOTO.inset * 2) : fieldsHeight;
+  /** The fields sit in the middle of a block made taller by the photo. */
+  const fieldsTop = top + (height - fieldsHeight) / 2;
   box(doc, MARGIN, top, CONTENT_WIDTH, height);
-  const inner = CONTENT_WIDTH - STUDENT_BLOCK.padding * 2;
+  const inner = CONTENT_WIDTH - STUDENT_BLOCK.padding * 2 - (photo ? PHOTO.width + PHOTO.gap : 0);
   const colWidth = inner / 4;
   rows.forEach((fields, row) => {
     let col = 0;
     for (const [label, value, span] of fields) {
       const x = MARGIN + STUDENT_BLOCK.padding + col * colWidth;
-      const y = top + STUDENT_BLOCK.padding / 2 + 3 + row * STUDENT_BLOCK.rowHeight;
+      const y = fieldsTop + STUDENT_BLOCK.padding / 2 + 3 + row * STUDENT_BLOCK.rowHeight;
       const width = colWidth * span - 8;
       doc
         .font(FONTS.body)
@@ -384,6 +404,20 @@ function drawStudentBlock(doc: Doc, card: ReportCard, top: number): number {
       col += span;
     }
   });
+  if (photo) {
+    const x = MARGIN + CONTENT_WIDTH - PHOTO.inset - PHOTO.width;
+    const y = top + (height - PHOTO.height) / 2;
+    try {
+      doc.image(photo, x, y, {
+        cover: [PHOTO.width, PHOTO.height],
+        align: 'center',
+        valign: 'center',
+      });
+    } catch {
+      // A damaged image must not stop a report card printing; the frame stays empty.
+    }
+    doc.rect(x, y, PHOTO.width, PHOTO.height).lineWidth(0.6).strokeColor(COLOR.line).stroke();
+  }
   return top + height + GAP;
 }
 

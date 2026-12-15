@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { aishaCard, aishaPublicCard, manySubjectsCard } from './fixtures';
+import { aishaCard, aishaPublicCard, manySubjectsCard, TINY_JPEG } from './fixtures';
 import { ReportCard } from './report-card';
 
 const table = () => screen.getByRole('table', { name: 'Subjects and scores' });
@@ -165,5 +165,21 @@ describe('ReportCard', () => {
     );
     expect(screen.queryByRole('region', { name: /Affective domain/ })).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Attendance (days)' })).toBeInTheDocument();
+  });
+
+  it('shows the student photo beside their details when the card has one (ADR-0023)', () => {
+    render(<ReportCard card={aishaCard({ photo: TINY_JPEG })} />);
+    const photo = screen.getByRole('img', { name: 'Photo of Aisha Zainab Bello' });
+    expect(photo).toHaveAttribute('src', TINY_JPEG);
+  });
+
+  it('keeps today’s layout with no photo box when there is none', () => {
+    render(<ReportCard card={aishaCard()} />);
+    expect(screen.queryByRole('img', { name: /^Photo of/ })).not.toBeInTheDocument();
+  });
+
+  it('shows the photo on the parent page card too', () => {
+    render(<ReportCard card={{ ...aishaPublicCard(), photo: TINY_JPEG }} compact />);
+    expect(screen.getByRole('img', { name: 'Photo of Aisha Zainab Bello' })).toBeInTheDocument();
   });
 });

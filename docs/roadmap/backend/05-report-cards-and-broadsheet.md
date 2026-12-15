@@ -77,6 +77,19 @@ Added 13 Dec 2026, when the school's template arrived (Q7, Q8, Q9, Q31; ADR-0021
 
 **Tests:** `test/report-card-template.e2e-spec.ts` (conduct CRUD, scope, audit, lock; signature roles, validation, audit; each blocker; forced publish freezes signatures); unit tests for subject positions, the diff, `upgradeReportCard` and the renderer.
 
+## BE-5.5 Student photos on report cards
+
+Added 15 Dec 2026, at the school's request (ADR-0023). No new routes, no migration.
+
+**Rules**
+- Setting `reportCard.showPhoto`, default `false`.
+- The report card view model gains `photo` (a JPEG data URI or null). `ReportCardService.withPhoto()` adds it when the card is shown: the Admin card and PDF, the student's card and PDF, the parent link and bulk print. Never in a published snapshot.
+- `cardPhoto()` makes a 240×320 JPEG copy of the stored WebP, about 10–20 KB.
+- The PDF draws it at the right of the student block. The single-card PDF cache key includes a photo tag.
+- The review returns `photosShown`, and `studentId` and `hasPhoto` per student. A missing photo never blocks publishing.
+
+**Tests:** `test/report-card-photos.e2e-spec.ts` (off by default; never blocks or stored; shown on Admin, student and parent cards and the PDF; removing the photo or turning the switch off takes it off published cards); unit tests for `cardPhoto`, `withPhoto`, `snapshotOf` and the renderer (14 and 20 subjects with a photo still fit one page).
+
 ---
 
 ## Phase exit criteria

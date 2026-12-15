@@ -68,6 +68,17 @@ Added 13 Dec 2026, with BE-5.4.
 
 **API:** BE-5.4.
 
+## FE-5.6 Student photos on report cards
+
+Added 15 Dec 2026, with BE-5.5 (ADR-0023).
+
+**Build**
+- `ReportCard` shows `card.photo` at the right of the student details, at 3:4. Beside it the details take two rows. Still a server component, so the parent page works without JavaScript.
+- Settings → Report card: a "Student photos" switch, off by default.
+- Class review: an info notice listing students without a photo (up to 8 names, then "and N more"), each linked to their profile. Shown whenever the switch is on, published or not; never blocks publishing.
+
+**Tests:** Vitest for the card (photo or none, parent card), the switch and the notice.
+
 ---
 
 ## Phase exit criteria

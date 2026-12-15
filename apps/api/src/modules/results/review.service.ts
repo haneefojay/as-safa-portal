@@ -86,12 +86,15 @@ export class ReviewService {
       comments: completeness.comments,
       conduct: completeness.conduct,
       blockers: published ? [] : data.blockers,
+      photosShown: data.photosShown,
       subjects: await this.subjects(data),
       students: data.roster.students.map((s) => {
         const c = completeness.students.get(s.enrollmentId);
         const r = data.computed.students.get(s.enrollmentId);
         return {
           ...nameOf(s),
+          studentId: s.studentId,
+          hasPhoto: s.photoKey !== null,
           complete: c?.complete ?? false,
           missingSubjects: c?.missingSubjects ?? [],
           missingComment: c?.missingComment ?? true,

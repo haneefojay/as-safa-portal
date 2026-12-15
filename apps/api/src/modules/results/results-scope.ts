@@ -72,6 +72,8 @@ export interface RosterStudent {
   firstName: string;
   middleName: string | null;
   lastName: string;
+  /** The student's photo in file storage (ADR-0018), or null. */
+  photoKey: string | null;
   /** Subjects offered, in report card order (ADR-0008: SS chooses, others take all). */
   subjectIds: string[];
 }
@@ -129,6 +131,7 @@ export async function loadClassRoster(
         firstName: e.student.firstName,
         middleName: e.student.middleName,
         lastName: e.student.lastName,
+        photoKey: e.student.photoKey,
         subjectIds: subjects.map((s) => s.subjectId).filter((id) => !choosing || chosen.has(id)),
       };
     }),

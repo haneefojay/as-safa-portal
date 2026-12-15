@@ -124,6 +124,7 @@ export function buildReportCardFixture(
       classTeacher: { name: 'Fatimah Adewale', image: sampleSignatureDataUri(0) },
       head: { title: 'Head Teacher', image: sampleSignatureDataUri(1) },
     },
+    photo: null,
     show: { position: true, classAverage: true, grade: true },
     generatedAt: '2026-12-11T09:00:00.000Z',
     publication: { version: 1, publishedAt: '2026-12-11T09:00:00.000Z' },

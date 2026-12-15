@@ -15,6 +15,8 @@ export const settingSchemas = {
   'reportCard.showPosition': z.boolean(),
   'reportCard.showClassAverage': z.boolean(),
   'reportCard.showGrade': z.boolean(),
+  /** Student photos on report cards (ADR-0023), where the student has one. */
+  'reportCard.showPhoto': z.boolean(),
   /** The head of school's title on the report card ("Head Teacher's remark"). */
   'reportCard.headTitle': text(40),
   'parentLink.requireAdmissionNumber': z.boolean(),
@@ -46,6 +48,8 @@ export const SETTING_DEFAULTS: Settings = {
   'reportCard.showPosition': true,
   'reportCard.showClassAverage': true,
   'reportCard.showGrade': true,
+  // ADR-0023: off until an Admin turns it on.
+  'reportCard.showPhoto': false,
   // Q9 (template, 13 Dec 2026): one head of school for the whole school.
   'reportCard.headTitle': 'Head Teacher',
   // Q19: no second check on parent links.

@@ -87,5 +87,12 @@ describe('upgradeReportCard', () => {
     expect(card.attendance).toEqual({ opened: null, present: null, absent: null });
     expect(card.affective).toEqual([]);
     expect(card.show).toEqual({ position: true, classAverage: true, grade: true });
+    expect(card.photo).toBeNull();
+  });
+
+  it('gives a v2 snapshot no photo, whatever is stored (ADR-0023)', () => {
+    const v2 = { schemaVersion: 2, photo: 'data:image/jpeg;base64,AAAA' };
+    expect(upgradeReportCard(v2).photo).toBeNull();
+    expect(upgradeReportCard({ schemaVersion: 2 }).photo).toBeNull();
   });
 });
