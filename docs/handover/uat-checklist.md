@@ -1,6 +1,6 @@
 # User acceptance testing (UAT) checklist
 
-For the school's testing window (19–28 Dec 2026). Each line is tested by a named person from the school on a real device, and marked Pass / Fail with a note. Fails become GitHub issues labelled `bug`, `change-request`, `content` or `training` (see FE-9.3).
+For the school's testing window (19–28 Dec 2026). Each line is tested by a named person from the school on a real device, and marked Pass / Fail with a note. Fails become GitHub issues labelled `bug`, `change-request`, `content` or `training` (see [UAT triage](uat-triage.md)).
 
 Tester: ____________ Device: ____________ Date: ____________
 
@@ -16,12 +16,14 @@ Tester: ____________ Device: ____________ Date: ____________
 - [ ] Admin sets up the session, terms, classes, subjects and SS subject groups
 - [ ] Admin ticks SS subjects for students; choose-one groups are enforced
 - [ ] Admin assigns teachers (including one teacher to the same subject in several classes)
+- [ ] Admin downloads the full data export (Settings › Data export); the files open in Excel and contain no passwords
 
 ## Teachers
 - [ ] Teacher sees only their own classes and subjects
 - [ ] Teacher enters scores on a phone; invalid scores are rejected; ABS works
 - [ ] Teacher cannot open another teacher's subject
 - [ ] Class teacher writes comments
+- [ ] Class teacher enters attendance (days present) and the affective ratings
 - [ ] After publishing, the teacher cannot change scores
 
 ## Results
@@ -47,6 +49,18 @@ Tester: ____________ Device: ____________ Date: ____________
 - [ ] All pages load on a phone; content approved by the school
 - [ ] Enquiry form submits; Admin sees the enquiry
 - [ ] Admin publishes a news post without help
+
+## Phones and accessibility
+- [ ] Login, score entry and the parent results page load in reasonable time on a basic Android phone on mobile data (not Wi-Fi)
+- [ ] With TalkBack on (Android), a tester can log in, and a parent results page reads the child's name, term and each subject's scores in order
+- [ ] The parent results page works with JavaScript turned off in the browser
+
+## On the production server
+Done by Haneef with the school's contact person, once the server is live ([go-live checklist](go-live-checklist.md)).
+- [ ] The site opens on the school's domain over HTTPS, with no browser warning
+- [ ] A real results text from the school's SMS provider arrives, shows the approved sender name, and its link opens
+- [ ] The nightly backup has run and a restore drill on the production copy passed (date recorded in the backup runbook)
+- [ ] The uptime monitor alerts Haneef when the site is down
 
 ## Sign-off
 

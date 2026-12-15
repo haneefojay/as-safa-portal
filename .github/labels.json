@@ -1,0 +1,74 @@
+[
+  { "name": "uat", "color": "1d76db", "description": "Found during user acceptance testing" },
+  {
+    "name": "bug",
+    "color": "d73a4a",
+    "description": "A delivered feature does not work as agreed. Fixed free"
+  },
+  {
+    "name": "change-request",
+    "color": "fbca04",
+    "description": "Outside the agreed scope. Quoted separately (brief §12)"
+  },
+  {
+    "name": "content",
+    "color": "0e8a16",
+    "description": "Text, photos or data the school supplies"
+  },
+  { "name": "training", "color": "5319e7", "description": "Works as built; needs explaining" },
+  {
+    "name": "design-round-1",
+    "color": "c5def5",
+    "description": "Design feedback, first revision round for its module"
+  },
+  {
+    "name": "design-round-2",
+    "color": "bfd4f2",
+    "description": "Design feedback, second and last revision round for its module"
+  },
+  { "name": "severity:blocker", "color": "b60205", "description": "Cannot continue" },
+  {
+    "name": "severity:major",
+    "color": "d93f0b",
+    "description": "Wrong result or data, or a feature does not work"
+  },
+  { "name": "severity:minor", "color": "fef2c0", "description": "Works but awkward or confusing" },
+  { "name": "severity:cosmetic", "color": "ededed", "description": "Looks wrong" },
+  {
+    "name": "module:accounts",
+    "color": "e4e669",
+    "description": "Login, passwords, Admins, students and teachers"
+  },
+  {
+    "name": "module:academics",
+    "color": "e4e669",
+    "description": "Sessions, terms, classes, subjects, assignments"
+  },
+  { "name": "module:import", "color": "e4e669", "description": "Spreadsheet imports" },
+  {
+    "name": "module:scores",
+    "color": "e4e669",
+    "description": "Score entry, comments, attendance and ratings"
+  },
+  {
+    "name": "module:results",
+    "color": "e4e669",
+    "description": "Review, publish, report cards, broadsheet, parent page"
+  },
+  {
+    "name": "module:sms",
+    "color": "e4e669",
+    "description": "Results texts, announcements, SMS log"
+  },
+  { "name": "module:promotion", "color": "e4e669", "description": "Promotion and the new session" },
+  {
+    "name": "module:website",
+    "color": "e4e669",
+    "description": "Website pages, news, admissions enquiries"
+  },
+  {
+    "name": "module:settings",
+    "color": "e4e669",
+    "description": "Settings, audit log, data export"
+  }
+]
