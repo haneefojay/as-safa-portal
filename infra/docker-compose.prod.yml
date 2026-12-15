@@ -2,7 +2,7 @@
 # the env file and image tag:
 #   docker compose -f infra/docker-compose.prod.yml --env-file infra/.env.production ...
 # Only Nginx publishes ports (80, 443). Postgres and Redis are reachable only inside the network.
-# Memory limits fit the recommended 4 GB VPS (about 3.3 GB in all).
+# Memory limits fit the recommended 4 GB VPS (about 3.5 GB in all).
 name: asafa
 
 x-app-env: &app-env
@@ -195,7 +195,27 @@ services:
         limits:
           memory: 256m
 
+  # Nightly encrypted backups, off-server copy, disk check, restore drill (BE-9.2,
+  # docs/ops/backup-restore.md). Built on the server from infra/backup (no app code in it).
+  backup:
+    build:
+      context: ./backup
+    image: asafa-backup:local
+    restart: unless-stopped
+    <<: [*app-env, *logging]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - backups:/backups
+      - storage:/data/storage:ro
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+
 volumes:
+  backups:
   postgres-data:
   redis-data:
   storage:
