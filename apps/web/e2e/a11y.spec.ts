@@ -10,6 +10,7 @@ import {
 } from './credentials';
 import { HEADERS, apiAsSuperAdmin, publishJss2 } from './jss2';
 import { linkToken, OUTBOX_FILE, readOutbox, waitForText } from './outbox';
+import { openScoreSheet, openTeacherClass } from './teacher';
 
 /**
  * FE-9.1: axe (WCAG 2.2 A and AA rules) on the main pages of every role, at 360 px and at
@@ -100,12 +101,11 @@ test('Teacher pages have no serious accessibility issues', async ({ page }) => {
   await logIn(page, PRIMARY_4_TEACHER, SEED_TEACHER_PASSWORD ?? '', /\/teacher$/);
   await expectNoSeriousViolations(page, '/teacher');
 
-  await page
-    .getByRole('listitem')
-    .filter({ hasText: 'Primary 4' })
-    .getByRole('link', { name: 'Mathematics', exact: true })
-    .click();
-  await expect(page).toHaveURL(/\/teacher\/scores\/[^/]+\/[^/]+/);
+  await page.goto('/teacher/classes');
+  await expectNoSeriousViolations(page, '/teacher/classes');
+  await openTeacherClass(page, 'Primary 4');
+  await expectNoSeriousViolations(page, 'class page');
+  await openScoreSheet(page, 'Primary 4', 'Mathematics');
   await expectNoSeriousViolations(page, 'score entry');
 
   await page.goto('/teacher/profile');

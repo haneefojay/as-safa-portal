@@ -12,6 +12,7 @@ import {
   Newspaper,
   Inbox,
   Layers,
+  School,
   ScrollText,
   Settings,
   ShieldCheck,
@@ -95,6 +96,7 @@ const TEACHER_NAV: NavGroup[] = [
     label: null,
     items: [
       { label: 'Home', href: '/teacher', icon: House, exact: true },
+      { label: 'Classes', href: '/teacher/classes', icon: School },
       { label: 'Profile', href: '/teacher/profile', icon: User },
     ],
   },

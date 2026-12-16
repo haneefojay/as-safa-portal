@@ -34,8 +34,10 @@
 |---|---|---|---|
 | GET/POST | `/classes` | ADMIN, SUPER_ADMIN | List (ordered by `sortOrder`), create `{ name, level, sortOrder }` |
 | PATCH | `/classes/:id` | ADMIN, SUPER_ADMIN | Edit, deactivate |
+| DELETE | `/classes/:id` | SUPER_ADMIN | A class never used (no students, published results or promotion into it), with its setup; 409 otherwise (ADR-0025, 16 Dec 2026) |
 | GET/POST | `/departments` | ADMIN, SUPER_ADMIN | |
 | PATCH | `/departments/:id` | ADMIN, SUPER_ADMIN | |
+| DELETE | `/departments/:id` | ADMIN, SUPER_ADMIN | A department no student was ever placed in; 409 otherwise (ADR-0025, 16 Dec 2026) |
 | GET/POST | `/subjects` | ADMIN, SUPER_ADMIN | Catalogue |
 | PATCH | `/subjects/:id` | ADMIN, SUPER_ADMIN | Edit, deactivate |
 | GET | `/classes/:id/subjects?sessionId=` | ADMIN, SUPER_ADMIN | Subjects for class in session (defaults to current session) |

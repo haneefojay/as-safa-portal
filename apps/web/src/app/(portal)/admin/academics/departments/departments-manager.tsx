@@ -9,9 +9,10 @@ import {
 } from '@asafa/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CirclePlus, Layers, Pencil } from 'lucide-react';
+import { CirclePlus, Layers, Pencil, Trash2 } from 'lucide-react';
 import * as React from 'react';
 import { useForm } from 'react-hook-form';
+import { ConfirmDialog } from '@/components/confirm-dialog';
 import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
 import { FormAlert } from '@/components/form-alert';
@@ -35,7 +36,10 @@ import { applyApiErrors } from '@/lib/form-errors';
 
 const QUERY_KEY = ['departments'];
 
-/** FE-2.2: SS departments (Science, Business, Humanities). They label students; they do not set subjects. */
+/**
+ * FE-2.2: SS departments (Science, Business, Humanities). They label students; they do not set
+ * subjects. One no student was ever placed in can be deleted (ADR-0025).
+ */
 export function DepartmentsManager({ initial }: { initial: Paginated<Department> }) {
   const queryClient = useQueryClient();
   const query = useQuery({
@@ -49,6 +53,8 @@ export function DepartmentsManager({ initial }: { initial: Paginated<Department>
   });
   const [open, setOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<Department | null>(null);
+  const [deleting, setDeleting] = React.useState<Department | null>(null);
+  const [deleteOpen, setDeleteOpen] = React.useState(false);
   const departments = query.data.items;
 
   async function save(values: DepartmentRequest) {
@@ -107,21 +113,52 @@ export function DepartmentsManager({ initial }: { initial: Paginated<Department>
                 key={department.id}
                 className="flex min-h-14 items-center justify-between gap-3 px-4 py-2 sm:px-5"
               >
-                <span className="font-semibold text-ink-900">{department.name}</span>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="rounded-full"
-                  onClick={() => openForm(department)}
-                >
-                  <Pencil aria-hidden="true" />
-                  Rename<span className="sr-only"> {department.name}</span>
-                </Button>
+                <span className="min-w-0 truncate font-semibold text-ink-900">
+                  {department.name}
+                </span>
+                <div className="flex shrink-0 items-center gap-1">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="rounded-full"
+                    onClick={() => openForm(department)}
+                  >
+                    <Pencil aria-hidden="true" />
+                    Rename<span className="sr-only"> {department.name}</span>
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => {
+                      setDeleting(department);
+                      setDeleteOpen(true);
+                    }}
+                  >
+                    <Trash2 aria-hidden="true" />
+                    <span className="sr-only">Delete {department.name}</span>
+                  </Button>
+                </div>
               </li>
             ))}
           </ul>
         </Card>
       )}
+
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        destructive
+        title={`Delete ${deleting?.name ?? 'this department'}?`}
+        description="For a department added by mistake. It can be deleted only if no student has ever been placed in it; otherwise rename it."
+        confirmLabel="Delete department"
+        onConfirm={async () => {
+          if (!deleting) return;
+          await apiClient.delete(`/departments/${deleting.id}`);
+          setDeleteOpen(false);
+          toast.success(`${deleting.name} deleted.`);
+          await queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+        }}
+      />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>

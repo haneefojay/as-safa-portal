@@ -5,6 +5,7 @@ import {
   SEED_TEACHER_PASSWORD,
   SUPERADMIN_LOGIN_ID,
 } from './credentials';
+import { openScoreSheet } from './teacher';
 
 const HEADERS = { 'X-Requested-With': 'asafa-web' };
 
@@ -12,13 +13,9 @@ const HEADERS = { 'X-Requested-With': 'asafa-web' };
 const SUBJECT = { phone: 'Yoruba', desktop: 'Creative Arts' } as const;
 
 async function openSubject(page: Page, subject: string) {
-  await page
-    .getByRole('listitem')
-    .filter({ hasText: 'Primary 4' })
-    .getByRole('link', { name: subject, exact: true })
-    .click();
-  await expect(page).toHaveURL(/\/teacher\/scores\/[^/]+\/[^/]+/);
-  await expect(page.getByRole('heading', { name: subject })).toBeVisible();
+  // Home lists the score sheets still to do; the Classes tab has every one.
+  await expect(page.getByRole('heading', { name: 'Score sheets still to do' })).toBeVisible();
+  await openScoreSheet(page, 'Primary 4', subject);
 }
 
 /**

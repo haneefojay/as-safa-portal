@@ -80,6 +80,7 @@
 | POST | `/students/:id/deactivate` | ADMIN, SUPER_ADMIN | Status WITHDRAWN + user REVOKED (data kept) |
 | POST | `/students/:id/reactivate` | ADMIN, SUPER_ADMIN | Reverse, with a new generated password in the same step → `{ student, temporaryPassword }` |
 | PUT | `/students/:id/photo` | ADMIN, SUPER_ADMIN | Multipart upload (ADR-0018) |
+| DELETE | `/students/:id` | SUPER_ADMIN | Permanently delete a record added by mistake; 409 if it has any results, comments, report cards, parent links, SMS, promotion decision or sign-in (ADR-0024) |
 | DELETE | `/students/:id/photo` | ADMIN, SUPER_ADMIN | Remove photo |
 | GET | `/students/:id/photo` | ADMIN, SUPER_ADMIN, own STUDENT | Stream photo |
 | GET | `/me/student` | STUDENT | Own profile (no other students' data) |
@@ -106,7 +107,7 @@
 | POST | `/teachers/:id/reset-password` | ADMIN, SUPER_ADMIN | |
 | POST | `/teachers/:id/clear-lockout` | ADMIN, SUPER_ADMIN | |
 | POST | `/teachers/:id/revoke` | ADMIN, SUPER_ADMIN | Status LEFT, user REVOKED, sessions destroyed, active assignments ended (BE-2 wires the assignment part) |
-| POST | `/teachers/:id/restore` | ADMIN, SUPER_ADMIN | Status ACTIVE and a new generated password in the same step → `{ teacher, temporaryPassword }` |
+| POST | `/teachers/:id/restore` | ADMIN, SUPER_ADMIN | Status ACTIVE and a new generated password in the same step; the current session's assignments and class-teacher roles the revoke ended come back where still free (Haneef, 16 Dec 2026) → `{ teacher, temporaryPassword, notRestored }` |
 | GET | `/me/teacher` | TEACHER | Own profile |
 
 **Rules:** teachers log in with their Teacher ID (ADR-0006, Q1 answered): 2–20 characters, letters, digits, `-`, `/`, stored uppercased in `User.loginId`, must not parse as a Nigerian mobile number, unique across all login IDs (409). Phone unique among teachers; first and last name only (no middle name, brief §5.4).

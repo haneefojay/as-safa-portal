@@ -13,7 +13,8 @@ import { fullName } from '@/lib/names';
 export const metadata: Metadata = { title: 'My profile' };
 
 /**
- * FE-1.6: the teacher's own details, read-only; an Admin corrects them. Classes are on Home.
+ * FE-1.6: the teacher's own details, read-only; an Admin corrects them. Classes are on
+ * the Classes tab.
  * The signature is the teacher's own to draw (report card template, Dec 2026).
  */
 export default async function TeacherProfilePage() {

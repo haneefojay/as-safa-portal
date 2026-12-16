@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
+  AuditAction,
+  AuditEntity,
   type ClassListQuery,
   type CreateClassRequest,
   type CreateSubjectRequest,
@@ -20,8 +22,11 @@ import {
   type SchoolClass as ClassRow,
   type Subject as SubjectRow,
 } from '../../generated/prisma/client';
+import { type AuthContext } from '../../common/http/auth-context';
 import { AppException } from '../../infra/http/app.exception';
 import { PrismaService } from '../../infra/prisma/prisma.service';
+import { actorOf } from '../academic/academic.util';
+import { AuditService } from '../audit/audit.service';
 import { notFound } from '../auth/policy.service';
 import { duplicateField } from '../users/user-accounts.service';
 
@@ -44,11 +49,15 @@ const insensitive = (value: string) => ({ equals: value, mode: 'insensitive' as 
 
 /**
  * Classes, departments and the subject catalogue (BE-2.2). Deactivated classes and subjects
- * stay in history but drop out of pickers (`?active=true`).
+ * stay in history but drop out of pickers (`?active=true`). A class or department added by
+ * mistake, and never used, can be deleted (ADR-0025).
  */
 @Injectable()
 export class CatalogueService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   // ------------------------------------------------------------------------------- classes
 
@@ -96,6 +105,77 @@ export class CatalogueService {
     });
   }
 
+  /**
+   * ADR-0025: deletes a class that was never used: no student was ever placed in it, no
+   * results were published for it and no promotion decision sends students into it. Its setup
+   * (subjects, subject groups, teachers, a never-published publication row) goes with it. A class that was used is deactivated instead.
+   */
+  async deleteClass(auth: AuthContext, id: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      // Locked first: a student placed in the class at the same moment waits, then is refused.
+      const locked = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM "SchoolClass" WHERE id = ${id}::uuid FOR UPDATE`;
+      if (locked.length === 0) throw notFound();
+      const row = await tx.schoolClass.findUniqueOrThrow({
+        where: { id },
+        include: {
+          _count: {
+            select: {
+              enrollments: true,
+              promotionNextClass: true,
+              classSubjects: true,
+              subjectGroups: true,
+              teachingAssignments: true,
+              classTeacherAssignments: true,
+            },
+          },
+        },
+      });
+      const used = row._count;
+      // A version-0 row was never published: an edit window opened on an empty class makes one.
+      const published = await tx.resultPublication.count({
+        where: { classId: id, version: { gt: 0 } },
+      });
+      const reason =
+        used.enrollments > 0
+          ? 'Students have been placed in it'
+          : published > 0
+            ? 'Results have been published for it'
+            : used.promotionNextClass > 0
+              ? 'A promotion moves students into it'
+              : null;
+      if (reason) {
+        throw new AppException(
+          409,
+          ErrorCode.CONFLICT,
+          `${reason}, so ${row.name} cannot be deleted. Deactivate it instead.`,
+        );
+      }
+      await tx.teachingAssignment.deleteMany({ where: { classId: id } });
+      await tx.classTeacherAssignment.deleteMany({ where: { classId: id } });
+      await tx.subjectGroup.deleteMany({ where: { classId: id } }); // members cascade
+      await tx.classSubject.deleteMany({ where: { classId: id } });
+      await tx.resultPublication.deleteMany({ where: { classId: id } });
+      await tx.schoolClass.delete({ where: { id } });
+      await this.audit.record(tx, {
+        actor: actorOf(auth),
+        action: AuditAction.CLASS_DELETED,
+        entityType: AuditEntity.SCHOOL_CLASS,
+        entityId: id,
+        before: {
+          name: row.name,
+          level: row.level,
+          sortOrder: row.sortOrder,
+          isActive: row.isActive,
+          subjects: used.classSubjects,
+          subjectGroups: used.subjectGroups,
+          teachingAssignments: used.teachingAssignments,
+          classTeacherAssignments: used.classTeacherAssignments,
+        },
+      });
+    });
+  }
+
   private async assertClassNameFree(name: string, exceptId?: string): Promise<void> {
     const clash = await this.prisma.schoolClass.findFirst({
       where: { name: insensitive(name), id: exceptId ? { not: exceptId } : undefined },
@@ -130,6 +210,35 @@ export class CatalogueService {
     await this.assertDepartmentNameFree(input.name, id);
     const row = await this.prisma.department.update({ where: { id }, data: input });
     return { id: row.id, name: row.name };
+  }
+
+  /** ADR-0025: a department no student was ever placed in can be deleted; one in use cannot. */
+  async deleteDepartment(auth: AuthContext, id: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM "Department" WHERE id = ${id}::uuid FOR UPDATE`;
+      if (locked.length === 0) throw notFound();
+      const row = await tx.department.findUniqueOrThrow({
+        where: { id },
+        include: { _count: { select: { enrollments: true } } },
+      });
+      if (row._count.enrollments > 0) {
+        const n = row._count.enrollments;
+        throw new AppException(
+          409,
+          ErrorCode.CONFLICT,
+          `${n} ${n === 1 ? 'class place uses' : 'class places use'} ${row.name}, so it cannot be deleted. Rename it instead, or move those students to another department first.`,
+        );
+      }
+      await tx.department.delete({ where: { id } });
+      await this.audit.record(tx, {
+        actor: actorOf(auth),
+        action: AuditAction.DEPARTMENT_DELETED,
+        entityType: AuditEntity.DEPARTMENT,
+        entityId: id,
+        before: { name: row.name },
+      });
+    });
   }
 
   private async assertDepartmentNameFree(name: string, exceptId?: string): Promise<void> {

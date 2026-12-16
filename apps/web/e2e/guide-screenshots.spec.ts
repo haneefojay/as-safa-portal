@@ -7,6 +7,7 @@ import {
   SUPERADMIN_LOGIN_ID,
 } from './credentials';
 import { HEADERS, apiAsSuperAdmin, publishJss2 } from './jss2';
+import { scoreSheetLink } from './teacher';
 
 /**
  * FE-9.4: the screenshots in docs/handover/admin-guide.md and teacher-guide.md, from the seed
@@ -120,10 +121,10 @@ test('Teacher guide screenshots', async ({ browser }) => {
   await logIn(page, PRIMARY_4_TEACHER, SEED_TEACHER_PASSWORD ?? '', /\/teacher$/);
   await shot(page, 'teacher-home-phone');
 
-  const sheet = page
-    .getByRole('listitem')
-    .filter({ hasText: 'Primary 4' })
-    .getByRole('link', { name: 'Mathematics', exact: true });
+  await page.goto('/teacher/classes');
+  await shot(page, 'teacher-classes-phone');
+  const sheet = await scoreSheetLink(page, 'Primary 4', 'Mathematics');
+  await shot(page, 'teacher-class-phone');
   const href = (await sheet.getAttribute('href')) ?? '/teacher';
   await page.goto(href);
   await expect(page.getByLabel('Test 1 (out of 20)')).toBeVisible();

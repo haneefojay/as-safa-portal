@@ -8,11 +8,14 @@ import {
 } from '../src/scripts/starter-catalogue';
 import { createTestApp } from './utils/create-test-app';
 import {
+  addClassSubjects,
   createClass,
+  createClassTeacher,
   createDepartment,
   createSession,
   createStudentUser,
   createSubject,
+  createTeachingAssignment,
   createTeacherUser,
   createUser,
   enroll,
@@ -81,6 +84,160 @@ describe('classes, departments, subjects and groups (BE-2.2)', () => {
       });
       await api(app, cookie).patch(`/classes/${jss1.id}`).send({ level: 'SSS' }).expect(409);
       await api(app, cookie).patch(`/classes/${jss1.id}`).send({ name: 'JSS 1' }).expect(200);
+    });
+  });
+
+  describe('delete a class added by mistake (ADR-0025)', () => {
+    let superCookie: string;
+    beforeEach(async () => {
+      const superAdmin = await createUser(prisma, { role: 'SUPER_ADMIN' });
+      superCookie = await login(app, superAdmin.loginId, superAdmin.password);
+    });
+
+    it('deletes a never-used class with its setup; Admins cannot', async () => {
+      const session = await createSession(prisma, { current: true });
+      const ss1 = await createClass(prisma, { name: 'SS 1 Typo', level: 'SSS' });
+      const [maths, physics] = [await createSubject(prisma), await createSubject(prisma)];
+      await addClassSubjects(prisma, ss1.id, session.id, [maths.id, physics.id]);
+      await api(app, superCookie)
+        .post(`/classes/${ss1.id}/subject-groups`)
+        .send({ sessionId: session.id, name: 'Science', subjectIds: [maths.id, physics.id] })
+        .expect(201);
+      const teacher = await createTeacherUser(prisma);
+      await createTeachingAssignment(prisma, {
+        teacherId: teacher.teacherId,
+        classId: ss1.id,
+        subjectId: maths.id,
+        sessionId: session.id,
+      });
+      await createClassTeacher(prisma, {
+        teacherId: teacher.teacherId,
+        classId: ss1.id,
+        sessionId: session.id,
+      });
+
+      // A correction window opened on the empty class leaves a never-published row.
+      await prisma.resultPublication.create({
+        data: { classId: ss1.id, termId: session.termIds[1] },
+      });
+
+      await api(app, cookie).delete(`/classes/${ss1.id}`).expect(403);
+      await api(app, superCookie).delete(`/classes/${ss1.id}`).expect(204);
+
+      expect(await prisma.schoolClass.count({ where: { id: ss1.id } })).toBe(0);
+      expect(await prisma.classSubject.count()).toBe(0);
+      expect(await prisma.subjectGroup.count()).toBe(0);
+      expect(await prisma.subjectGroupMember.count()).toBe(0);
+      expect(await prisma.teachingAssignment.count()).toBe(0);
+      expect(await prisma.classTeacherAssignment.count()).toBe(0);
+      expect(await prisma.resultPublication.count()).toBe(0);
+      // The subjects and the teacher stay: only the class's own setup goes.
+      expect(await prisma.subject.count()).toBe(2);
+      expect(await prisma.teacher.count()).toBe(1);
+
+      const audit = await prisma.auditLog.findFirstOrThrow({
+        where: { action: 'class.deleted', entityId: ss1.id },
+      });
+      expect(audit).toMatchObject({
+        entityType: 'SchoolClass',
+        before: {
+          name: 'SS 1 Typo',
+          level: 'SSS',
+          subjects: 2,
+          subjectGroups: 1,
+          teachingAssignments: 1,
+          classTeacherAssignments: 1,
+        },
+      });
+
+      // The name is free again, and a second delete finds nothing.
+      await api(app, superCookie)
+        .post('/classes')
+        .send({ name: 'SS 1 Typo', level: 'SSS', sortOrder: 40 })
+        .expect(201);
+      await api(app, superCookie).delete(`/classes/${ss1.id}`).expect(404);
+    });
+
+    it('refuses a class students were placed in, even past sessions', async () => {
+      const past = await createSession(prisma, { startYear: 2025 });
+      await createSession(prisma, { current: true });
+      const jss1 = await createClass(prisma, { name: 'JSS1' });
+      const student = await createStudentUser(prisma);
+      await enroll(prisma, { studentId: student.studentId, sessionId: past.id, classId: jss1.id });
+
+      const res = await api(app, superCookie).delete(`/classes/${jss1.id}`).expect(409);
+      expect(res.body.error).toMatchObject({
+        code: 'CONFLICT',
+        message:
+          'Students have been placed in it, so JSS1 cannot be deleted. Deactivate it instead.',
+      });
+      expect(await prisma.schoolClass.count({ where: { id: jss1.id } })).toBe(1);
+      expect(await prisma.auditLog.count({ where: { action: 'class.deleted' } })).toBe(0);
+    });
+
+    it('refuses a class with a publication or that a promotion moves students into', async () => {
+      const session = await createSession(prisma, { current: true });
+      const admin = await createUser(prisma, { role: 'ADMIN' });
+      const published = await createClass(prisma, { name: 'JSS2' });
+      // Published once, then unpublished: still history.
+      await prisma.resultPublication.create({
+        data: {
+          classId: published.id,
+          termId: session.termIds[0],
+          status: 'UNPUBLISHED',
+          version: 1,
+        },
+      });
+      const res = await api(app, superCookie).delete(`/classes/${published.id}`).expect(409);
+      expect(res.body.error.message).toMatch(/^Results have been published for it/);
+
+      const from = await createClass(prisma, { name: 'JSS3' });
+      const to = await createClass(prisma, { name: 'SS1', level: 'SSS' });
+      const student = await createStudentUser(prisma);
+      const enrollmentId = await enroll(prisma, {
+        studentId: student.studentId,
+        sessionId: session.id,
+        classId: from.id,
+      });
+      await prisma.promotionDecision.create({
+        data: { enrollmentId, outcome: 'PROMOTED', nextClassId: to.id, decidedById: admin.id },
+      });
+      const res2 = await api(app, superCookie).delete(`/classes/${to.id}`).expect(409);
+      expect(res2.body.error.message).toMatch(/^A promotion moves students into it/);
+    });
+  });
+
+  describe('delete a department added by mistake (ADR-0025)', () => {
+    it('deletes an unused department and frees its name', async () => {
+      const dept = await createDepartment(prisma, 'Sceince');
+      await api(app, cookie).delete(`/departments/${dept.id}`).expect(204);
+      expect(await prisma.department.count()).toBe(0);
+      const audit = await prisma.auditLog.findFirstOrThrow({
+        where: { action: 'department.deleted', entityId: dept.id },
+      });
+      expect(audit).toMatchObject({ entityType: 'Department', before: { name: 'Sceince' } });
+      await api(app, cookie).post('/departments').send({ name: 'Sceince' }).expect(201);
+      await api(app, cookie).delete(`/departments/${dept.id}`).expect(404);
+    });
+
+    it('refuses a department a student was ever placed in', async () => {
+      const session = await createSession(prisma, { current: true });
+      const ss1 = await createClass(prisma, { level: 'SSS' });
+      const dept = await createDepartment(prisma, 'Science');
+      const student = await createStudentUser(prisma);
+      await enroll(prisma, {
+        studentId: student.studentId,
+        sessionId: session.id,
+        classId: ss1.id,
+        departmentId: dept.id,
+      });
+      const res = await api(app, cookie).delete(`/departments/${dept.id}`).expect(409);
+      expect(res.body.error).toMatchObject({
+        code: 'CONFLICT',
+        message:
+          '1 class place uses Science, so it cannot be deleted. Rename it instead, or move those students to another department first.',
+      });
+      expect(await prisma.department.count()).toBe(1);
     });
   });
 

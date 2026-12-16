@@ -28,10 +28,24 @@ async function expectVisibleFocus(page: Page) {
   expect(focus?.outline || focus?.shadow, `focus is visible on ${focus?.what}`).toBe(true);
 }
 
-/** Presses Tab (checking the focus ring each time) until `target` has focus. */
-async function tabTo(page: Page, target: ReturnType<Page['locator']>, max = 40) {
+/**
+ * Presses Tab (checking the focus ring each time) until `target` has focus. Past the last element
+ * (the phone tab bar) focus leaves the page once, as it would into the browser's own controls,
+ * then starts again at the top: `wrap` allows that one step.
+ */
+async function tabTo(
+  page: Page,
+  target: ReturnType<Page['locator']>,
+  max = 40,
+  { wrap = false } = {},
+) {
+  let wrapped = false;
   for (let i = 0; i < max; i++) {
     await page.keyboard.press('Tab');
+    if (wrap && !wrapped && (await page.evaluate(() => document.activeElement === document.body))) {
+      wrapped = true;
+      continue;
+    }
     await expectVisibleFocus(page);
     if (await target.evaluate((el) => el === document.activeElement).catch(() => false)) return;
   }
@@ -60,10 +74,16 @@ test('A teacher moves around a score sheet with the keyboard alone', async ({ pa
   await logInWithKeyboard(page, PRIMARY_4_TEACHER, SEED_TEACHER_PASSWORD ?? '');
   await expect(page).toHaveURL(/\/teacher$/);
 
-  const subject = page
-    .getByRole('listitem')
-    .filter({ hasText: 'Primary 4' })
-    .getByRole('link', { name: 'Mathematics', exact: true });
+  // Classes tab, the class card, then the subject: all with Tab and Enter.
+  await tabTo(page, page.getByRole('link', { name: 'Classes', exact: true }), 30);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/teacher\/classes$/);
+  await tabTo(page, page.getByRole('link', { name: 'Primary 4', exact: true }), 30, {
+    wrap: true,
+  });
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/teacher\/classes\/[^/]+$/);
+  const subject = page.getByRole('link', { name: 'Mathematics', exact: true });
   await tabTo(page, subject, 60);
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/teacher\/scores\/[^/]+\/[^/]+/);

@@ -2,7 +2,7 @@
 
 import {
   type Teacher,
-  type TeacherWithPassword,
+  type TeacherRestoreResponse,
   type TemporaryPassword,
   formatPhoneForDisplay,
 } from '@asafa/shared';
@@ -20,6 +20,7 @@ import * as React from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { type Credential, CredentialDialog } from '@/components/credential-dialog';
 import { Facts } from '@/components/facts';
+import { Notice } from '@/components/notice';
 import { SignaturePad } from '@/components/signature/signature-pad';
 import { PageHeader } from '@/components/page-header';
 import { PersonStatusBadge } from '@/components/person-status-badge';
@@ -43,6 +44,27 @@ import { RevokeTeacherDialog } from './revoke-teacher-dialog';
 
 type Dialog = 'reset' | 'revoke' | 'restore' | null;
 
+type NotRestored = TeacherRestoreResponse['notRestored'][number];
+
+const NOT_RESTORED_REASONS: Record<NotRestored['reason'], string> = {
+  CLASS_INACTIVE: 'the class is deactivated',
+  SUBJECT_NOT_IN_CLASS: 'the subject is no longer in the class',
+  ALREADY_ASSIGNED: 'someone else has it now',
+};
+
+/** "JSS2, Mathematics: Adebayo Okon has it now" or "JSS1 class teacher: the class is deactivated". */
+export function notRestoredLabel(row: NotRestored): string {
+  const what =
+    row.kind === 'CLASS_TEACHER'
+      ? `${row.className} class teacher`
+      : `${row.className}, ${row.subjectName}`;
+  const why =
+    row.reason === 'ALREADY_ASSIGNED' && row.heldBy
+      ? `${row.heldBy} has it now`
+      : NOT_RESTORED_REASONS[row.reason];
+  return `${what}: ${why}`;
+}
+
 /** FE-1.4 profile: details with Edit, classes this session (FE-2.4), account actions. */
 export function TeacherProfile({
   initialTeacher,
@@ -61,6 +83,7 @@ export function TeacherProfile({
   const [editing, setEditing] = React.useState(false);
   const [dialog, setDialog] = React.useState<Dialog>(null);
   const [credential, setCredential] = React.useState<Credential | null>(null);
+  const [notRestored, setNotRestored] = React.useState<NotRestored[]>([]);
   const name = fullName(teacher);
   const left = teacher.status === 'LEFT';
 
@@ -145,6 +168,23 @@ export function TeacherProfile({
           )
         }
       />
+
+      {notRestored.length > 0 ? (
+        <Notice
+          tone="warning"
+          className="mb-6"
+          title={`${notRestored.length === 1 ? 'One class was' : `${notRestored.length} classes were`} not given back to ${name}`}
+        >
+          <ul className="list-disc pl-5">
+            {notRestored.map((row) => (
+              <li key={`${row.kind}-${row.className}-${row.subjectName ?? ''}`}>
+                {notRestoredLabel(row)}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1">Assign them again below if they should still have them.</p>
+        </Notice>
+      ) : null}
 
       {editing ? (
         <div className="mx-auto w-full max-w-2xl">
@@ -261,13 +301,14 @@ export function TeacherProfile({
         open={dialog === 'restore'}
         onOpenChange={(open) => setDialog(open ? 'restore' : null)}
         title={`Restore ${name}’s access?`}
-        description="They can log in again with a new password, which you will see once. Assign their classes again on this page."
+        description="They can log in again with a new password, which you will see once. Their classes and subjects for this session come back, unless someone else has taken them since."
         confirmLabel="Restore access"
         onConfirm={async () => {
-          const result = await apiClient.post<TeacherWithPassword>(
+          const result = await apiClient.post<TeacherRestoreResponse>(
             `/teachers/${teacher.id}/restore`,
           );
           saved(result.teacher);
+          setNotRestored(result.notRestored);
           setDialog(null);
           showPassword(result.temporaryPassword, result.teacher);
         }}

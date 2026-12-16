@@ -19,6 +19,7 @@ import {
   type SetClassTeacherResponse,
   type TeachingAssignment,
   type TeachingAssignmentItems,
+  type TeacherRestoreResponse,
   type TeachingAssignmentListQuery,
   toSkipTake,
 } from '@asafa/shared';
@@ -33,6 +34,7 @@ import { type AuditActor, type AuditEntry, AuditService } from '../audit/audit.s
 import { notFound } from '../auth/policy.service';
 import { ResultsLookup } from '../results/results-lookup';
 import { endClassTeacherRoles, endTeachingAssignments } from './assignment-ending';
+import { notWithdrawn } from '../enrollments/not-withdrawn';
 
 const assignmentInclude = {
   teacher: { include: { user: true } },
@@ -88,12 +90,7 @@ const raceConflict = () =>
     'Someone else changed these assignments at the same time. Refresh and try again.',
   );
 
-/**
- * Withdrawn students stay on the system (records, past results) but are left off score sheets and
- * completeness counts (BE-4.2), so the teacher's student counts leave them out too. Matches
- * `ResultsLookup.completion`, so "34 students" and "28 of 34 complete" agree.
- */
-const notWithdrawn = { student: { status: { not: 'WITHDRAWN' as const } } };
+type RolesNotRestored = TeacherRestoreResponse['notRestored'];
 
 /**
  * Teaching assignments and class teachers (BE-2.3, ADR-0008, Q5, Q22): at most one active
@@ -489,10 +486,128 @@ export class AssignmentsService {
     });
   }
 
-  async endAllForTeacher(tx: Tx, actor: AuditActor, teacherId: string): Promise<void> {
+  /**
+   * Teacher revoked: ends their active roles, all stamped with the same `endedAt` so a later
+   * restore can tell exactly which roles the revoke ended. Returns that time.
+   */
+  async endAllForTeacher(tx: Tx, actor: AuditActor, teacherId: string): Promise<Date> {
     const meta = { reason: 'teacher revoked' };
-    await endTeachingAssignments(tx, this.audit, actor, { teacherId }, meta);
-    await endClassTeacherRoles(tx, this.audit, actor, { teacherId }, meta);
+    const now = new Date();
+    await endTeachingAssignments(tx, this.audit, actor, { teacherId }, meta, now);
+    await endClassTeacherRoles(tx, this.audit, actor, { teacherId }, meta, now);
+    return now;
+  }
+
+  /**
+   * Teacher restored after a revoke (possibly by mistake): gives back the current session's
+   * teaching assignments and class-teacher roles that the revoke ended (`endedAt` = the revoke's
+   * time), as new rows with one audit row each. A role is left out, and reported, when its class
+   * is now deactivated, the subject is no longer in the class, or someone else holds it now.
+   */
+  async restoreForTeacher(
+    tx: Tx,
+    actor: AuditActor,
+    teacherId: string,
+    endedAt: Date,
+  ): Promise<RolesNotRestored> {
+    const session = await this.academic.currentSession(tx);
+    if (!session) return [];
+    const meta = { reason: 'teacher restored' };
+    const notRestored: RolesNotRestored = [];
+
+    const teaching = await tx.teachingAssignment.findMany({
+      where: { teacherId, sessionId: session.id, endedAt },
+      include: assignmentInclude,
+      orderBy: [{ schoolClass: { sortOrder: 'asc' } }, { subject: { name: 'asc' } }],
+    });
+    for (const row of teaching) {
+      const [offered, holder] = await Promise.all([
+        tx.classSubject.findUnique({
+          where: {
+            classId_sessionId_subjectId: {
+              classId: row.classId,
+              sessionId: row.sessionId,
+              subjectId: row.subjectId,
+            },
+          },
+        }),
+        tx.teachingAssignment.findFirst({
+          where: {
+            classId: row.classId,
+            subjectId: row.subjectId,
+            sessionId: row.sessionId,
+            endedAt: null,
+          },
+          include: { teacher: true },
+        }),
+      ]);
+      const reason = !row.schoolClass.isActive
+        ? 'CLASS_INACTIVE'
+        : !offered
+          ? 'SUBJECT_NOT_IN_CLASS'
+          : holder
+            ? 'ALREADY_ASSIGNED'
+            : null;
+      if (reason) {
+        notRestored.push({
+          kind: 'TEACHING',
+          className: row.schoolClass.name,
+          subjectName: row.subject.name,
+          reason,
+          heldBy: holder ? personName(holder.teacher) : null,
+        });
+        continue;
+      }
+      const created = await tx.teachingAssignment.create({
+        data: {
+          teacherId,
+          classId: row.classId,
+          subjectId: row.subjectId,
+          sessionId: row.sessionId,
+        },
+      });
+      await this.recordCreated(tx, actor, created, meta);
+    }
+
+    const classTeacher = await tx.classTeacherAssignment.findMany({
+      where: { teacherId, sessionId: session.id, endedAt },
+      include: classTeacherInclude,
+      orderBy: { schoolClass: { sortOrder: 'asc' } },
+    });
+    for (const row of classTeacher) {
+      const holder = await tx.classTeacherAssignment.findFirst({
+        where: { classId: row.classId, sessionId: row.sessionId, endedAt: null },
+        include: { teacher: true },
+      });
+      const reason = !row.schoolClass.isActive
+        ? 'CLASS_INACTIVE'
+        : holder
+          ? 'ALREADY_ASSIGNED'
+          : null;
+      if (reason) {
+        notRestored.push({
+          kind: 'CLASS_TEACHER',
+          className: row.schoolClass.name,
+          subjectName: null,
+          reason,
+          heldBy: holder ? personName(holder.teacher) : null,
+        });
+        continue;
+      }
+      await tx.classTeacherAssignment.create({
+        data: { classId: row.classId, sessionId: row.sessionId, teacherId },
+      });
+      await this.audit.record(tx, {
+        actor,
+        action: AuditAction.CLASS_TEACHER_CHANGED,
+        entityType: AuditEntity.SCHOOL_CLASS,
+        entityId: row.classId,
+        before: { teacherId: null, sessionId: row.sessionId },
+        after: { teacherId, sessionId: row.sessionId },
+        meta,
+      });
+    }
+    return notRestored;
   }
 
   // ------------------------------------------------------------------------- teacher's own

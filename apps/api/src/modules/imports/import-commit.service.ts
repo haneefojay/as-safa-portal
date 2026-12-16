@@ -286,16 +286,21 @@ export class ImportCommitService {
       sessionId === null
         ? await this.takenTeacherIdentifiers(items.map((i) => i.row))
         : await this.takenStudentIdentifiers(items.map((i) => i.row));
-    const activeClasses =
+    // Classes and departments as they are now: one may have been deactivated or deleted
+    // (ADR-0025) after the file was checked.
+    const classes =
+      sessionId === null
+        ? null
+        : new Map(
+            (await this.prisma.schoolClass.findMany({ select: { id: true, isActive: true } })).map(
+              (c) => [c.id, c.isActive],
+            ),
+          );
+    const departments =
       sessionId === null
         ? null
         : new Set(
-            (
-              await this.prisma.schoolClass.findMany({
-                where: { isActive: true },
-                select: { id: true },
-              })
-            ).map((c) => c.id),
+            (await this.prisma.department.findMany({ select: { id: true } })).map((d) => d.id),
           );
 
     const issued: IssuedCredential[] = [];
@@ -314,17 +319,29 @@ export class ImportCommitService {
           }
           if (sessionId !== null) {
             const data = row.data as StudentRowData;
-            if (password && !activeClasses?.has(data.classId)) {
+            const classActive = classes?.get(data.classId);
+            const gone =
+              classActive === undefined
+                ? {
+                    column: 'Class',
+                    message: `${data.className} was deleted after the file was checked.`,
+                  }
+                : password && !classActive
+                  ? {
+                      column: 'Class',
+                      message: `${data.className} was deactivated after the file was checked.`,
+                    }
+                  : data.departmentId && !departments?.has(data.departmentId)
+                    ? {
+                        column: 'Department',
+                        message: 'The department was deleted after the file was checked.',
+                      }
+                    : null;
+            if (gone) {
               outcomes.set(row, {
                 outcome: 'skipped',
                 status: 'invalid',
-                errors: [
-                  ...row.errors,
-                  {
-                    column: 'Class',
-                    message: `${data.className} was deactivated after the file was checked.`,
-                  },
-                ],
+                errors: [...row.errors, gone],
               });
               continue;
             }

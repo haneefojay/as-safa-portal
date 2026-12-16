@@ -120,6 +120,17 @@ export class StudentsController {
     return this.students.reactivate(user, id);
   }
 
+  /** ADR-0024: Super Admin only, and only for a record with no history (else 409). */
+  @Roles('SUPER_ADMIN')
+  @Delete(':id')
+  @HttpCode(204)
+  @ApiOperation({
+    summary: 'Permanently delete a record added by mistake (no scores, records or sign-ins)',
+  })
+  delete(@CurrentUser() user: AuthContext, @Param('id', uuid) id: string): Promise<void> {
+    return this.students.delete(user, id);
+  }
+
   @Put(':id/photo')
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Upload a photo (field "photo"; JPEG, PNG or WebP, max 3 MB)' })

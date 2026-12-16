@@ -259,6 +259,12 @@ describe('enrollments and SS subject selection (BE-2.4)', () => {
         data: { enrollmentId: a.enrollmentId, subjectId: s.agric.id },
       });
       await ssStudent();
+      // A withdrawn (deactivated) student is not offered subject choices.
+      const withdrawn = await ssStudent();
+      await prisma.student.update({
+        where: { id: withdrawn.student.studentId },
+        data: { status: 'WITHDRAWN' },
+      });
       const res = await api(app, cookie).get(`/classes/${s.ss1.id}/subject-matrix`).expect(200);
       expect(pluck(res.body.subjects, 'name')).toEqual([
         'English',

@@ -1,7 +1,6 @@
 import type { ScoreSheet } from '@asafa/shared';
 import { CalendarX } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { EmptyState } from '@/components/empty-state';
@@ -10,6 +9,7 @@ import { PageHeader } from '@/components/page-header';
 import { isApiError } from '@/lib/api-client';
 import { apiServer, getAcademicContext } from '@/lib/api-server';
 import { ScoreEntry } from './score-entry';
+import { TeacherBackLink } from '../../../back-link';
 
 type Props = {
   params: Promise<{ classId: string; subjectId: string }>;
@@ -49,11 +49,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 export default async function ScoreEntryPage({ params, searchParams }: Props) {
   const { classId, subjectId } = await params;
   const termId = await resolveTermId(searchParams);
-  const back = (
-    <Link href="/teacher" className="font-semibold text-brand-600 hover:underline">
-      Home
-    </Link>
-  );
+  const pastTerm = typeof (await searchParams).termId === 'string';
+  const back = <TeacherBackLink classId={classId} pastTerm={pastTerm} />;
 
   if (!termId) {
     return (
@@ -74,7 +71,9 @@ export default async function ScoreEntryPage({ params, searchParams }: Props) {
       <PageHeader
         title={sheet.subjectName}
         description={`${sheet.className}, ${sheet.term.name} ${sheet.term.sessionName}`}
-        context={back}
+        context={
+          <TeacherBackLink classId={classId} className={sheet.className} pastTerm={pastTerm} />
+        }
       />
       <HowItWorks className="mb-4" title="How score entry works">
         <ul>

@@ -20,12 +20,25 @@ Forgotten your password? Ask an Admin to reset it. They will give you a new one-
 
 Tip: in Chrome, open the menu (three dots) and choose **Add to Home screen** for a shortcut to the portal.
 
-## 2. Your home page
+## 2. Home and Classes
+
+The tabs at the bottom of the screen (on a computer, the menu on the left) are **Home**, **Classes** and **Profile**.
 
 ![The teacher home page](images/teacher-home-phone.jpg)
 
-- **My classes** (class teachers only): the classes you are class teacher for. Tap the class name for comments, or **Attendance and ratings**, or **See the class list**.
-- **My classes and subjects**: every subject you teach, in every class, with how many students are complete. Tap one to enter scores.
+**Home** shows what is left to do: the score sheets for this term that are not complete yet, with how many students are done. Tap one to enter scores. When every sheet is complete, Home says so.
+
+![The Classes tab](images/teacher-classes-phone.jpg)
+
+**Classes** has a card for every class you teach this session. Classes where you are the class teacher come first, marked **Class teacher**. Each card lists the subjects you teach there and how far each one is. Tap a card to open the class.
+
+![A class page](images/teacher-class-phone.jpg)
+
+The class page has:
+
+- **Report card comments** and **Attendance and ratings** (class teachers only).
+- **Your subjects**: every subject you teach in this class. Tap one to enter scores.
+- **Class list**: the students' names and Admission Numbers. Students who have left the school (deactivated by an Admin) are not shown.
 
 If a class or subject is missing, ask an Admin to check your assignments.
 
@@ -80,7 +93,7 @@ After a term ends, its scores are closed too. If an Admin opens the term for cor
 
 ![Comments on a phone](images/teacher-comments-phone.jpg)
 
-Tap your class name under **My classes**.
+Open **Classes**, tap your class, then **Report card comments**.
 
 - Write one short comment per student for the report card (up to 500 characters). Each student shows their average and how many subjects are complete, to help you write it.
 - Comments save as you type, like scores.
@@ -90,7 +103,7 @@ Tap your class name under **My classes**.
 
 ![Attendance and ratings on a phone](images/teacher-conduct-phone.jpg)
 
-Tap **Attendance and ratings** under your class. For each student, enter:
+On your class page, tap **Attendance and ratings**. For each student, enter:
 
 - **Present**: the number of days the student was present, out of the days the school opened that term (shown at the top).
 - Each trait from 1 to 10: Punctual, Neatness, Honesty, Co-op. (cooperation), Attentive and Leader.

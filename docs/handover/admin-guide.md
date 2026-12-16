@@ -55,6 +55,7 @@ Do this once at the start of each session, in this order.
 
 - **Subjects** lists every subject the school teaches. **Departments** (Science, Arts, Commercial and so on) apply to SS classes.
 - Open a class from **Classes**. The class has five tabs: **Subjects**, **Students**, **Teachers**, **Subject groups** and **Subject selection**.
+- Added a class or department by mistake? A department no student was ever placed in can be deleted with the bin button beside it; otherwise rename it. The Super Admin can delete a class that was never used (no students, published results or promotion into it) from its **More actions** menu, **Delete permanently**; its subjects and teachers go with it. A class that was used is deactivated instead.
 
 ### Subject selection (SS classes)
 
@@ -87,7 +88,11 @@ Open **How subject selection works** on the page for a short reminder.
 
 ![The students list](images/admin-students.jpg)
 
-Search the **Students** list by name, Student ID or Admission Number. Open a student to see their record, **Edit details**, or **Reset password**. A reset shows a new one-time password in the same way.
+Search the **Students** list by name, Student ID or Admission Number. The list has three tabs: **Active** (the school's current students, shown first), **Graduated** and **Withdrawn**. Open a student to see their record, **Edit details**, or **Reset password**. A reset shows a new one-time password in the same way.
+
+When a student leaves, open them and choose **More actions**, **Deactivate**. They can no longer log in, they move to the **Withdrawn** tab, and teachers stop seeing them in their class lists and score sheets. Their records and results are kept, and **Reactivate** brings them back. On a class page, deactivated students are listed apart under **Withdrawn**.
+
+A record added by mistake (a duplicate or a test entry) can be removed for good by the Super Admin: **More actions**, **Delete permanently**. This only works while the student has no scores, comments, report cards or texts and has never logged in. Otherwise, deactivate them.
 
 To add a photo, open the student and choose **Add photo** (JPEG, PNG or WebP, up to 3 MB). A clear, front-facing passport-style photo prints best. Photos are optional. They appear on report cards only when **Student photos** is turned on in **Settings**, **Report card**. To take one student's photo off their report cards, choose **Remove** on their profile; it disappears from every report card at once, published ones included.
 
@@ -103,6 +108,8 @@ To add a photo, open the student and choose **Add photo** (JPEG, PNG or WebP, up
 ### Teachers who leave
 
 Open the teacher from **Teachers** and choose **Revoke access**. You can hand their classes over to another teacher in the same dialog. They are logged out at once and cannot log in again. Their past work and history are kept, and access can be restored later.
+
+Revoked someone by mistake? Open them and choose **Restore access**. They get a new one-time password, and their classes and subjects for this session come back. Any that were handed over or reassigned in the meantime stay with the new teacher; the profile lists them so you can decide.
 
 ## 5. While teachers enter scores
 

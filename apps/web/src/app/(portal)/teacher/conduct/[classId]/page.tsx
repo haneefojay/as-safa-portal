@@ -1,7 +1,6 @@
 import type { ClassConduct, OwnTeacherProfile } from '@asafa/shared';
 import { CalendarX, Users } from 'lucide-react';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { ConductEditor } from '@/components/conduct/conduct-editor';
@@ -10,6 +9,7 @@ import { PageHeader } from '@/components/page-header';
 import { SignatureNotice } from '@/components/signature/signature-notice';
 import { isApiError } from '@/lib/api-client';
 import { apiServer, getAcademicContext } from '@/lib/api-server';
+import { TeacherBackLink } from '../../back-link';
 
 type Props = {
   params: Promise<{ classId: string }>;
@@ -48,11 +48,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 export default async function TeacherConductPage({ params, searchParams }: Props) {
   const { classId } = await params;
   const termId = await resolveTermId(searchParams);
-  const back = (
-    <Link href="/teacher" className="font-semibold text-brand-600 hover:underline">
-      Home
-    </Link>
-  );
+  const pastTerm = typeof (await searchParams).termId === 'string';
+  const back = <TeacherBackLink classId={classId} pastTerm={pastTerm} />;
   if (!termId) {
     return (
       <>
@@ -75,7 +72,9 @@ export default async function TeacherConductPage({ params, searchParams }: Props
       <PageHeader
         title={`Attendance and ratings, ${data.className}`}
         description={`${data.term.name} ${data.term.sessionName}. Days present and the affective domain for each student’s report card.`}
-        context={back}
+        context={
+          <TeacherBackLink classId={classId} className={data.className} pastTerm={pastTerm} />
+        }
       />
       <div className="grid gap-4">
         {profile.signatureUpdatedAt === null ? <SignatureNotice /> : null}

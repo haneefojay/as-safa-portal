@@ -1,6 +1,7 @@
 import { type BrowserContext, type Page, expect, test } from '@playwright/test';
 import { PRIMARY_4_TEACHER, SEED_TEACHER_PASSWORD } from './credentials';
 import { publishJss2 } from './jss2';
+import { scoreSheetLink } from './teacher';
 
 /**
  * FE-9.2: login, score entry and the parent page on a throttled connection and CPU, roughly a
@@ -70,10 +71,7 @@ test('Score entry, as a teacher who has used the portal before', async ({ contex
   await page.getByLabel('Password').fill(SEED_TEACHER_PASSWORD ?? '');
   await page.getByRole('button', { name: 'Log in' }).click();
   await expect(page).toHaveURL(/\/teacher$/);
-  const link = page
-    .getByRole('listitem')
-    .filter({ hasText: 'Primary 4' })
-    .getByRole('link', { name: 'Mathematics', exact: true });
+  const link = await scoreSheetLink(page, 'Primary 4', 'Mathematics');
   const href = await link.getAttribute('href');
   await page.goto(href ?? '/teacher');
   await throttle(context, page);

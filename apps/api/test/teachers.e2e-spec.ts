@@ -2,7 +2,18 @@ import { type NestExpressApplication } from '@nestjs/platform-express';
 import { type PrismaService } from '../src/infra/prisma/prisma.service';
 import { type RedisService } from '../src/infra/redis/redis.service';
 import { createTestApp } from './utils/create-test-app';
-import { createStudentUser, createTeacherUser, createUser, type TestUser } from './utils/fixtures';
+import {
+  addClassSubjects,
+  createClass,
+  createClassTeacher,
+  createSession,
+  createStudentUser,
+  createSubject,
+  createTeacherUser,
+  createTeachingAssignment,
+  createUser,
+  type TestUser,
+} from './utils/fixtures';
 import { api, login, sessionCookieFrom } from './utils/http';
 import { resetDatabase } from './utils/reset-database';
 
@@ -207,6 +218,88 @@ describe('teachers (BE-1.5)', () => {
       .expect(401);
     await login(app, teacher.loginId, restored.body.temporaryPassword as string);
     await api(app, cookie).post(`/teachers/${teacher.teacherId}/restore`).expect(409);
+  });
+
+  it('restore gives back the classes and subjects the revoke ended, unless taken since', async () => {
+    const session = await createSession(prisma, { current: true });
+    const jss1 = await createClass(prisma, { name: 'JSS1', level: 'JSS', sortOrder: 10 });
+    const jss2 = await createClass(prisma, { name: 'JSS2', level: 'JSS', sortOrder: 20 });
+    const maths = await createSubject(prisma, 'Mathematics');
+    const english = await createSubject(prisma, 'English Language');
+    const science = await createSubject(prisma, 'Basic Science');
+    for (const schoolClass of [jss1, jss2]) {
+      await addClassSubjects(prisma, schoolClass.id, session.id, [
+        maths.id,
+        english.id,
+        science.id,
+      ]);
+    }
+    const teacher = await createTeacherUser(prisma);
+    const other = await createTeacherUser(prisma);
+    await prisma.teacher.update({
+      where: { id: other.teacherId },
+      data: { firstName: 'Adebayo', lastName: 'Okon' },
+    });
+    const sessionId = session.id;
+    const teacherId = teacher.teacherId;
+    await createTeachingAssignment(prisma, {
+      teacherId,
+      classId: jss1.id,
+      subjectId: maths.id,
+      sessionId,
+    });
+    await createTeachingAssignment(prisma, {
+      teacherId,
+      classId: jss2.id,
+      subjectId: maths.id,
+      sessionId,
+    });
+    await createClassTeacher(prisma, { teacherId, classId: jss1.id, sessionId });
+    // Ended by an Admin before the revoke: not the revoke's to give back.
+    const earlier = await createTeachingAssignment(prisma, {
+      teacherId,
+      classId: jss1.id,
+      subjectId: science.id,
+      sessionId,
+    });
+    await api(app, cookie).post(`/teaching-assignments/${earlier}/end`).expect(200);
+
+    await api(app, cookie).post(`/teachers/${teacherId}/revoke`).expect(200);
+    // While they were away, JSS2 Mathematics went to someone else.
+    await api(app, cookie)
+      .post('/teaching-assignments')
+      .send({ teacherId: other.teacherId, classId: jss2.id, subjectId: maths.id, sessionId })
+      .expect(201);
+
+    const restored = await api(app, cookie).post(`/teachers/${teacherId}/restore`).expect(200);
+    expect(restored.body.teacher.assignments).toEqual([
+      expect.objectContaining({ className: 'JSS1', subjectName: 'Mathematics' }),
+    ]);
+    expect(restored.body.teacher.classTeacherOf).toEqual([
+      expect.objectContaining({ className: 'JSS1' }),
+    ]);
+    expect(restored.body.notRestored).toEqual([
+      {
+        kind: 'TEACHING',
+        className: 'JSS2',
+        subjectName: 'Mathematics',
+        reason: 'ALREADY_ASSIGNED',
+        heldBy: 'Adebayo Okon',
+      },
+    ]);
+    const audit = await prisma.auditLog.findMany({
+      where: {
+        action: 'assignment.created',
+        meta: { path: ['reason'], equals: 'teacher restored' },
+      },
+    });
+    expect(audit).toHaveLength(1);
+
+    // A second revoke and restore gives back the same, and only that.
+    await api(app, cookie).post(`/teachers/${teacherId}/revoke`).expect(200);
+    const again = await api(app, cookie).post(`/teachers/${teacherId}/restore`).expect(200);
+    expect(again.body.teacher.assignments).toHaveLength(1);
+    expect(again.body.teacher.classTeacherOf).toHaveLength(1);
   });
 
   it('resets the password and clears a lockout', async () => {
