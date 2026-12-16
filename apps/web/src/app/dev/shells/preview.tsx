@@ -144,7 +144,7 @@ function PortalSample({ role }: { role: Role }) {
         />
         <section aria-labelledby="mine" className="grid gap-3">
           <h2 id="mine" className="text-h2">
-            My classes and subjects
+            Score sheets still to do
           </h2>
           {[
             ['JSS2 A', 'Basic Science', 'INCOMPLETE', '31 of 38 entered'],

@@ -10,6 +10,7 @@ import { PageHeader } from '@/components/page-header';
 import { SignatureNotice } from '@/components/signature/signature-notice';
 import { isApiError } from '@/lib/api-client';
 import { apiServer, getAcademicContext } from '@/lib/api-server';
+import { TeacherBackLink } from '../../back-link';
 
 type Props = {
   params: Promise<{ classId: string }>;
@@ -45,11 +46,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 export default async function TeacherCommentsPage({ params, searchParams }: Props) {
   const { classId } = await params;
   const termId = await resolveTermId(searchParams);
-  const back = (
-    <Link href="/teacher" className="font-semibold text-brand-600 hover:underline">
-      Home
-    </Link>
-  );
+  const pastTerm = typeof (await searchParams).termId === 'string';
+  const back = <TeacherBackLink classId={classId} pastTerm={pastTerm} />;
   if (!termId) {
     return (
       <>
@@ -75,7 +73,9 @@ export default async function TeacherCommentsPage({ params, searchParams }: Prop
       <PageHeader
         title={`Comments, ${data.className}`}
         description={`${data.term.name} ${data.term.sessionName}. One comment per student for the report card.`}
-        context={back}
+        context={
+          <TeacherBackLink classId={classId} className={data.className} pastTerm={pastTerm} />
+        }
         actions={
           <Link
             href={`/teacher/conduct/${data.classId}${termQuery}`}
