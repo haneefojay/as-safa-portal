@@ -133,8 +133,11 @@ export class JobsService {
   }
 
   async status(auth: AuthContext, jobId: string): Promise<JobStatus> {
-    const own = await this.ownJob(auth, jobId);
+    let own = await this.ownJob(auth, jobId);
     const raw = await own.job.getState();
+    // The job (and its progress) was read before its state: one that finished in between would
+    // show as completed with the progress from before. Read it again to get the final figure.
+    if (raw === 'completed') own = await this.ownJob(auth, jobId);
     let state: JobState;
     switch (raw) {
       case 'active':
