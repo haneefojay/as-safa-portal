@@ -81,5 +81,30 @@ export const teacherWithPasswordSchema = z.object({
 });
 export type TeacherWithPassword = z.infer<typeof teacherWithPasswordSchema>;
 
+/** Why a role ended by a revoke could not be given back on restore. */
+export const ROLE_NOT_RESTORED_REASONS = [
+  'CLASS_INACTIVE',
+  'SUBJECT_NOT_IN_CLASS',
+  'ALREADY_ASSIGNED',
+] as const;
+
+/**
+ * `POST /teachers/:id/restore`: the teacher with a new password, their current-session classes
+ * and subjects given back where possible, and the ones that could not be (to reassign by hand).
+ */
+export const teacherRestoreResponseSchema = teacherWithPasswordSchema.extend({
+  notRestored: z.array(
+    z.object({
+      kind: z.enum(['TEACHING', 'CLASS_TEACHER']),
+      className: z.string(),
+      subjectName: z.string().nullable(),
+      reason: z.enum(ROLE_NOT_RESTORED_REASONS),
+      /** Who holds the role now, for ALREADY_ASSIGNED. */
+      heldBy: z.string().nullable(),
+    }),
+  ),
+});
+export type TeacherRestoreResponse = z.infer<typeof teacherRestoreResponseSchema>;
+
 export const ownTeacherProfileSchema = teacherSchema.omit({ account: true });
 export type OwnTeacherProfile = z.infer<typeof ownTeacherProfileSchema>;

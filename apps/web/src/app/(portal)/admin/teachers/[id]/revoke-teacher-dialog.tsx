@@ -129,7 +129,8 @@ export function RevokeTeacherDialog({
           <DialogTitle>Revoke {name}&rsquo;s access?</DialogTitle>
           <DialogDescription>
             They are logged out at once and cannot log in again. Their classes for this session end.
-            Their past work and history are kept, and you can restore them later.
+            Their past work and history are kept. If you restore them later, their classes come back
+            unless someone else has taken them.
           </DialogDescription>
         </DialogHeader>
 

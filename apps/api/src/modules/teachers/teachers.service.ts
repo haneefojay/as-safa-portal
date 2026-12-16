@@ -12,6 +12,7 @@ import {
   type Teacher,
   type TeacherListItem,
   type TeacherListQuery,
+  type TeacherRestoreResponse,
   type TeacherWithPassword,
   type UpdateTeacherRequest,
 } from '@asafa/shared';
@@ -269,12 +270,19 @@ export class TeachersService {
     return this.withRoles(row);
   }
 
-  /** Back to ACTIVE with a new generated password in the same step (Haneef, 3 Dec 2026). */
-  async restore(auth: AuthContext, id: string): Promise<TeacherWithPassword> {
+  /**
+   * Back to ACTIVE with a new generated password in the same step (Haneef, 3 Dec 2026), and the
+   * current session's classes and subjects that the revoke ended given back where still free
+   * (Haneef, 16 Dec 2026: a mistaken revoke should be fully undoable).
+   */
+  async restore(auth: AuthContext, id: string): Promise<TeacherRestoreResponse> {
     const { password, passwordHash } = await this.accounts.newTemporaryPassword();
-    const row = await this.setActive(auth, id, true, passwordHash);
+    let notRestored: TeacherRestoreResponse['notRestored'] = [];
+    const row = await this.setActive(auth, id, true, passwordHash, (result) => {
+      notRestored = result;
+    });
     await this.accounts.endAllSessions(row.userId);
-    return { teacher: toTeacher(row), temporaryPassword: password };
+    return { teacher: await this.withRoles(row), temporaryPassword: password, notRestored };
   }
 
   /** Deactivate, or reactivate with `passwordHash` set (a new generated password). */
@@ -283,6 +291,7 @@ export class TeachersService {
     id: string,
     active: boolean,
     passwordHash?: string,
+    onRolesRestored?: (notRestored: TeacherRestoreResponse['notRestored']) => void,
   ): Promise<TeacherWithUser> {
     return this.prisma.$transaction(async (tx) => {
       const before = await this.findOrThrow(tx, id);
@@ -300,13 +309,30 @@ export class TeachersService {
         data: { status },
         include: { user: true },
       });
-      if (!active) await this.assignments.endAllForTeacher(tx, actorOf(auth), id);
+      // The revoke stamps every role it ends with one time, kept in its audit row, so a restore
+      // gives back exactly those roles.
+      const rolesEndedAt = active
+        ? null
+        : await this.assignments.endAllForTeacher(tx, actorOf(auth), id);
+      if (active) {
+        const revoked = await tx.auditLog.findFirst({
+          where: { ...ref(id), action: AuditAction.USER_REVOKED },
+          orderBy: { at: 'desc' },
+        });
+        const endedAt = (revoked?.meta as { rolesEndedAt?: unknown } | null)?.rolesEndedAt;
+        onRolesRestored?.(
+          typeof endedAt === 'string'
+            ? await this.assignments.restoreForTeacher(tx, actorOf(auth), id, new Date(endedAt))
+            : [],
+        );
+      }
       await this.audit.record(tx, {
         actor: actorOf(auth),
         action: active ? AuditAction.USER_RESTORED : AuditAction.USER_REVOKED,
         ...ref(id),
         before: { status: before.status, accountStatus: before.user.status },
         after: { status, accountStatus: userStatus },
+        ...(rolesEndedAt ? { meta: { rolesEndedAt: rolesEndedAt.toISOString() } } : {}),
       });
       if (active) {
         if (!passwordHash) throw new Error('Reactivation needs a new password');

@@ -108,6 +108,8 @@ To add a photo, open the student and choose **Add photo** (JPEG, PNG or WebP, up
 
 Open the teacher from **Teachers** and choose **Revoke access**. You can hand their classes over to another teacher in the same dialog. They are logged out at once and cannot log in again. Their past work and history are kept, and access can be restored later.
 
+Revoked someone by mistake? Open them and choose **Restore access**. They get a new one-time password, and their classes and subjects for this session come back. Any that were handed over or reassigned in the meantime stay with the new teacher; the profile lists them so you can decide.
+
 ## 5. While teachers enter scores
 
 ![The results overview](images/admin-results.jpg)

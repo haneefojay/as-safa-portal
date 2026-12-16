@@ -16,6 +16,7 @@ import {
   teacherListQuerySchema,
   teacherListSchema,
   teacherSchema,
+  teacherRestoreResponseSchema,
   teacherWithPasswordSchema,
   temporaryPasswordSchema,
   updateTeacherRequestSchema,
@@ -27,6 +28,7 @@ class TeacherListQueryDto extends createZodDto(teacherListQuerySchema) {}
 class TeacherListDto extends createZodDto(teacherListSchema) {}
 class TeacherDto extends createZodDto(teacherSchema) {}
 class TeacherWithPasswordDto extends createZodDto(teacherWithPasswordSchema) {}
+class TeacherRestoreDto extends createZodDto(teacherRestoreResponseSchema) {}
 class CreateTeacherDto extends createZodDto(createTeacherRequestSchema) {}
 class UpdateTeacherDto extends createZodDto(updateTeacherRequestSchema) {}
 class TemporaryPasswordDto extends createZodDto(temporaryPasswordSchema) {}
@@ -102,12 +104,15 @@ export class TeachersController {
 
   @Post(':id/restore')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Undo revoke, with a new generated password (shown once)' })
-  @ZodResponse({ type: TeacherWithPasswordDto })
+  @ApiOperation({
+    summary:
+      'Undo revoke: new password (shown once); classes and subjects the revoke ended come back where still free',
+  })
+  @ZodResponse({ type: TeacherRestoreDto })
   restore(
     @CurrentUser() user: AuthContext,
     @Param('id', uuid) id: string,
-  ): Promise<TeacherWithPasswordDto> {
+  ): Promise<TeacherRestoreDto> {
     return this.teachers.restore(user, id);
   }
 }

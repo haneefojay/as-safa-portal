@@ -107,7 +107,7 @@
 | POST | `/teachers/:id/reset-password` | ADMIN, SUPER_ADMIN | |
 | POST | `/teachers/:id/clear-lockout` | ADMIN, SUPER_ADMIN | |
 | POST | `/teachers/:id/revoke` | ADMIN, SUPER_ADMIN | Status LEFT, user REVOKED, sessions destroyed, active assignments ended (BE-2 wires the assignment part) |
-| POST | `/teachers/:id/restore` | ADMIN, SUPER_ADMIN | Status ACTIVE and a new generated password in the same step → `{ teacher, temporaryPassword }` |
+| POST | `/teachers/:id/restore` | ADMIN, SUPER_ADMIN | Status ACTIVE and a new generated password in the same step; the current session's assignments and class-teacher roles the revoke ended come back where still free (Haneef, 16 Dec 2026) → `{ teacher, temporaryPassword, notRestored }` |
 | GET | `/me/teacher` | TEACHER | Own profile |
 
 **Rules:** teachers log in with their Teacher ID (ADR-0006, Q1 answered): 2–20 characters, letters, digits, `-`, `/`, stored uppercased in `User.loginId`, must not parse as a Nigerian mobile number, unique across all login IDs (409). Phone unique among teachers; first and last name only (no middle name, brief §5.4).
