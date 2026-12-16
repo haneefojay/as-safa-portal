@@ -55,6 +55,7 @@ Do this once at the start of each session, in this order.
 
 - **Subjects** lists every subject the school teaches. **Departments** (Science, Arts, Commercial and so on) apply to SS classes.
 - Open a class from **Classes**. The class has five tabs: **Subjects**, **Students**, **Teachers**, **Subject groups** and **Subject selection**.
+- Added a class or department by mistake? A department no student was ever placed in can be deleted with the bin button beside it; otherwise rename it. The Super Admin can delete a class that was never used (no students, published results or promotion into it) from its **More actions** menu, **Delete permanently**; its subjects and teachers go with it. A class that was used is deactivated instead.
 
 ### Subject selection (SS classes)
 

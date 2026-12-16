@@ -6,7 +6,8 @@
  * `conduct.changed` and `signature.changed` for the school's report card template (13 Dec 2026);
  * `news.created`, `news.updated`, `news.published`, `news.unpublished`, `news.deleted` and
  * `enquiry.statusChanged` for BE-8 (13 Dec 2026); `student.deleted` for permanent deletes of
- * records added by mistake (ADR-0024, Haneef, 16 Dec 2026).
+ * records added by mistake (ADR-0024, Haneef, 16 Dec 2026); `class.deleted` and
+ * `department.deleted` for classes and departments added by mistake (ADR-0025, Haneef, 16 Dec 2026).
  * Feature phases
  * use only these strings.
  */
@@ -31,6 +32,8 @@ export const AuditAction = {
   CLASS_TEACHER_CHANGED: 'classTeacher.changed',
   TERM_ACTIVATED: 'term.activated',
   CLASS_SUBJECTS_CHANGED: 'classSubjects.changed',
+  CLASS_DELETED: 'class.deleted',
+  DEPARTMENT_DELETED: 'department.deleted',
   ENROLLMENT_CHANGED: 'enrollment.changed',
   ENROLLMENT_SUBJECTS_CHANGED: 'enrollment.subjects.changed',
   SCORE_CHANGED: 'score.changed',
@@ -66,6 +69,7 @@ export const AuditEntity = {
   TEACHER: 'Teacher',
   TERM: 'Term',
   SCHOOL_CLASS: 'SchoolClass',
+  DEPARTMENT: 'Department',
   TEACHING_ASSIGNMENT: 'TeachingAssignment',
   CLASS_TEACHER_ASSIGNMENT: 'ClassTeacherAssignment',
   ENROLLMENT: 'Enrollment',

@@ -653,6 +653,28 @@ describe('bulk import (BE-3)', () => {
       });
     });
 
+    it('skips rows whose class or department was deleted after staging (ADR-0025)', async () => {
+      const batch = await stage('students', 'students-clean.xlsx');
+      await prisma.schoolClass.delete({ where: { id: primary3.id } });
+      await prisma.department.delete({ where: { id: science.id } });
+      const res = await commit(batch.id).expect(200);
+      expect(res.body).toMatchObject({ created: 4, skipped: 2 });
+      const all = await rows(batch.id);
+      expect(all[2]).toMatchObject({
+        outcome: 'skipped',
+        errors: [{ column: 'Class', message: 'Primary 3 was deleted after the file was checked.' }],
+      });
+      expect(all[3]).toMatchObject({
+        outcome: 'skipped',
+        errors: [
+          {
+            column: 'Department',
+            message: 'The department was deleted after the file was checked.',
+          },
+        ],
+      });
+    });
+
     it('commits teachers; the Teacher ID logs in', async () => {
       const batch = await stage('teachers', 'teachers-mixed.xlsx');
       const res = await commit(batch.id).expect(200);

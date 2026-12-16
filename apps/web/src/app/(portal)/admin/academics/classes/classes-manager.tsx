@@ -16,6 +16,7 @@ import {
   Library,
   Pencil,
   RotateCcw,
+  Trash2,
 } from 'lucide-react';
 import Link from 'next/link';
 import * as React from 'react';
@@ -30,6 +31,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Label } from '@/components/ui/label';
@@ -42,8 +44,17 @@ import { type OrderPatch, groupByLevel, moveWithinGroup, nextSortOrder } from '.
 
 const QUERY_KEY = ['classes', 'all'];
 
-/** FE-2.2: classes grouped by level, in order; add, edit, reorder, deactivate. */
-export function ClassesManager({ initial }: { initial: Paginated<SchoolClass> }) {
+/**
+ * FE-2.2: classes grouped by level, in order; add, edit, reorder, deactivate. The Super Admin
+ * can also delete a class added by mistake that was never used (ADR-0025).
+ */
+export function ClassesManager({
+  initial,
+  canDelete = false,
+}: {
+  initial: Paginated<SchoolClass>;
+  canDelete?: boolean;
+}) {
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: QUERY_KEY,
@@ -59,6 +70,8 @@ export function ClassesManager({ initial }: { initial: Paginated<SchoolClass> })
   const [editing, setEditing] = React.useState<SchoolClass | null>(null);
   const [deactivating, setDeactivating] = React.useState<SchoolClass | null>(null);
   const [deactivateOpen, setDeactivateOpen] = React.useState(false);
+  const [deleting, setDeleting] = React.useState<SchoolClass | null>(null);
+  const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [moving, setMoving] = React.useState<string | null>(null);
   const switchId = React.useId();
 
@@ -252,6 +265,21 @@ export function ClassesManager({ initial }: { initial: Paginated<SchoolClass> })
                             Reactivate
                           </DropdownMenuItem>
                         )}
+                        {canDelete ? (
+                          <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              destructive
+                              onSelect={() => {
+                                setDeleting(item);
+                                setDeleteOpen(true);
+                              }}
+                            >
+                              <Trash2 aria-hidden="true" />
+                              Delete permanently
+                            </DropdownMenuItem>
+                          </>
+                        ) : null}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
@@ -281,6 +309,23 @@ export function ClassesManager({ initial }: { initial: Paginated<SchoolClass> })
           if (!deactivating) return;
           await setActive(deactivating, false);
           setDeactivateOpen(false);
+        }}
+      />
+
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        destructive
+        title={`Delete ${deleting?.name ?? 'this class'} permanently?`}
+        description="Only for a class added by mistake. The class and its setup (subjects, subject groups and teachers) are removed for good. A class that has ever had students, published results or a promotion into it cannot be deleted: deactivate it instead."
+        acknowledgement="I understand this cannot be undone."
+        confirmLabel="Delete permanently"
+        onConfirm={async () => {
+          if (!deleting) return;
+          await apiClient.delete(`/classes/${deleting.id}`);
+          setDeleteOpen(false);
+          toast.success(`${deleting.name} has been deleted.`);
+          await refresh();
         }}
       />
     </div>

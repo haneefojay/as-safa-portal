@@ -257,6 +257,17 @@ const ROWS: Row[] = [
     body: { name: 'Science' },
     expect: ADMINS_ONLY,
   },
+  // ADR-0025: deletes of a class or department added by mistake.
+  {
+    method: 'delete',
+    path: (ids) => `/classes/${ids.missing}`,
+    expect: { superAdmin: 404, default: 403 },
+  },
+  {
+    method: 'delete',
+    path: (ids) => `/departments/${ids.missing}`,
+    expect: { admin: 404, superAdmin: 404, default: 403 },
+  },
   { method: 'get', path: () => '/subjects', expect: ADMINS_ONLY },
   {
     method: 'post',
@@ -934,8 +945,9 @@ describe('access matrix (BE-1 to BE-9)', () => {
     // BE-8: 8 news routes, 2 enquiry routes.
     // BE-9: full data export.
     // ADR-0024: permanent student delete.
+    // ADR-0025: class and department delete.
     expect(ROWS).toHaveLength(
-      31 + 40 + 10 + 5 + 2 + 4 + 3 + 5 + 2 + 2 + 3 + 3 + 12 + 7 + 9 + 10 + 1 + 1,
+      31 + 40 + 10 + 5 + 2 + 4 + 3 + 5 + 2 + 2 + 3 + 3 + 12 + 7 + 9 + 10 + 1 + 1 + 2,
     );
   });
 });

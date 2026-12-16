@@ -96,6 +96,16 @@ export class ClassesController {
     return this.catalogue.updateClass(id, body);
   }
 
+  @Roles('SUPER_ADMIN')
+  @Delete(':id')
+  @HttpCode(204)
+  @ApiOperation({
+    summary: 'Delete a class never used (ADR-0025); 409 if students, results or promotions use it',
+  })
+  delete(@CurrentUser() user: AuthContext, @Param('id', uuid) id: string): Promise<void> {
+    return this.catalogue.deleteClass(user, id);
+  }
+
   @Get(':id/subjects')
   @ApiOperation({ summary: 'Subjects of the class in a session (default: current)' })
   @ZodResponse({ type: ClassSubjectListDto })
@@ -205,6 +215,13 @@ export class DepartmentsController {
     @Body() body: DepartmentRequestDto,
   ): Promise<DepartmentDto> {
     return this.catalogue.updateDepartment(id, body);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Delete a department no student was ever in (ADR-0025); 409 if used' })
+  delete(@CurrentUser() user: AuthContext, @Param('id', uuid) id: string): Promise<void> {
+    return this.catalogue.deleteDepartment(user, id);
   }
 }
 
