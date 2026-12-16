@@ -33,6 +33,7 @@ import { type AuditActor, type AuditEntry, AuditService } from '../audit/audit.s
 import { notFound } from '../auth/policy.service';
 import { ResultsLookup } from '../results/results-lookup';
 import { endClassTeacherRoles, endTeachingAssignments } from './assignment-ending';
+import { notWithdrawn } from '../enrollments/not-withdrawn';
 
 const assignmentInclude = {
   teacher: { include: { user: true } },
@@ -87,13 +88,6 @@ const raceConflict = () =>
     ErrorCode.CONFLICT,
     'Someone else changed these assignments at the same time. Refresh and try again.',
   );
-
-/**
- * Withdrawn students stay on the system (records, past results) but are left off score sheets and
- * completeness counts (BE-4.2), so the teacher's student counts leave them out too. Matches
- * `ResultsLookup.completion`, so "34 students" and "28 of 34 complete" agree.
- */
-const notWithdrawn = { student: { status: { not: 'WITHDRAWN' as const } } };
 
 /**
  * Teaching assignments and class teachers (BE-2.3, ADR-0008, Q5, Q22): at most one active

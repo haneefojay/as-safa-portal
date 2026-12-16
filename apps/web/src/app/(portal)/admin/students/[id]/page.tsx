@@ -1,8 +1,8 @@
-import type { Student } from '@asafa/shared';
+import { Role, type Student } from '@asafa/shared';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { isApiError } from '@/lib/api-client';
-import { apiServer } from '@/lib/api-server';
+import { apiServer, getCurrentUser } from '@/lib/api-server';
 import { getClassOptions } from '@/lib/class-options';
 import { StudentProfile } from './student-profile';
 
@@ -20,6 +20,16 @@ async function loadStudent(id: string): Promise<Student> {
 
 export default async function StudentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [student, options] = await Promise.all([loadStudent(id), getClassOptions()]);
-  return <StudentProfile initialStudent={student} options={options} />;
+  const [student, options, me] = await Promise.all([
+    loadStudent(id),
+    getClassOptions(),
+    getCurrentUser(),
+  ]);
+  return (
+    <StudentProfile
+      initialStudent={student}
+      options={options}
+      canDelete={me?.user.role === Role.SUPER_ADMIN}
+    />
+  );
 }

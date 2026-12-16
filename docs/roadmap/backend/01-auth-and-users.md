@@ -80,6 +80,7 @@
 | POST | `/students/:id/deactivate` | ADMIN, SUPER_ADMIN | Status WITHDRAWN + user REVOKED (data kept) |
 | POST | `/students/:id/reactivate` | ADMIN, SUPER_ADMIN | Reverse, with a new generated password in the same step → `{ student, temporaryPassword }` |
 | PUT | `/students/:id/photo` | ADMIN, SUPER_ADMIN | Multipart upload (ADR-0018) |
+| DELETE | `/students/:id` | SUPER_ADMIN | Permanently delete a record added by mistake; 409 if it has any results, comments, report cards, parent links, SMS, promotion decision or sign-in (ADR-0024) |
 | DELETE | `/students/:id/photo` | ADMIN, SUPER_ADMIN | Remove photo |
 | GET | `/students/:id/photo` | ADMIN, SUPER_ADMIN, own STUDENT | Stream photo |
 | GET | `/me/student` | STUDENT | Own profile (no other students' data) |

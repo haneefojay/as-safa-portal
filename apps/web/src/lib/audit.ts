@@ -21,6 +21,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   [A.ADMIN_REVOKED]: 'Admin revoked',
   [A.STUDENT_UPDATED]: 'Student details changed',
   [A.STUDENT_LOGIN_ID_CHANGED]: 'Student Login ID changed',
+  [A.STUDENT_DELETED]: 'Student record deleted',
   [A.TEACHER_UPDATED]: 'Teacher details changed',
   [A.ASSIGNMENT_CREATED]: 'Subject assigned',
   [A.ASSIGNMENT_ENDED]: 'Subject assignment ended',

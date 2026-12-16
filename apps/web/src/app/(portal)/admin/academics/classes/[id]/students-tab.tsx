@@ -66,7 +66,10 @@ export function StudentsTab({ schoolClass, isSs, session }: ClassContext) {
   const queryClient = useQueryClient();
   const query = useQuery(classQueries.students(schoolClass.id, session.id));
   const [dialog, setDialog] = React.useState<StudentDialog>(null);
-  const students = query.data?.items ?? [];
+  const everyone = query.data?.items ?? [];
+  // Withdrawn (deactivated) students stay enrolled for the record but are listed apart.
+  const students = everyone.filter((s) => s.studentStatus !== 'WITHDRAWN');
+  const withdrawn = everyone.filter((s) => s.studentStatus === 'WITHDRAWN');
 
   async function changed(message: string) {
     setDialog(null);
@@ -191,13 +194,43 @@ export function StudentsTab({ schoolClass, isSs, session }: ClassContext) {
         }
       />
 
+      {withdrawn.length > 0 ? (
+        <details className="rounded-lg border border-line bg-paper text-small">
+          <summary className="flex min-h-11 cursor-pointer items-center px-4 font-semibold text-ink-900">
+            Withdrawn ({withdrawn.length})
+          </summary>
+          <div className="grid gap-2 px-4 pb-4">
+            <p className="text-ink-600">
+              Deactivated students. They are left off score sheets and the teacher&apos;s class
+              list; their records are kept.
+            </p>
+            <ul className="divide-y divide-line">
+              {withdrawn.map((student) => (
+                <li
+                  key={student.enrollmentId}
+                  className="flex min-h-11 flex-wrap items-center justify-between gap-x-3"
+                >
+                  <Link
+                    href={`/admin/students/${student.studentId}`}
+                    className="font-semibold text-brand-600 hover:underline"
+                  >
+                    {listName(student)}
+                  </Link>
+                  <span className="text-ink-600 tabular-nums">{student.admissionNumber}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </details>
+      ) : null}
+
       <AddStudentDialog
         open={dialog?.kind === 'add'}
         onOpenChange={(open) => {
           if (!open) setDialog(null);
         }}
         context={{ schoolClass, isSs, session }}
-        enrolledIds={new Set(students.map((s) => s.studentId))}
+        enrolledIds={new Set(everyone.map((s) => s.studentId))}
         onDone={(name) => changed(`${name} added to ${schoolClass.name}.`)}
       />
       <MoveDialog

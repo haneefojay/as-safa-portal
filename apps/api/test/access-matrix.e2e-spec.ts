@@ -162,6 +162,12 @@ const ROWS: Row[] = [
     expect: ADMINS_ONLY,
   },
   { method: 'delete', path: (ids) => `/students/${ids.victimStudent}/photo`, expect: ADMINS_ONLY },
+  // ADR-0024: permanent delete is Super Admin only (missing id: no role deletes a real row).
+  {
+    method: 'delete',
+    path: (ids) => `/students/${ids.missing}`,
+    expect: { superAdmin: 404, default: 403 },
+  },
   {
     method: 'get',
     path: (ids) => `/students/${ids.ownStudent}/photo`,
@@ -927,8 +933,9 @@ describe('access matrix (BE-1 to BE-9)', () => {
     // BE-5.4: 2 conduct routes, 7 signature routes.
     // BE-8: 8 news routes, 2 enquiry routes.
     // BE-9: full data export.
+    // ADR-0024: permanent student delete.
     expect(ROWS).toHaveLength(
-      31 + 40 + 10 + 5 + 2 + 4 + 3 + 5 + 2 + 2 + 3 + 3 + 12 + 7 + 9 + 10 + 1,
+      31 + 40 + 10 + 5 + 2 + 4 + 3 + 5 + 2 + 2 + 3 + 3 + 12 + 7 + 9 + 10 + 1 + 1,
     );
   });
 });

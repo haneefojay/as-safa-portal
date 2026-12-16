@@ -5,7 +5,8 @@
  * `parentLink.resent` for BE-6.2 (5 Dec 2026); `promotion.applied` for BE-7.2 (5 Dec 2026);
  * `conduct.changed` and `signature.changed` for the school's report card template (13 Dec 2026);
  * `news.created`, `news.updated`, `news.published`, `news.unpublished`, `news.deleted` and
- * `enquiry.statusChanged` for BE-8 (13 Dec 2026).
+ * `enquiry.statusChanged` for BE-8 (13 Dec 2026); `student.deleted` for permanent deletes of
+ * records added by mistake (ADR-0024, Haneef, 16 Dec 2026).
  * Feature phases
  * use only these strings.
  */
@@ -23,6 +24,7 @@ export const AuditAction = {
   ADMIN_REVOKED: 'admin.revoked',
   STUDENT_UPDATED: 'student.updated',
   STUDENT_LOGIN_ID_CHANGED: 'student.loginId.changed',
+  STUDENT_DELETED: 'student.deleted',
   TEACHER_UPDATED: 'teacher.updated',
   ASSIGNMENT_CREATED: 'assignment.created',
   ASSIGNMENT_ENDED: 'assignment.ended',

@@ -30,6 +30,7 @@ import { type AuditActor, AuditService } from '../audit/audit.service';
 import { notFound, PolicyService } from '../auth/policy.service';
 import { loadClassSubjects } from '../classes/class-subjects.service';
 import { ResultsLookup } from '../results/results-lookup';
+import { notWithdrawn } from './not-withdrawn';
 
 type Db = Tx | PrismaService;
 
@@ -174,14 +175,17 @@ export class EnrollmentService {
     };
   }
 
-  /** The teacher's read-only class list for the current session (FE-2.5). Out of scope → 404. */
+  /**
+   * The teacher's read-only class list for the current session (FE-2.5), without withdrawn
+   * students. Out of scope → 404.
+   */
   async teacherClassList(auth: AuthContext, classId: string): Promise<MyClassStudents> {
     const session = await this.academic.currentSession(this.prisma);
     if (!session) throw notFound();
     await this.policy.assertCanViewClassList(auth, { classId, sessionId: session.id });
     const schoolClass = await this.prisma.schoolClass.findUniqueOrThrow({ where: { id: classId } });
     const rows = await this.prisma.enrollment.findMany({
-      where: { classId, sessionId: session.id },
+      where: { classId, sessionId: session.id, ...notWithdrawn },
       select: {
         student: {
           select: {
@@ -645,7 +649,7 @@ export class EnrollmentService {
     const [context, enrollments] = await Promise.all([
       this.classContext(db, classId, sessionId),
       db.enrollment.findMany({
-        where: { classId, sessionId },
+        where: { classId, sessionId, ...notWithdrawn },
         include: { student: true, department: true, subjects: true },
         orderBy: [{ student: { lastName: 'asc' } }, { student: { firstName: 'asc' } }],
       }),

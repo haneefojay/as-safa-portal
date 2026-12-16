@@ -46,7 +46,7 @@ Last updated: 15 Dec 2026 (before go-live).
 
 - **Imports** take Excel or CSV files up to 5 MB and 3,000 rows.
 - **The data export** (Settings, Data export) gives Excel files in a zip, without passwords, photos or signatures. The file is kept for 24 hours.
-- **Deleting is limited.** Students and teachers are withdrawn or revoked, not deleted, so their results stay with the school's records.
+- **Deleting is limited.** Students and teachers are withdrawn or revoked, not deleted, so their results stay with the school's records. The one exception: the Super Admin can permanently delete a student record added by mistake, as long as it has no scores, comments, report cards, texts or sign-ins (ADR-0024).
 - **Backups are encrypted** with a key held by the school (`docs/ops/backup-restore.md`). If that key is lost, the off-server backups cannot be read. Keep two copies, as described there.
 
 ## Devices and browsers

@@ -340,6 +340,71 @@ export class StudentsService {
     return { student: await this.withEnrollment(row), temporaryPassword: password };
   }
 
+  /**
+   * Permanently delete a record added by mistake (ADR-0024, Super Admin only). Refused with 409
+   * once the student has any history: scores, comments, report cards, parent links, SMS,
+   * promotion decisions, or a sign-in. Those students are deactivated instead, so results and
+   * the append-only audit log (ADR-0009) stay whole. Earlier audit rows about the student stay.
+   */
+  async delete(auth: AuthContext, id: string): Promise<void> {
+    const deleted = await this.prisma.$transaction(async (tx) => {
+      const before = await this.findOrThrow(tx, id);
+      const enrollments = await tx.enrollment.findMany({
+        where: { studentId: id },
+        include: {
+          schoolClass: { select: { name: true } },
+          _count: {
+            select: {
+              results: true,
+              comments: true,
+              snapshots: true,
+              parentLinks: true,
+              smsLogs: true,
+            },
+          },
+          promotion: { select: { id: true } },
+        },
+      });
+      const hasRecords = enrollments.some(
+        (e) => Object.values(e._count).some((count) => count > 0) || e.promotion !== null,
+      );
+      const signedIn =
+        before.user.lastLoginAt !== null ||
+        before.user.passwordChangedAt !== null ||
+        (await tx.auditLog.count({ where: { actorUserId: before.userId } })) > 0;
+      if (hasRecords || signedIn) {
+        throw new AppException(
+          409,
+          ErrorCode.CONFLICT,
+          signedIn
+            ? 'This student has already signed in, so the record cannot be deleted. Deactivate them instead.'
+            : 'This student has scores or other records, so the record cannot be deleted. Deactivate them instead.',
+        );
+      }
+      const enrollmentIds = enrollments.map((e) => e.id);
+      await tx.studentSubject.deleteMany({ where: { enrollmentId: { in: enrollmentIds } } });
+      await tx.enrollment.deleteMany({ where: { id: { in: enrollmentIds } } });
+      await tx.student.delete({ where: { id } });
+      await tx.user.delete({ where: { id: before.userId } });
+      await this.audit.record(tx, {
+        actor: actorOf(auth),
+        action: AuditAction.STUDENT_DELETED,
+        ...ref(id),
+        before: {
+          studentNumber: before.studentNumber,
+          admissionNumber: before.admissionNumber,
+          firstName: before.firstName,
+          middleName: before.middleName,
+          lastName: before.lastName,
+          classes: enrollments.map((e) => e.schoolClass.name),
+        },
+      });
+      return before;
+    });
+    await this.accounts.endAllSessions(deleted.userId);
+    if (deleted.photoKey) await this.storage.delete(deleted.photoKey);
+  }
+
   async setPhoto(auth: AuthContext, id: string, file: UploadedPhoto | undefined): Promise<Student> {
     if (!file || file.size === 0) {
       throw new AppException(400, ErrorCode.INVALID_FILE, 'Choose a photo to upload.');

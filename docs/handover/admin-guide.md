@@ -87,7 +87,11 @@ Open **How subject selection works** on the page for a short reminder.
 
 ![The students list](images/admin-students.jpg)
 
-Search the **Students** list by name, Student ID or Admission Number. Open a student to see their record, **Edit details**, or **Reset password**. A reset shows a new one-time password in the same way.
+Search the **Students** list by name, Student ID or Admission Number. The list has three tabs: **Active** (the school's current students, shown first), **Graduated** and **Withdrawn**. Open a student to see their record, **Edit details**, or **Reset password**. A reset shows a new one-time password in the same way.
+
+When a student leaves, open them and choose **More actions**, **Deactivate**. They can no longer log in, they move to the **Withdrawn** tab, and teachers stop seeing them in their class lists and score sheets. Their records and results are kept, and **Reactivate** brings them back. On a class page, deactivated students are listed apart under **Withdrawn**.
+
+A record added by mistake (a duplicate or a test entry) can be removed for good by the Super Admin: **More actions**, **Delete permanently**. This only works while the student has no scores, comments, report cards or texts and has never logged in. Otherwise, deactivate them.
 
 To add a photo, open the student and choose **Add photo** (JPEG, PNG or WebP, up to 3 MB). A clear, front-facing passport-style photo prints best. Photos are optional. They appear on report cards only when **Student photos** is turned on in **Settings**, **Report card**. To take one student's photo off their report cards, choose **Remove** on their profile; it disappears from every report card at once, published ones included.
 

@@ -48,3 +48,4 @@ Statuses: `Proposed` · `Accepted` · `Proposed (working default)` (built on, wa
 | [0021](0021-report-card-signatures.md) | Report card signatures and the class-level publish gate | Accepted |
 | [0022](0022-content-security-policy.md) | Content-Security-Policy for the web app | Proposed (BE-9.4) |
 | [0023](0023-student-photos-on-report-cards.md) | Student photos on report cards | Accepted |
+| [0024](0024-permanent-student-delete.md) | Permanently deleting a student record added by mistake | Proposed |

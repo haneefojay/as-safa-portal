@@ -8,10 +8,12 @@ import {
   KeyRound,
   LockOpen,
   Pencil,
+  Trash2,
   UserRoundCheck,
   UserRoundX,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import * as React from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { type Credential, CredentialDialog } from '@/components/credential-dialog';
@@ -36,17 +38,21 @@ import { friendlyMessage } from '@/lib/error-messages';
 import { fullName } from '@/lib/names';
 import { StudentForm, changedProfileFields, studentToFormValues } from '../student-form';
 
-type Dialog = 'reset' | 'deactivate' | 'reactivate' | null;
+type Dialog = 'reset' | 'deactivate' | 'reactivate' | 'delete' | null;
 
 /** FE-1.3 profile: details with Edit, photo, account and the actions menu. */
 export function StudentProfile({
   initialStudent,
   options,
+  canDelete = false,
 }: {
   initialStudent: Student;
   options: ClassOptions;
+  /** Super Admin only (ADR-0024): permanently delete a record added by mistake. */
+  canDelete?: boolean;
 }) {
   const queryClient = useQueryClient();
+  const router = useRouter();
   const queryKey = ['student', initialStudent.id];
   const { data: student } = useQuery({
     queryKey,
@@ -137,6 +143,15 @@ export function StudentProfile({
                       </DropdownMenuItem>
                     </>
                   )}
+                  {canDelete ? (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem destructive onSelect={() => setDialog('delete')}>
+                        <Trash2 aria-hidden="true" />
+                        Delete permanently
+                      </DropdownMenuItem>
+                    </>
+                  ) : null}
                 </DropdownMenuContent>
               </DropdownMenu>
             </>
@@ -280,6 +295,24 @@ export function StudentProfile({
           saved(result.student);
           setDialog(null);
           showPassword(result.temporaryPassword, result.student);
+        }}
+      />
+
+      <ConfirmDialog
+        open={dialog === 'delete'}
+        onOpenChange={(open) => setDialog(open ? 'delete' : null)}
+        title={`Delete ${name} permanently?`}
+        description="Only for a record added by mistake, such as a duplicate. The student, their login and their class place are removed for good. A student who has scores, report cards or has signed in cannot be deleted: deactivate them instead."
+        acknowledgement="I understand this cannot be undone."
+        confirmLabel="Delete permanently"
+        destructive
+        onConfirm={async () => {
+          await apiClient.delete(`/students/${student.id}`);
+          setDialog(null);
+          toast.success(`${name} has been deleted.`);
+          await queryClient.invalidateQueries({ queryKey: ['students'] });
+          queryClient.removeQueries({ queryKey });
+          router.replace('/admin/students');
         }}
       />
 

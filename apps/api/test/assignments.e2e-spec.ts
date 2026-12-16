@@ -382,6 +382,18 @@ describe('teaching assignments and class teachers (BE-2.3)', () => {
       classId: ss1.id,
       departmentId: science.id,
     });
+    // A withdrawn (deactivated) classmate is left off the teacher's list.
+    const withdrawn = await createStudentUser(prisma, { firstName: 'Adamu', lastName: 'Abubakar' });
+    await enroll(prisma, {
+      studentId: withdrawn.studentId,
+      sessionId: session.id,
+      classId: ss1.id,
+      departmentId: science.id,
+    });
+    await prisma.student.update({
+      where: { id: withdrawn.studentId },
+      data: { status: 'WITHDRAWN' },
+    });
 
     const t = api(app, await loginAs(okafor));
     const list = await t.get(`/me/classes/${ss1.id}/students`).expect(200);

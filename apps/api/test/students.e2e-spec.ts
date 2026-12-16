@@ -1,11 +1,13 @@
 import { type NestExpressApplication } from '@nestjs/platform-express';
 import sharp from 'sharp';
+import { FileStorage } from '../src/infra/file-storage/file-storage.service';
 import { type PrismaService } from '../src/infra/prisma/prisma.service';
 import { type RedisService } from '../src/infra/redis/redis.service';
 import { createTestApp } from './utils/create-test-app';
 import {
   createSchoolBasics,
   createStudentUser,
+  createSubject,
   createTeacherUser,
   createUser,
   type TestUser,
@@ -393,6 +395,87 @@ describe('students (BE-1.4)', () => {
         .put(`/students/${student.studentId}/photo`)
         .attach('photo', big, { filename: 'big.png', contentType: 'image/png' })
         .expect(413);
+    });
+  });
+
+  describe('permanent delete (ADR-0024)', () => {
+    let superCookie: string;
+    beforeEach(async () => {
+      const superAdmin = await createUser(prisma, { role: 'SUPER_ADMIN' });
+      superCookie = await login(app, superAdmin.loginId, superAdmin.password);
+    });
+
+    it('the Super Admin deletes a record added by mistake: student, login, enrollment and photo', async () => {
+      const created = await create().expect(201);
+      const id = created.body.student.id as string;
+      await api(app, cookie)
+        .put(`/students/${id}/photo`)
+        .attach(
+          'photo',
+          await sharp({ create: { width: 50, height: 50, channels: 3, background: '#036' } })
+            .png()
+            .toBuffer(),
+          { filename: 'p.png', contentType: 'image/png' },
+        )
+        .expect(200);
+      const { userId, photoKey } = await prisma.student.findUniqueOrThrow({ where: { id } });
+
+      // Admins cannot delete; the Super Admin can.
+      await api(app, cookie).delete(`/students/${id}`).expect(403);
+      await api(app, superCookie).delete(`/students/${id}`).expect(204);
+
+      expect(await prisma.student.findUnique({ where: { id } })).toBeNull();
+      expect(await prisma.user.findUnique({ where: { id: userId } })).toBeNull();
+      expect(await prisma.enrollment.count({ where: { studentId: id } })).toBe(0);
+      expect(await app.get(FileStorage).get(photoKey!)).toBeNull();
+      const audit = await prisma.auditLog.findFirstOrThrow({
+        where: { action: 'student.deleted', entityId: id },
+      });
+      expect(audit.before).toMatchObject({
+        studentNumber: 'STU-0001',
+        admissionNumber: 'ASA/2024/015',
+        firstName: 'Aisha',
+        lastName: 'Bello',
+        classes: ['JSS1'],
+      });
+      expect(JSON.stringify(audit.before)).not.toContain('+234');
+
+      // The Student ID and Admission Number are free again, and a second delete is a 404.
+      await create().expect(201);
+      await api(app, superCookie).delete(`/students/${id}`).expect(404);
+    });
+
+    it('refuses (409) once the student has scores, and keeps every record', async () => {
+      const created = await create().expect(201);
+      const id = created.body.student.id as string;
+      const enrollment = await prisma.enrollment.findFirstOrThrow({ where: { studentId: id } });
+      const term = await prisma.term.findFirstOrThrow({
+        where: { sessionId: enrollment.sessionId },
+      });
+      const subject = await createSubject(prisma, 'Mathematics');
+      await prisma.result.create({
+        data: {
+          enrollmentId: enrollment.id,
+          subjectId: subject.id,
+          termId: term.id,
+          test1: 15,
+          enteredById: admin.id,
+          updatedById: admin.id,
+        },
+      });
+
+      const res = await api(app, superCookie).delete(`/students/${id}`).expect(409);
+      expect(res.body.error.message).toContain('Deactivate them instead');
+      expect(await prisma.student.count({ where: { id } })).toBe(1);
+      expect(await prisma.enrollment.count({ where: { studentId: id } })).toBe(1);
+    });
+
+    it('refuses (409) once the student has signed in', async () => {
+      const student = await createStudentUser(prisma);
+      await login(app, student.loginId, student.password);
+      const res = await api(app, superCookie).delete(`/students/${student.studentId}`).expect(409);
+      expect(res.body.error.message).toContain('signed in');
+      expect(await prisma.student.count({ where: { id: student.studentId } })).toBe(1);
     });
   });
 
