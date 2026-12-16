@@ -116,6 +116,14 @@ describe('renderReportCard', () => {
     expect(text).not.toContain('DRAFT, NOT PUBLISHED');
   });
 
+  it('has no footer line, published or draft (Haneef, 16 Dec 2026)', async () => {
+    const draft = await render({ ...reportCardFixture, status: 'DRAFT', publication: null }, true);
+    for (const t of [text, draft.text]) {
+      expect(t).not.toMatch(/(Published|Generated) on/);
+      expect(t).not.toContain('BELLO Aisha Oluwaseun, JSS2 A, First Term');
+    }
+  });
+
   it('prints the DRAFT watermark on an unpublished card', async () => {
     const draft = await render({ ...reportCardFixture, status: 'DRAFT', publication: null }, true);
     expect(draft.text).toContain('DRAFT, NOT PUBLISHED');

@@ -6,7 +6,6 @@ import {
   type ReportCard,
   SCORE_LIMITS,
   TRAIT_MAX,
-  todayInLagos,
 } from '@asafa/shared';
 import { A4, fitLine, PDF_COLOR, PDF_FONTS, renderPdf } from '../../../infra/pdf/pdf.util';
 
@@ -20,8 +19,9 @@ const COLOR = PDF_COLOR;
 
 const MARGIN = 36;
 const CONTENT_WIDTH = A4.width - MARGIN * 2;
+/** Space kept free at the bottom of the page (it held a footer until 16 Dec 2026). */
 const FOOTER_HEIGHT = 14;
-/** Lowest y content may reach; the footer sits below it. */
+/** Lowest y content may reach. */
 const CONTENT_BOTTOM = A4.height - MARGIN - FOOTER_HEIGHT;
 
 const CREST = { size: 56 };
@@ -223,8 +223,8 @@ function imageBuffer(dataUri: string | null): Buffer | null {
   return comma > 0 ? Buffer.from(dataUri.slice(comma + 1), 'base64') : null;
 }
 
-/** Drawn under the content of every page: watermark (drafts) and footer. */
-function decoratePage(doc: Doc, card: ReportCard, opts: ReportCardRenderOptions): void {
+/** Drawn under the content of every page: the watermark (drafts). No footer (Haneef, 16 Dec 2026). */
+function decoratePage(doc: Doc, opts: ReportCardRenderOptions): void {
   if (opts.watermark) {
     doc.save();
     doc.rotate(WATERMARK.angle, { origin: [A4.width / 2, A4.height / 2] });
@@ -241,21 +241,6 @@ function decoratePage(doc: Doc, card: ReportCard, opts: ReportCardRenderOptions)
     doc.restore();
     doc.fillOpacity(1);
   }
-  const generatedOn = formatDisplayDate(todayInLagos(new Date(card.generatedAt)));
-  const margins = doc.page.margins;
-  doc.page.margins = { ...margins, bottom: 0 }; // The footer sits inside the bottom margin.
-  doc
-    .font(FONTS.body)
-    .fontSize(7)
-    .fillColor(COLOR.inkMuted)
-    .text(
-      `${fullName(card)}, ${card.class.name}, ${card.term.name} ${card.term.sessionName}. ` +
-        `${card.publication ? 'Published' : 'Generated'} on ${generatedOn}. ${card.school.name}.`,
-      MARGIN,
-      A4.height - MARGIN - 4,
-      { width: CONTENT_WIDTH, align: 'center', lineBreak: false },
-    );
-  doc.page.margins = margins;
 }
 
 /** Crest, school details on the left; the card's title, term and session on the right. */
@@ -761,10 +746,10 @@ function drawNextTerm(doc: Doc, card: ReportCard, cursor: Cursor, newPage: () =>
  * pages as needed. Used for single cards and the whole-class document (one card after another).
  */
 export function drawReportCard(doc: Doc, card: ReportCard, opts: ReportCardRenderOptions): void {
-  decoratePage(doc, card, opts);
+  decoratePage(doc, opts);
   const newPage = (): number => {
     doc.addPage();
-    decoratePage(doc, card, opts);
+    decoratePage(doc, opts);
     return drawContinuationHeader(doc, card);
   };
   const cursor: Cursor = { y: drawHeader(doc, card, opts) };
